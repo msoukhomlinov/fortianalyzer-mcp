@@ -58,7 +58,8 @@ def test_clean_surface_path_passes(tmp_path):
 def test_invalid_profile_regex_exits_2(tmp_path):
     r = _audit(tmp_path, "clean", pattern="(")
     assert r.returncode == 2
-    assert "PatternError" in r.stderr
+    # class name differs by Python version (re.error on 3.12, PatternError on 3.13)
+    assert r.stderr.startswith("surface audit:") and "Traceback" not in r.stderr
 
 
 @pytest.mark.parametrize(
