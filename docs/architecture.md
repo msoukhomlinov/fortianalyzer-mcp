@@ -34,9 +34,10 @@ Unchanged by the epic. Page totals are reported against the first page; masking 
 recognise instead of passing them through.
 
 ### Surface audit (#1, PR 7)
-`tests/conformance/surface-audit-{full,dynamic,dispatch}.profile.json` run the vendored audit script
-(`tools/surface_audit/`) over stdio with no appliance and enforce a byte and tool budget per mode; the numbers are in
-`surface-baseline.md`. A `surface-audit` CI job runs the three profiles.
+`tests/conformance/surface-audit-{full,dynamic,dispatch}.profile.json` hold the byte and tool budget per mode, and
+`tests/test_surface_budget.py` enforces them over stdio with no appliance, together with described tools and parameters,
+the 4,096-character text cap and no root-level combinators. The full leak and wire audit is run locally with the skill's
+`surface_audit.py`; see `surface-baseline.md`.
 
 ### Write policy (#2, PR 8)
 `write_policy.py` wraps each write tool where it is registered, so full mode, `execute_advanced_tool`, dispatch mode
