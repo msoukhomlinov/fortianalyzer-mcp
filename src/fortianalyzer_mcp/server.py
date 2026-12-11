@@ -6,6 +6,7 @@ import hashlib
 import hmac
 import inspect
 import logging
+import re
 from collections.abc import AsyncIterator, Callable, Mapping
 from typing import Annotated, Any
 
@@ -21,11 +22,11 @@ from fortianalyzer_mcp.guide import faz_guide_result
 from fortianalyzer_mcp.instructions import build_instructions
 from fortianalyzer_mcp.param_docs import install_param_docs
 from fortianalyzer_mcp.query.filters import FilterCondition
-from fortianalyzer_mcp.tool_annotations import READ_ONLY_LOCAL, UNCONSTRAINED
+from fortianalyzer_mcp.tool_annotations import READ_ONLY, READ_ONLY_LOCAL, UNCONSTRAINED
 from fortianalyzer_mcp.utils.config import get_settings
 from fortianalyzer_mcp.utils.responses import error_response
 from fortianalyzer_mcp.utils.validation import ValidationError
-from fortianalyzer_mcp.write_policy import install_write_policy, validate_rules
+from fortianalyzer_mcp.write_policy import WRITE_TOOLS, install_write_policy, validate_rules
 
 logger = logging.getLogger(__name__)
 
@@ -154,6 +155,8 @@ def health_check() -> str:
     mode = settings.FAZ_TOOL_MODE
     if mode == "full":
         tool_info = "All tools loaded"
+    elif mode == "dispatch":
+        tool_info = "search/describe/read/write meta-tools"
     else:
         tool_info = "Discovery tools + dynamic execution"
     return f"FortiAnalyzer MCP Server is healthy (mode: {mode}, {tool_info})"
@@ -388,6 +391,169 @@ _CATEGORY_DESCRIPTIONS: Mapping[str, str] = {
 }
 
 
+async def _tool_map() -> dict[str, Any]:
+    """Every catalogued tool function by name, importing the tool modules on first use.
+
+    Importing a module registers its tools on ``mcp``, wrapped by masking when
+    it is on. The lean modes list their meta-tools only: what the import adds
+    is taken off the list again, and the functions stay callable from here.
+    tests/conftest.py's import_dispatcher_isolated keeps faz_skill off the
+    list the same way.
+    """
+    listed = {tool.name for tool in await mcp.list_tools()}
+    from fortianalyzer_mcp.tools import (
+        dvm_tools,
+        event_tools,
+        fortiview_tools,
+        incident_tools,
+        ioc_tools,
+        log_tools,
+        pcap_tools,
+        report_tools,
+        soar_tools,
+        system_tools,
+        traffic_tools,
+        ueba_tools,
+    )
+
+    for name in {tool.name for tool in await mcp.list_tools()} - listed:
+        mcp.remove_tool(name)
+
+    tool_map: dict[str, Any] = {}
+    for module in (
+        system_tools,
+        log_tools,
+        dvm_tools,
+        event_tools,
+        fortiview_tools,
+        report_tools,
+        incident_tools,
+        ioc_tools,
+        pcap_tools,
+        soar_tools,
+        ueba_tools,
+        traffic_tools,
+    ):
+        tool_map.update(
+            (name, getattr(module, name))
+            for name in TOOL_CATALOGUE_NAMES
+            if name not in tool_map and hasattr(module, name)
+        )
+    return tool_map
+
+
+async def _run_operation(
+    operation: str,
+    tool_name: str,
+    parameters: dict | None,
+    ctx: Context | None,
+    *,
+    effect: str | None = None,
+    preview: bool = False,
+) -> Any:
+    """Run one catalogued tool by name: the one path behind every dispatcher.
+
+    ``effect`` ("read" or "write") makes the caller refuse an operation of the
+    other kind, as a typed error before anything runs. A write tool is guarded
+    by the write policy wherever it is called from (it is the function
+    ``write_policy`` wrapped), and asks for a gate confirmation through this
+    call's context.
+    """
+    # Copied so the coercion below never mutates the caller's dict.
+    params = dict(parameters) if parameters else {}
+
+    tool_map = await _tool_map()
+
+    try:
+        validate_rules()
+    except ValueError as e:
+        return error_response(error="invalid_write_policy", message=e, operation=operation)
+
+    if tool_name not in tool_map:
+        return {
+            "status": "error",
+            "message": f"Unknown tool: {tool_name}",
+            "available_tools": list(tool_map.keys()),
+        }
+
+    is_write = tool_name in WRITE_TOOLS
+    if effect == "read" and is_write:
+        return error_response(
+            error="NOT_A_READ_OPERATION",
+            message=f"{tool_name} changes FortiAnalyzer; call it with faz_write.",
+            operation=operation, tool_name=tool_name, next="stop", retryable=False,
+        )  # fmt: skip
+    if effect == "write" and not is_write:
+        return error_response(
+            error="NOT_A_WRITE_OPERATION",
+            message=f"{tool_name} only reads; call it with faz_read.",
+            operation=operation, tool_name=tool_name, next="stop", retryable=False,
+        )  # fmt: skip
+
+    for param, (model, shape) in _structured_params().items():
+        if params.get(param) is None:
+            continue
+        try:
+            params[param] = _coerce_model_list(params[param], model, param, shape)
+        except ValidationError as e:
+            return error_response(
+                error="validation_error", message=e, operation=operation, tool_name=tool_name
+            )
+
+    tool_func = tool_map[tool_name]
+    if preview:
+        params["preview"] = True
+    try:
+        params = _validate_tool_arguments(tool_func, params)
+    except ValidationError as e:
+        return error_response(
+            error="validation_error", message=e, operation=operation, tool_name=tool_name
+        )
+    if "ctx" in inspect.signature(tool_func).parameters:
+        params["ctx"] = ctx
+    return await tool_func(**params)
+
+
+#: Words that carry no search signal.
+_STOP = frozenset("a an and are as at be by do for from get how i in is it me my of on or show "
+                  "the to what which with all any".split())  # fmt: skip
+
+
+def _stems(text: str) -> set[str]:
+    words = re.findall(r"[a-z0-9]+", text.lower())
+    return {w[:-1] if len(w) > 3 and w.endswith("s") else w for w in words if w not in _STOP}
+
+
+def rank_tools(query: str, tool_map: Mapping[str, Any]) -> list[tuple[float, str, str]]:
+    """(score, name, category) of the tools matching ``query``, best first.
+
+    Name words weigh most, then the category blurb, then the docstring.
+    Offline and deterministic; ties break by name.
+    """
+    wanted = _stems(query)
+    scored: list[tuple[float, str, str]] = []
+    for category, names in TOOL_CATALOGUE.items():
+        blurb = _stems(f"{category} {_CATEGORY_DESCRIPTIONS.get(category, '')}")
+        for name in names:
+            if name not in tool_map:
+                continue
+            name_words = _stems(name.replace("_", " "))
+            doc_words = _stems(inspect.getdoc(tool_map[name]) or "")
+            score = sum(
+                3.0 * (w in name_words) + 1.5 * (w in blurb) + 1.0 * (w in doc_words)
+                for w in wanted
+            )
+            if score:
+                scored.append((score, name, category))
+    scored.sort(key=lambda row: (-row[0], row[1]))
+    return scored
+
+
+def _summary(func: Any) -> str:
+    doc = inspect.getdoc(func) or ""
+    return doc.splitlines()[0] if doc else ""
+
+
 # Dynamic mode: lightweight discovery tools
 def register_dynamic_tools(mcp_server: MCPServer) -> None:
     """Register discovery tools for dynamic mode only."""
@@ -444,99 +610,7 @@ def register_dynamic_tools(mcp_server: MCPServer) -> None:
         Returns:
             Tool execution result
         """
-        # Copied so the coercion below never mutates the caller's dict.
-        params = dict(parameters) if parameters else {}
-
-        # Import tools dynamically and execute. This imports every tool module,
-        # so tool_map below can be derived from it. Importing a module
-        # registers its tools on ``mcp``, wrapped by masking when it is on, and
-        # dynamic mode lists its discovery tools only: what this import adds
-        # is taken off the list again, and the functions stay callable from
-        # here. tests/conftest.py's import_dispatcher_isolated keeps
-        # faz_skill off the list the same way.
-        listed = {tool.name for tool in await mcp.list_tools()}
-        from fortianalyzer_mcp.tools import (
-            dvm_tools,
-            event_tools,
-            fortiview_tools,
-            incident_tools,
-            ioc_tools,
-            log_tools,
-            pcap_tools,
-            report_tools,
-            soar_tools,
-            system_tools,
-            traffic_tools,
-            ueba_tools,
-        )
-
-        for name in {tool.name for tool in await mcp.list_tools()} - listed:
-            mcp.remove_tool(name)
-
-        try:
-            validate_rules()
-        except ValueError as e:
-            return error_response(
-                error="invalid_write_policy", message=e, operation="execute_advanced_tool"
-            )
-
-        tool_modules = (
-            system_tools,
-            log_tools,
-            dvm_tools,
-            event_tools,
-            fortiview_tools,
-            report_tools,
-            incident_tools,
-            ioc_tools,
-            pcap_tools,
-            soar_tools,
-            ueba_tools,
-            traffic_tools,
-        )
-        tool_map: dict[str, Any] = {}
-        for module in tool_modules:
-            tool_map.update(
-                (name, getattr(module, name))
-                for name in TOOL_CATALOGUE_NAMES
-                if name not in tool_map and hasattr(module, name)
-            )
-
-        if tool_name not in tool_map:
-            return {
-                "status": "error",
-                "message": f"Unknown tool: {tool_name}",
-                "available_tools": list(tool_map.keys()),
-            }
-
-        for param, (model, shape) in _structured_params().items():
-            if params.get(param) is None:
-                continue
-            try:
-                params[param] = _coerce_model_list(params[param], model, param, shape)
-            except ValidationError as e:
-                return error_response(
-                    error="validation_error",
-                    message=e,
-                    operation="execute_advanced_tool",
-                    tool_name=tool_name,
-                )
-
-        tool_func = tool_map[tool_name]
-        try:
-            params = _validate_tool_arguments(tool_func, params)
-        except ValidationError as e:
-            return error_response(
-                error="validation_error",
-                message=e,
-                operation="execute_advanced_tool",
-                tool_name=tool_name,
-            )
-        # A write tool is guarded by the write policy wherever it is called
-        # from; it asks for a gate confirmation through this call's context.
-        if "ctx" in inspect.signature(tool_func).parameters:
-            params["ctx"] = ctx
-        return await tool_func(**params)
+        return await _run_operation("execute_advanced_tool", tool_name, parameters, ctx)
 
     @mcp_server.tool(annotations=READ_ONLY_LOCAL, meta=_ALWAYS_LOAD)
     def list_fortianalyzer_categories() -> dict[str, Any]:
@@ -559,8 +633,111 @@ def register_dynamic_tools(mcp_server: MCPServer) -> None:
         }
 
 
+# Dispatch mode: four slim meta-tools over the same catalogue
+def register_dispatch_tools(mcp_server: MCPServer) -> None:
+    """Register faz_search / faz_describe / faz_read / faz_write (dispatch mode)."""
+
+    @mcp_server.tool(annotations=READ_ONLY_LOCAL, meta=_ALWAYS_LOAD)
+    async def faz_search(
+        query: Annotated[str, Field(description="What you want to do, in plain words")],
+        limit: Annotated[int, Field(description="Most results to return", ge=1, le=25)] = 8,
+    ) -> dict[str, Any]:
+        """Find FortiAnalyzer operations by intent: ranked, never empty."""
+        tool_map = await _tool_map()
+        ranked = rank_tools(query, tool_map)[:limit]
+        if ranked:
+            return {
+                "status": "success",
+                "query": query,
+                "found": len(ranked),
+                "tools": [
+                    {
+                        "name": name,
+                        "category": category,
+                        "effect": "write" if name in WRITE_TOOLS else "read",
+                        "summary": _summary(tool_map[name]),
+                    }
+                    for _, name, category in ranked
+                ],
+                "next": "faz_describe(tool_name) for the inputs, then faz_read or faz_write",
+            }
+        return {
+            "status": "no_match",
+            "query": query,
+            "found": 0,
+            "categories": {
+                category: {
+                    "description": _CATEGORY_DESCRIPTIONS.get(category, ""),
+                    "tools": list(names),
+                }
+                for category, names in TOOL_CATALOGUE.items()
+            },
+            "next": "pick a category and retry faz_search with its words, or faz_describe a tool",
+        }
+
+    @mcp_server.tool(annotations=READ_ONLY_LOCAL, meta=_ALWAYS_LOAD)
+    async def faz_describe(
+        tool_name: Annotated[str, Field(description="Operation name from faz_search")],
+    ) -> dict[str, Any]:
+        """Exact input contract of one operation, and whether it reads or writes."""
+        tool_map = await _tool_map()
+        if tool_name not in tool_map:
+            return error_response(
+                error="UNKNOWN_OPERATION",
+                message=f"Unknown tool: {tool_name}. Use faz_search.",
+                operation="faz_describe", tool_name=tool_name, next="faz_search",
+            )  # fmt: skip
+        func = tool_map[tool_name]
+        schema = func_metadata(func, skip_names=("ctx",), structured_output=False)
+        return {
+            "status": "success",
+            "tool_name": tool_name,
+            "effect": "write" if tool_name in WRITE_TOOLS else "read",
+            "category": WRITE_TOOLS.get(tool_name),
+            "description": inspect.getdoc(func) or "",
+            "input_schema": schema.arg_model.model_json_schema(),
+            "call_with": "faz_write" if tool_name in WRITE_TOOLS else "faz_read",
+        }
+
+    @mcp_server.tool(annotations=READ_ONLY, meta=_ALWAYS_LOAD)
+    async def faz_read(
+        tool_name: Annotated[str, Field(description="Read operation name")],
+        parameters: Annotated[
+            dict | None, Field(description="Arguments, as faz_describe shows them")
+        ] = None,
+        ctx: Context | None = None,
+    ) -> Any:
+        """Run a read operation. Refuses an operation that changes FortiAnalyzer."""
+        return await _run_operation("faz_read", tool_name, parameters, ctx, effect="read")
+
+    # Annotated by reachability, as execute_advanced_tool is (ADR 0003): this
+    # can reach delete_device. The write policy still decides each call.
+    @mcp_server.tool(annotations=UNCONSTRAINED, meta=_ALWAYS_LOAD)
+    async def faz_write(
+        tool_name: Annotated[str, Field(description="Write operation name")],
+        parameters: Annotated[
+            dict | None, Field(description="Arguments, as faz_describe shows them")
+        ] = None,
+        preview: Annotated[
+            bool, Field(description="Show what would change and apply nothing")
+        ] = False,
+        ctx: Context | None = None,
+    ) -> Any:
+        """Run a write operation under the write policy. Refuses a read operation."""
+        return await _run_operation(
+            "faz_write", tool_name, parameters, ctx, effect="write", preview=preview
+        )
+
+
 # Conditional tool loading based on FAZ_TOOL_MODE
-if settings.FAZ_TOOL_MODE == "dynamic":
+if settings.FAZ_TOOL_MODE == "dispatch":
+    logger.info("Loading in DISPATCH mode - search/describe/read/write meta-tools only")
+    register_dispatch_tools(mcp)
+
+    if settings.FAZ_SKILLS_ENABLED:
+        logger.warning("FAZ_SKILLS_ENABLED is ignored in dispatch mode (beta limitation)")
+
+elif settings.FAZ_TOOL_MODE == "dynamic":
     # Dynamic mode: register discovery tools only
     logger.info("Loading in DYNAMIC mode - discovery tools only")
     register_dynamic_tools(mcp)

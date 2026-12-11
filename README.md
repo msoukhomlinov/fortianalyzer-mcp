@@ -1014,6 +1014,29 @@ FAZ_TOOL_MODE=dynamic
 
 Note: the skills layer is not available in dynamic mode (beta limitation); `FAZ_SKILLS_ENABLED` is ignored there with a warning.
 
+### Dispatch Mode
+
+Opt-in. Four slim meta-tools plus `faz_guide` replace the whole catalogue (about 1.3K tokens, against about 1.1K for dynamic and 38K for full):
+
+| Tool | Annotation | Use |
+|---|---|---|
+| `faz_search(query, limit)` | read-only, local | Ranked search over the operation catalogue; never empty (a miss returns the category outline) |
+| `faz_describe(tool_name)` | read-only, local | Exact input schema of one operation, and whether it reads or writes |
+| `faz_read(tool_name, parameters)` | read-only | Run a read operation; refuses a write operation (`NOT_A_READ_OPERATION`) |
+| `faz_write(tool_name, parameters, preview)` | not read-only, destructive | Run a write operation under the write policy; refuses a read operation (`NOT_A_WRITE_OPERATION`) |
+
+`faz_write` is annotated by reachability (it can reach `delete_device`), as `execute_advanced_tool` is. Every write goes through the same write policy as the other modes: `FAZ_READ_ONLY`, `FAZ_WRITE_POLICY`, `preview=true`, gate confirmation, destructive tools denied by default. Masking and unmasking are unchanged. `FAZ_SKILLS_ENABLED` is ignored in dispatch mode.
+
+```bash
+FAZ_TOOL_MODE=dispatch
+```
+
+| Mode | Tools listed | Surface (bytes) |
+|---|---|---|
+| `full` (default) | 75 | 152,504 |
+| `dynamic` | 4 | 4,556 |
+| `dispatch` | 5 | 5,257 |
+
 ## Architecture
 
 ```
