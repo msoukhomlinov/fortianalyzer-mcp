@@ -11,7 +11,7 @@ plus the server instructions; tokens are bytes / 4.
 
 ## Budgets (ratchet)
 
-Set in `tests/conformance/surface-audit-<mode>.profile.json` and enforced in CI by `tests/test_surface_budget.py`:
+Set in `tests/conformance/surface-audit-<mode>.profile.json` and checked locally by `tests/test_surface_budget.py` (part of `uv run pytest`; not gated by CI):
 
 | Profile | `max_surface_bytes` | `max_tools` |
 |---|---|---|
@@ -35,12 +35,12 @@ left the tool descriptions, so the total fell by 6,533 bytes. Budgets were re-se
 
 ## Running the audit
 
-CI does not run the audit script. `tests/test_surface_budget.py` starts the real server over stdio per mode (dummy host,
-placeholder token) and asserts the tool count and byte budgets from the profile JSONs, non-empty descriptions on every
-tool and parameter, no text over 4,096 characters and no root-level `oneOf`/`anyOf`/`allOf`. Known allowances are
-constants at the top of that file.
+Nothing here is wired into CI. Run `uv run pytest tests/test_surface_budget.py` locally: it starts the real server over
+stdio per mode (dummy host, placeholder token) and asserts the tool count and byte budgets from the profile JSONs,
+non-empty descriptions on every tool and parameter, no text over 4,096 characters and no root-level
+`oneOf`/`anyOf`/`allOf`. Known allowances are constants at the top of that file.
 
-The full audit (leak scan, wire check) is run locally from the skill:
+The full audit (leak scan, wire check) is also run by hand from the skill:
 
 ```
 python3 <skill-dir>/scripts/surface_audit.py --profile tests/conformance/surface-audit-full.profile.json --run-dir /tmp/audit-full

@@ -1,4 +1,4 @@
-"""Served-surface budget gate: tools/list plus server instructions, per tool mode, over stdio.
+"""Served-surface budget check (local, not wired into CI): tools/list plus server instructions, per tool mode, over stdio.
 
 Budgets come from tests/conformance/surface-audit-<mode>.profile.json (one source of truth, also
 usable by the skill's surface_audit.py run locally, see docs/surface-baseline.md). Each mode runs
