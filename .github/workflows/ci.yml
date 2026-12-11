@@ -4,7 +4,6 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
 
 permissions:
   contents: read
@@ -119,8 +118,9 @@ jobs:
           uv run --with bandit -- bandit -r src/ -ll -ii
 
   surface-audit:
-    # Not blocking yet: both profiles report UNDESCRIBED-PARAM / LONG-TEXT findings
-    # (see docs/surface-baseline.md). Remove continue-on-error once they are fixed.
+    # Not blocking on this branch: the only remaining finding is the 13k-char server
+    # instructions (LONG-TEXT), trimmed by the faz_guide change later in the stack.
+    # See docs/surface-baseline.md.
     runs-on: ubuntu-latest
     continue-on-error: true
     steps:

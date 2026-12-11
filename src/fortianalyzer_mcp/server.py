@@ -17,6 +17,7 @@ from pydantic import ValidationError as PydanticValidationError
 from fortianalyzer_mcp import __version__
 from fortianalyzer_mcp.api.client import FortiAnalyzerClient
 from fortianalyzer_mcp.instructions import build_instructions
+from fortianalyzer_mcp.param_docs import install_param_docs
 from fortianalyzer_mcp.query.filters import FilterCondition
 from fortianalyzer_mcp.tool_annotations import READ_ONLY_LOCAL, UNCONSTRAINED
 from fortianalyzer_mcp.utils.config import get_settings
@@ -107,6 +108,10 @@ if settings.MASKING_ENABLED:
 
     install_masking(mcp)
     logger.info("MASKING_ENABLED - tool args are unmasked and outputs masked (RFC #40 Phases 1+2)")
+
+# Outermost wrapper of ``mcp.tool``: lifts each docstring's Args block into
+# per-parameter schema descriptions (see param_docs.py).
+install_param_docs(mcp)
 
 
 # Health check resource
