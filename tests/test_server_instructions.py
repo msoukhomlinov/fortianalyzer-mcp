@@ -66,12 +66,24 @@ STRUCTURED_FILTER_OPS = (
 
 
 @pytest.fixture(scope="module")
-def instructions() -> str:
+def served_instructions() -> str:
     """The live ``instructions`` string off the module-global MCPServer."""
     server = importlib.import_module("fortianalyzer_mcp.server")
     text = server.mcp.instructions
     assert text is not None, "MCPServer was constructed without instructions="
     return text
+
+
+@pytest.fixture(scope="module")
+def instructions(served_instructions: str) -> str:
+    """What a client can read up front plus what ``faz_guide`` serves.
+
+    The long facts moved out of the handshake into the guide (phase 3); the
+    facts these tests freeze must still be reachable, from either place.
+    """
+    from fortianalyzer_mcp.guide import guide_text
+
+    return served_instructions + "\n" + guide_text()
 
 
 def test_server_declares_instructions(instructions: str) -> None:
@@ -224,12 +236,12 @@ class TestMaskingGuidance:
     guide whose whole discipline is earning its context budget back.
     """
 
-    def test_default_guide_says_nothing_about_masking(self, instructions: str) -> None:
+    def test_default_guide_says_nothing_about_masking(self, served_instructions: str) -> None:
         """Masking is off by default, so the live guide must be the plain one."""
         from fortianalyzer_mcp.instructions import SERVER_INSTRUCTIONS
 
-        assert instructions == SERVER_INSTRUCTIONS
-        assert "masking enabled" not in instructions
+        assert served_instructions == SERVER_INSTRUCTIONS
+        assert "masking enabled" not in served_instructions
 
     def test_masking_off_returns_the_guide_unchanged(self) -> None:
         from fortianalyzer_mcp.instructions import SERVER_INSTRUCTIONS, build_instructions
@@ -511,3 +523,33 @@ def test_the_readme_lists_only_the_group_by_dimensions_the_code_accepts() -> Non
         assert not refused, f"README lists refused group_by dimensions for {logtype}: {refused}"
         expected = {d for d, surface in LOG_GROUP_SURFACES.items() if logtype in surface.serves}
         assert expected <= named, f"README omits {sorted(expected - named)} for {logtype}"
+
+
+def test_instructions_head_carries_the_hard_rules(served_instructions: str) -> None:
+    """A client that truncates shows the first 512 characters; the rules live there."""
+    head = served_instructions[:512]
+    for token in (
+        "policy-gated",
+        "FAZ_READ_ONLY",
+        "FAZ_WRITE_POLICY",
+        "OP_NOT_ALLOWED",
+        "GATE_UNSUPPORTED",
+        "never valid in another",
+        "faz_guide",
+    ):
+        assert token in head, f"{token!r} is not in the first 512 characters"
+
+
+def test_instructions_stay_inside_the_size_budget(served_instructions: str) -> None:
+    """Under the 3,500-character target (clients truncate at 4,096).
+
+    The long tables belong in faz_guide; a paste of one back here fails this.
+    """
+    assert len(served_instructions) <= 3500, len(served_instructions)
+
+
+def test_instructions_index_names_every_guide_skill(served_instructions: str) -> None:
+    from fortianalyzer_mcp.guide_skills import SKILLS
+
+    missing = [name for name in SKILLS if name not in served_instructions]
+    assert not missing, f"skills missing from the instructions index: {missing}"

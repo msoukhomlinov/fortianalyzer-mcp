@@ -715,6 +715,8 @@ the summed per-slice total.
 
 ## Skills Layer (beta)
 
+**Two different things are called skills here.** `faz_guide` is the always-on guide: static outcome playbooks (tid families, filter grammar, log search, result shaping, time ranges) that carry the rules the short server instructions point to; it reads nothing from FortiAnalyzer and is available in `full` and `dynamic` modes. `faz_skill`, below, is executable: composite read-only orchestrations. They are kept apart on purpose: composites that bound several reads into one task-shaped call are the pattern the tool-surface guidance favours, so `faz_skill` stays as is (off by default, `full` mode only, read-only contract, writes still pass the write policy), and its 16 skills are not rewritten as guide text because a playbook would make the model repeat the fan-out call by call. Guide text is limited to what a tool cannot enforce.
+
 With `FAZ_SKILLS_ENABLED=true`, one additional tool is registered: `faz_skill(skill, params)` — a dispatcher for opinionated multi-tool orchestrations that return validated, versioned structured results (`schema_version` in every response). Off by default; no behavior change unless enabled.
 
 This is **Waves 1–3** of the skills roadmap — **16 skills**. Wave 3 adds behavioral analysis (`investigate_deep`, `hunt`) on top of two new UEBA `/stats` readers (`get_endpoint_stats`, `get_enduser_stats`) that supply estate-scale denominators; see [RFC #44](https://github.com/rstierli/fortianalyzer-mcp/issues/44). The 16, grouped by tier:

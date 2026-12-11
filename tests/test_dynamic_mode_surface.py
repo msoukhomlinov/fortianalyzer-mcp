@@ -18,7 +18,12 @@ from mcp.server.mcpserver import MCPServer
 
 import fortianalyzer_mcp.server as server
 
-DISCOVERY = ["execute_advanced_tool", "find_fortianalyzer_tool", "list_fortianalyzer_categories"]
+DISCOVERY = [
+    "execute_advanced_tool",
+    "faz_guide",
+    "find_fortianalyzer_tool",
+    "list_fortianalyzer_categories",
+]
 #: The throwaway key tests/test_dynamic_mode_filters.py uses.
 MASKING_KEY = "2DE79D232DF5585D68CE47882AE256D6"
 
