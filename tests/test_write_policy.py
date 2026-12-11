@@ -202,6 +202,17 @@ async def test_gate_confirmed_asks_once_and_applies(client: FakeClient, write_po
     assert client.calls == ["delete_device"]
 
 
+async def test_gate_refuses_when_arguments_cannot_be_shown_in_full(
+    client: FakeClient, write_policy: Any
+) -> None:
+    write_policy(rules="delete_devices_bulk:gate")
+    ctx = Ctx(elicitation=True)
+    many = [f"FGT-{i:04d}" for i in range(400)]
+    result = await dvm_tools.delete_devices_bulk(adom="root", devices=many, ctx=ctx)
+    assert code(result) == "GATE_UNSUPPORTED"
+    assert ctx.asked == [] and client.calls == []
+
+
 @pytest.mark.parametrize(
     "ctx", [Ctx(elicitation=True, action="decline"), Ctx(elicitation=True, confirm=False)]
 )

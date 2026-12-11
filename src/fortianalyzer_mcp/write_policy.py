@@ -125,6 +125,10 @@ def _denied(tool: str, code: str, message: str, **extra: Any) -> dict[str, Any]:
     )  # fmt: skip
 
 
+_PREVIEW_LIMIT = 4000
+_CONFIRM_LIMIT = 1500  # a person must see ALL of what will run, or the gate refuses
+
+
 def _preview(
     fn: Callable[..., Any], category: str, mode: str, source: str, kwargs: dict[str, Any]
 ) -> dict[str, Any]:
@@ -132,8 +136,8 @@ def _preview(
 
     args = sanitize_for_logging(to_jsonable_python(kwargs, fallback=str))
     text = json.dumps(args, default=str)
-    if len(text) > 4000:  # bound the display, never the executed arguments
-        args = {"truncated": text[:4000]}
+    if len(text) > _PREVIEW_LIMIT:  # bound the display, never the executed arguments
+        args = {"truncated": text[:_PREVIEW_LIMIT], "total_chars": len(text)}
     doc = (fn.__doc__ or "").strip().splitlines()
     return {
         "status": "preview",
@@ -171,7 +175,14 @@ async def _confirm(preview: dict[str, Any], ctx: Any) -> dict[str, Any] | None:
             ClientCapabilities(elicitation=ElicitationCapability())
         ):
             return unsupported
-        text = f"Apply {tool}? {preview['effect']}\n{json.dumps(preview['arguments'], default=str)[:1500]}"
+        shown = json.dumps(preview["arguments"], default=str)
+        if "total_chars" in preview["arguments"] or len(shown) > _CONFIRM_LIMIT:
+            return _denied(
+                tool, "GATE_UNSUPPORTED",
+                f"{tool} has arguments too large to show in full for confirmation. "
+                "Nothing was sent. Use a smaller batch, or set the policy to allow or deny.",
+            )  # fmt: skip
+        text = f"Apply {tool}? {preview['effect']}\n{shown}"
         answer = await ctx.elicit(text, _Confirm)
     except Exception:
         return unsupported
