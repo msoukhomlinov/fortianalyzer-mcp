@@ -6,8 +6,8 @@ plus the server instructions; tokens are bytes / 4.
 
 | Profile | Tools | Total bytes | ~Tokens | Instructions | Descriptions | inputSchema | outputSchema |
 |---|---|---|---|---|---|---|---|
-| `full` | 74 | 154,957 | 38,739 | 13,499 | 52,669 | 69,632 | 6,093 |
-| `dynamic` | 3 | 15,201 | 3,800 | 13,499 | 494 | 654 | 184 |
+| `full` | 74 | 156,749 | 39,187 | 13,499 | 52,669 | 71,424 | 6,093 |
+| `dynamic` | 3 | 15,201 | 3,800 | 13,499 | 324 | 654 | 184 |
 
 ## Budgets (ratchet)
 
@@ -20,6 +20,10 @@ Set in `tests/conformance/surface-audit-<mode>.profile.json` and checked locally
 
 Headroom is about 2% so small wording edits pass, while a new tool or a pasted large docstring fails and forces a
 conscious budget bump in the same PR. Lower the budget whenever the surface shrinks.
+
+Phase 2 (write policy, #2) added a described `preview` parameter to the 14 write tools (the injected `ctx` is the SDK
+context and is not in the schema): `full` grew by 1,792 bytes, all in `inputSchema`, `dynamic` is unchanged. The budgets
+below were not changed (158,000 leaves 0.8% headroom). 0 undescribed parameters.
 
 Parameter descriptions now live in `inputSchema` (it grew from 34,015 to 69,632 bytes in `full`) and the `Args:` blocks
 left the tool descriptions, so the total fell by 6,533 bytes. Budgets were re-set from this measurement.
