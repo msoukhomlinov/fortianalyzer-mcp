@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Surface audit for the `full` and `dynamic` tool modes (#1).** `tests/conformance/surface-audit-{full,dynamic}.profile.json` capture every served string over stdio without an appliance and enforce a byte and tool-count budget per mode; a `surface-audit` CI job runs both. Baseline numbers and open findings are in `docs/surface-baseline.md`. The audit script is vendored unchanged in `tools/surface_audit/`.
+
 ### Fixed
 
 - **`analyze_policy_traffic` and `query_logs(sample_by=...)` report a filled page's total as a lower bound (#202).** A log search stops once it has the rows for its page, and the `total-count` it reports then covers only the part of the window it had read (#148). 2.17.0 marked that on the row paths; the two breakdown paths still reported such a figure as known. `analyze_policy_traffic` sums one total per time slice, so one full slice made the sum a floor: measured on 7.6.8 over 7 days, one policy reported 22,399 with `total_hits_is_known: true` where `query_logs(count_only=True)` counted 40,312, another 32,570 where it counted 201,585. A policy whose slices did not fill came out equal to the count (715 and 715). **Response change:** both now report `total_hits_is_lower_bound` (`true` when a page filled), with `total_hits_is_known: false` in that case. `total_hits` keeps the figure, `total_hit_source` still names the appliance's count, and the recommendation names `count_only` for the window's count. `is_exact` and the breakdowns are unchanged: both were already marked as a sample.
