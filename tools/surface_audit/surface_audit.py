@@ -259,7 +259,7 @@ def main() -> None:
     args = ap.parse_args()
     try:
         sys.exit(run(args))
-    except (CampaignError, OSError, json.JSONDecodeError, KeyError) as exc:
+    except (CampaignError, OSError, json.JSONDecodeError, KeyError, re.error) as exc:
         print(f"surface audit: {type(exc).__name__}: {exc}", file=sys.stderr)
         sys.exit(2)
 

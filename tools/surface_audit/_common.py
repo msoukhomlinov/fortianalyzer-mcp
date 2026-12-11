@@ -3,8 +3,10 @@
 # requires-python = ">=3.9"
 # dependencies = []
 # ///
-"""LOCAL DIVERGENCE from the intellectit-mcp-server-builder skill copy: Evidence.audit_line
-redacts server stderr with redact_value before writing it. Keep this fix when re-vendoring.
+"""LOCAL DIVERGENCES from the intellectit-mcp-server-builder skill copy; keep them when re-vendoring:
+1. Evidence.audit_line redacts server stderr with redact_value before writing it.
+2. surface_audit.py main() also catches re.error, so an invalid regex in a profile
+   (audit_line_pattern, internal_patterns) exits 2 (operation failed), not 1 (findings).
 
 The shared MCP stdio layer: a JSON-RPC client over stdio, a per-marker call ledger,
 receipts/audit/inspect writers and the profile loader.

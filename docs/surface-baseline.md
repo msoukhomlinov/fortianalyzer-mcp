@@ -33,10 +33,9 @@ left the tool descriptions, so the total fell by 6,533 bytes. Budgets were re-se
   has no other home on this branch; the `faz_guide` change later in the stack moves it and brings the audit to 0. The CI
   job therefore stays `continue-on-error` until then.
 
-## Wire check: not enforced for this server
+## Wire check: enforced
 
-`audit_line_pattern` is empty in both profiles, so the audit's WIRE check (any backend call during `initialize` or
-`tools/list`, or in `surface_calls`) never fires. This is deliberate: the server writes no per-backend-call line to
-stderr by default (the only request log is `API Request:` at DEBUG in `api/client.py`), and the audit runs with
-`surface_calls: []` and a dummy host, so there is nothing to count. Faking a pattern (e.g. the INFO "Connecting to
-FortiAnalyzer" line) would flag the startup connect attempt, not tool traffic.
+Both profiles run the server with `LOG_LEVEL=DEBUG` and set `audit_line_pattern` to `API Request:`, the DEBUG line
+`api/client.py` writes for every backend request. Any backend call during `initialize` or `tools/list` therefore raises
+a `WIRE` finding (`tests/test_surface_audit_wire.py` proves a stub emitting that line flips it). `surface_calls` stays
+empty and the host is a dummy, so a clean run is also the evidence that the surface path makes no backend calls.
