@@ -1,6 +1,6 @@
 # Served-surface baseline
 
-Measured with `tools/surface_audit/surface_audit.py` (vendored; `_common.py` carries one local fix, see its header) against the stdio server, no appliance
+Measured with the intellectit-mcp-server-builder skill's `scripts/surface_audit.py` against the stdio server, no appliance
 (`FORTIANALYZER_HOST=ci-dummy.local`, placeholder token, zero backend calls). Bytes are compact JSON of `tools/list`
 plus the server instructions; tokens are bytes / 4.
 
@@ -11,7 +11,7 @@ plus the server instructions; tokens are bytes / 4.
 
 ## Budgets (ratchet)
 
-Set in `tests/conformance/surface-audit-<mode>.profile.json`:
+Set in `tests/conformance/surface-audit-<mode>.profile.json` and enforced in CI by `tests/test_surface_budget.py`:
 
 | Profile | `max_surface_bytes` | `max_tools` |
 |---|---|---|
@@ -30,12 +30,22 @@ left the tool descriptions, so the total fell by 6,533 bytes. Budgets were re-se
   the parameter's schema description. `LONG-TEXT` for `query_logs` (12,472 -> 2,634 chars) and `search_devices`
   (4,248 -> 1,186 chars once its `Args:` left the description).
 - Open: `LONG-TEXT` on the server instructions (13,116 chars, limit 4,096). Trimming them here would drop guidance that
-  has no other home on this branch; the `faz_guide` change later in the stack moves it and brings the audit to 0. The CI
-  job therefore stays `continue-on-error` until then.
+  has no other home on this branch; the `faz_guide` change later in the stack moves it and brings the audit to 0. `tests/test_surface_budget.py` lists
+  it as an explicit allowance (`LONG_TEXT_ALLOWED`) until then.
 
-## Wire check: enforced
+## Running the audit
 
-Both profiles run the server with `LOG_LEVEL=DEBUG` and set `audit_line_pattern` to `API Request:`, the DEBUG line
-`api/client.py` writes for every backend request. Any backend call during `initialize` or `tools/list` therefore raises
-a `WIRE` finding (`tests/test_surface_audit_wire.py` proves a stub emitting that line flips it). `surface_calls` stays
-empty and the host is a dummy, so a clean run is also the evidence that the surface path makes no backend calls.
+CI does not run the audit script. `tests/test_surface_budget.py` starts the real server over stdio per mode (dummy host,
+placeholder token) and asserts the tool count and byte budgets from the profile JSONs, non-empty descriptions on every
+tool and parameter, no text over 4,096 characters and no root-level `oneOf`/`anyOf`/`allOf`. Known allowances are
+constants at the top of that file.
+
+The full audit (leak scan, wire check) is run locally from the skill:
+
+```
+python3 <skill-dir>/scripts/surface_audit.py --profile tests/conformance/surface-audit-full.profile.json --run-dir /tmp/audit-full
+```
+
+with `<skill-dir>` the intellectit-mcp-server-builder skill directory. The profiles run the server with `LOG_LEVEL=DEBUG`
+and `audit_line_pattern` set to `API Request:` (the DEBUG line `api/client.py` writes for every backend request), so a
+backend call during `initialize` or `tools/list` raises a `WIRE` finding; `surface_calls` is empty and the host is a dummy.
