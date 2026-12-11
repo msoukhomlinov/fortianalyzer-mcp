@@ -54,7 +54,7 @@ item in this epic; every other row is pending owner review and is not approved.
 | Refusal shape: repo `status:"error"` with `OP_NOT_ALLOWED`, `GATE_UNSUPPORTED`, `GATE_DECLINED`, not the skill's `denied` | Kept the existing response contract so callers parse one error shape | pending owner review | 2026-12-12 |
 | Modern-protocol (2026-07-28) clients get `GATE_UNSUPPORTED`; no `input_required` flow | Gate uses form elicitation only; the SDK flow is not driven | pending owner review | 2026-12-12 |
 | `update_incident` denied by default because annotated DESTRUCTIVE | Falls out of the annotation rule; owner may reclassify it as an update | pending owner review | 2026-12-12 |
-| Surface audit reports FAIL for `full` and `dynamic`: 302 undescribed parameters, long descriptions (`query_logs` 12,472 chars, `search_devices` 4,248); the CI audit step is non-blocking | Instructions length is fixed; parameter descriptions and long docstrings are follow-up work | pending owner review | 2026-12-12 |
+| The surface budget (tool count, bytes, descriptions, text cap) is checked locally with `uv run pytest tests/test_surface_budget.py` and the skill's `surface_audit.py` by hand; no CI job runs it | CI has minimal use in this repo; the check is the owner's to run | pending owner review | 2026-12-12 |
 | Default `FAZ_TOOL_MODE` is still `full` (about 38K tokens) | Changing the default would break existing clients | pending owner review | 2026-12-12 |
 | Dispatch mode ignores `FAZ_SKILLS_ENABLED` | The four meta-tools replace `faz_skill`; not reconciled | pending owner review | 2026-12-12 |
 | Dynamic mode exposes 4 tools, not the baseline minimum | `faz_guide` was added because the tid table has no other route in that mode | pending owner review | 2026-12-12 |

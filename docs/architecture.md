@@ -35,7 +35,7 @@ recognise instead of passing them through.
 
 ### Surface audit (#1, PR 7)
 `tests/conformance/surface-audit-{full,dynamic,dispatch}.profile.json` hold the byte and tool budget per mode, and
-`tests/test_surface_budget.py` enforces them over stdio with no appliance, together with described tools and parameters,
+`tests/test_surface_budget.py` checks them locally over stdio with no appliance (not gated by CI), together with described tools and parameters,
 the 4,096-character text cap and no root-level combinators. The full leak and wire audit is run locally with the skill's
 `surface_audit.py`; see `surface-baseline.md`.
 
@@ -83,7 +83,7 @@ APPROVED means the repository owner decided it in this epic. PENDING means it is
 | Refusals use `status:"error"` with `OP_NOT_ALLOWED` / `GATE_UNSUPPORTED` / `GATE_DECLINED`, not the skill's `denied` | PENDING |
 | Modern-protocol clients get `GATE_UNSUPPORTED`; no `input_required` flow | PENDING |
 | `update_incident` denied by default because annotated DESTRUCTIVE (owner may reclassify) | PENDING |
-| Surface audit FAIL for `full`/`dynamic` (302 undescribed params, long descriptions: `query_logs` 12,472 chars, `search_devices` 4,248); CI audit step non-blocking | PENDING |
+| Surface budget is checked locally (`uv run pytest tests/test_surface_budget.py` and the skill's `surface_audit.py` by hand), not gated by CI | PENDING |
 | Default `FAZ_TOOL_MODE` is `full` (about 38K tokens) | PENDING |
 | Dispatch mode ignores `FAZ_SKILLS_ENABLED` | PENDING |
 | Dynamic mode has 4 tools | PENDING |
