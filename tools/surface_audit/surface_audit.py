@@ -67,7 +67,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from _common import CampaignError, Evidence, MCPStdioClient, Profile, WireLedger  # noqa: E402
+from _common import CampaignError, Evidence, MCPStdioClient, Profile, WireLedger, redact_value  # noqa: E402
 
 # a credential value shorter than this would match ordinary words — not a leak signal
 MIN_SECRET_LEN = 6
@@ -151,15 +151,18 @@ def surface_size(tools: list[dict], instructions) -> dict:
             "identicalInputSchemas": [g for g in groups.values() if len(g) > 1]}
 
 
-def audit_leaks(captured: list[tuple[str, str]], scanners) -> list[dict]:
+def audit_leaks(captured: list[tuple[str, str]], scanners, secrets: dict[str, str] | None = None) -> list[dict]:
     v = []
     for where, text in captured:
+        # redact first, cut the excerpt after: a window cut through a secret must not show half of it
+        safe, _ = redact_value(text, secrets)
         for label, rx in scanners:
             m = rx.search(text)
             if m:
                 # credential hits carry no excerpt: the excerpt would BE the secret
-                excerpt = "" if label.startswith("value of") else \
-                    f": …{text[max(0, m.start() - 30):m.end() + 30]}…"  # 30 chars of context each side
+                m2 = None if label.startswith("value of") else rx.search(safe)
+                excerpt = "" if m2 is None else \
+                    f": …{safe[max(0, m2.start() - 30):m2.end() + 30]}…"  # 30 chars of context each side
                 v.append({"kind": "LEAK", "where": where, "detail": f"{label}{excerpt}"})
     return v
 
@@ -189,11 +192,11 @@ def run(args) -> int:
         tools = client.tools_list()
         size = surface_size(tools, init.get("instructions"))
         budget = profile.get("max_surface_bytes")
-        if budget and size["total"] > int(budget):
+        if budget and size["total"] > budget:
             violations.append({"kind": "SIZE-BUDGET", "where": "tools/list+instructions",
                                "detail": f"{size['total']} bytes > budget {budget}"})
         max_tools = profile.get("max_tools")
-        if max_tools and len(tools) > int(max_tools):
+        if max_tools and len(tools) > max_tools:
             violations.append({"kind": "TOOL-COUNT", "where": "tools/list",
                                "detail": f"{len(tools)} tools > max_tools {max_tools}"})
         instructions = str(init.get("instructions") or "")
@@ -221,7 +224,7 @@ def run(args) -> int:
                 violations.append({"kind": "WIRE", "where": step, "detail": f"{r['wireDelta']} backend call(s)"})
     finally:
         client.close()
-    violations += audit_leaks(captured, scanners)
+    violations += audit_leaks(captured, scanners, profile.credentials())
     counts: dict[str, int] = {}
     for x in violations:
         counts[x["kind"]] = counts.get(x["kind"], 0) + 1

@@ -4,6 +4,8 @@ import sys
 import textwrap
 from pathlib import Path
 
+import pytest
+
 AUDIT = Path(__file__).resolve().parents[1] / "tools" / "surface_audit" / "surface_audit.py"
 
 STUB = textwrap.dedent("""
@@ -23,13 +25,17 @@ STUB = textwrap.dedent("""
 """)
 
 
-def _audit(tmp_path, mode, pattern="API Request:"):
+def _audit(tmp_path, mode, pattern="API Request:", **extra):
     stub = tmp_path / "stub.py"
     stub.write_text(STUB)
     prof = tmp_path / "p.json"
     prof.write_text(
         json.dumps(
-            {"mcp_entrypoint": [sys.executable, str(stub), mode], "audit_line_pattern": pattern}
+            {
+                "mcp_entrypoint": [sys.executable, str(stub), mode],
+                "audit_line_pattern": pattern,
+                **extra,
+            }
         )
     )
     return subprocess.run(
@@ -51,4 +57,41 @@ def test_clean_surface_path_passes(tmp_path):
 
 def test_invalid_profile_regex_exits_2(tmp_path):
     r = _audit(tmp_path, "clean", pattern="(")
-    assert r.returncode == 2 and "PatternError" in r.stderr or "error" in r.stderr
+    assert r.returncode == 2
+    assert "PatternError" in r.stderr
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        {"max_surface_bytes": "lots"},
+        {"max_surface_bytes": 1.5},
+        {"max_surface_bytes": True},
+        {"max_tools": "many"},
+        {"max_tools": -1},
+        {"internal_patterns": "secret"},
+        {"internal_patterns": [1]},
+        {"surface_calls": "x"},
+        {"surface_calls": [{"params": {}}]},
+        {"surface_calls": ["x"]},
+        {"surface_calls": [{"tool": "t", "params": []}]},
+        {"audit_line_pattern": 5},
+        {"mcp_entrypoint": "python"},
+    ],
+)
+def test_malformed_profile_value_exits_2(tmp_path, extra):
+    r = _audit(tmp_path, "clean", **extra)
+    assert r.returncode == 2
+    assert "Traceback" not in r.stderr and "CampaignError" in r.stderr
+
+
+def test_non_object_profile_exits_2(tmp_path):
+    prof = tmp_path / "p.json"
+    prof.write_text("[]")
+    r = subprocess.run(
+        [sys.executable, str(AUDIT), "--profile", str(prof), "--run-dir", str(tmp_path / "run")],
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert r.returncode == 2 and "Traceback" not in r.stderr

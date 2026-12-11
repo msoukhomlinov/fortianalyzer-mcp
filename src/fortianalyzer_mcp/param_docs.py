@@ -47,18 +47,26 @@ def split_args(doc: str) -> tuple[str, dict[str, str]]:
 
 
 def describe_params(fn: Callable[..., Any], descs: dict[str, str]) -> bool:
-    """Return True when applied. Give ``fn`` a ``__signature__`` whose parameters carry ``Field(description=...)``."""
+    """Return True only when EVERY documented parameter was described (all or nothing).
+
+    Gives ``fn`` a ``__signature__`` whose parameters carry ``Field(description=...)``; on any
+    miss (unresolvable annotation, documented name not in the signature) ``fn`` is left untouched.
+    """
     if not descs:
         return False
     sig = inspect.signature(fn)
+    if not set(descs) <= set(sig.parameters):
+        return False
     try:
         hints = typing.get_type_hints(fn, include_extras=True)
     except Exception:  # noqa: BLE001 - unresolvable forward ref: leave the tool as written
         return False
     params = []
     for p in sig.parameters.values():
-        if p.name in descs and p.name in hints:
-            p = p.replace(annotation=Annotated[hints[p.name], Field(description=descs[p.name])])
+        if p.name in descs:
+            p = p.replace(
+                annotation=Annotated[hints.get(p.name, Any), Field(description=descs[p.name])]
+            )
         params.append(p)
     fn.__signature__ = sig.replace(parameters=params)  # type: ignore[attr-defined]
     return True

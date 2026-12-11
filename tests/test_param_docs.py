@@ -92,3 +92,44 @@ def test_unresolvable_hints_leave_description_untouched():
     assert describe_params(t, {"x": "the x"}) is False
     mcp.tool()(t)
     assert "description" not in seen and not hasattr(t, "__signature__")
+
+
+def test_partial_apply_is_refused_and_description_kept():
+    # documented 'ghost' is not a parameter: nothing is applied, Args stay in the description
+    def f(a: int) -> None:
+        pass
+
+    assert describe_params(f, {"a": "A", "ghost": "G"}) is False
+    assert not hasattr(f, "__signature__")
+
+    def g(a: "Missing", b: int) -> None:  # noqa: F821
+        pass
+
+    assert describe_params(g, {"a": "A", "b": "B"}) is False
+    assert not hasattr(g, "__signature__")
+
+
+def test_install_keeps_args_block_when_not_every_param_applies():
+    server = MCPServer("t")
+    install_param_docs(server)
+
+    @server.tool()
+    async def h(a: int, b: str) -> dict:
+        """Summary.
+
+        Args:
+            a: first
+            ghost: not a parameter
+        """
+        return {}
+
+    tool = asyncio.run(server.list_tools())[0]
+    assert "Args:" in tool.description
+    assert "description" not in tool.input_schema["properties"]["a"]
+
+
+def test_unannotated_documented_param_is_described():
+    def f(a, b: int) -> None:
+        pass
+
+    assert describe_params(f, {"a": "A", "b": "B"}) is True

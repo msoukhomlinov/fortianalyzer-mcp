@@ -145,6 +145,8 @@ jobs:
         run: |
           python3 tools/surface_audit/surface_audit.py --profile tests/conformance/surface-audit-full.profile.json --run-dir "$RUNNER_TEMP/audit-full"
 
+      # always(): a failing step must not hide the other profiles' results
       - name: Surface audit (dynamic)
+        if: always()
         run: |
           python3 tools/surface_audit/surface_audit.py --profile tests/conformance/surface-audit-dynamic.profile.json --run-dir "$RUNNER_TEMP/audit-dynamic"

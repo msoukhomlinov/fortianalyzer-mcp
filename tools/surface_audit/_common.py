@@ -7,6 +7,11 @@
 1. Evidence.audit_line redacts server stderr with redact_value before writing it.
 2. surface_audit.py main() also catches re.error, so an invalid regex in a profile
    (audit_line_pattern, internal_patterns) exits 2 (operation failed), not 1 (findings).
+3. Profile validates every value's type up front (mcp_entrypoint, internal_patterns,
+   surface_calls, max_surface_bytes, max_tools, string keys) and raises CampaignError, so a
+   malformed profile exits 2 with a clear message instead of a traceback (exit 1).
+4. surface_audit.py audit_leaks passes excerpts through redact_value (known credential values
+   are masked wherever they sit in the excerpt, including a window cut through one).
 
 The shared MCP stdio layer: a JSON-RPC client over stdio, a per-marker call ledger,
 receipts/audit/inspect writers and the profile loader.
@@ -98,14 +103,47 @@ class Profile:
 
     def __init__(self, path: str | Path):
         raw = json.loads(Path(path).read_text(encoding="utf-8"))
+        if not isinstance(raw, dict):
+            raise CampaignError(f"profile {path} must be a JSON object")
         missing = [k for k in self.REQUIRED if not raw.get(k)]
         if missing:
             raise CampaignError(f"profile {path} is missing bindings: {', '.join(missing)}")
+        self._validate(raw, path)
         self.raw = raw
         self.node_repo = str(raw.get("node_repo") or ".")
         self.mcp_entrypoint = list(raw["mcp_entrypoint"])
         self.audit_line_pattern = str(raw.get("audit_line_pattern", ""))
         self.ready_line = raw.get("ready_line")
+
+    @staticmethod
+    def _validate(raw: dict, path: str | Path) -> None:
+        def bad(key: str, want: str) -> CampaignError:
+            return CampaignError(f"profile {path}: {key} must be {want}")
+
+        ep = raw["mcp_entrypoint"]
+        if not isinstance(ep, list) or not all(isinstance(x, str) for x in ep):
+            raise bad("mcp_entrypoint", "a list of strings")
+        for key in ("node_repo", "audit_line_pattern", "ready_line", "credentials_source"):
+            if raw.get(key) is not None and not isinstance(raw[key], str):
+                raise bad(key, "a string")
+        pats = raw.get("internal_patterns")
+        if pats is not None and (not isinstance(pats, list) or not all(isinstance(x, str) for x in pats)):
+            raise bad("internal_patterns", "a list of strings")
+        for key in ("max_surface_bytes", "max_tools"):
+            n = raw.get(key)
+            if n is not None and (isinstance(n, bool) or not isinstance(n, int) or n < 0):
+                raise bad(key, "a non-negative integer")
+        calls = raw.get("surface_calls")
+        if calls is not None and (
+            not isinstance(calls, list)
+            or not all(
+                isinstance(c, dict)
+                and isinstance(c.get("tool"), str)
+                and (c.get("params") is None or isinstance(c["params"], dict))
+                for c in calls
+            )
+        ):
+            raise bad("surface_calls", 'a list of {"tool": str, "params": object}')
 
     def get(self, key: str, default: Any = None) -> Any:
         return self.raw.get(key, default)
