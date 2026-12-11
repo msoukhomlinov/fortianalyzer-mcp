@@ -12,6 +12,8 @@
    malformed profile exits 2 with a clear message instead of a traceback (exit 1).
 4. surface_audit.py audit_leaks passes excerpts through redact_value (known credential values
    are masked wherever they sit in the excerpt, including a window cut through one).
+5. A null audit_line_pattern means "no pattern" (not the regex None); a max_surface_bytes or
+   max_tools of 0 is enforced (`is not None` checks, not truthiness).
 
 The shared MCP stdio layer: a JSON-RPC client over stdio, a per-marker call ledger,
 receipts/audit/inspect writers and the profile loader.
@@ -112,7 +114,7 @@ class Profile:
         self.raw = raw
         self.node_repo = str(raw.get("node_repo") or ".")
         self.mcp_entrypoint = list(raw["mcp_entrypoint"])
-        self.audit_line_pattern = str(raw.get("audit_line_pattern", ""))
+        self.audit_line_pattern = raw.get("audit_line_pattern") or ""  # null = no pattern
         self.ready_line = raw.get("ready_line")
 
     @staticmethod

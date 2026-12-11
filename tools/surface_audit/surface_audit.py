@@ -192,11 +192,11 @@ def run(args) -> int:
         tools = client.tools_list()
         size = surface_size(tools, init.get("instructions"))
         budget = profile.get("max_surface_bytes")
-        if budget and size["total"] > budget:
+        if budget is not None and size["total"] > budget:
             violations.append({"kind": "SIZE-BUDGET", "where": "tools/list+instructions",
                                "detail": f"{size['total']} bytes > budget {budget}"})
         max_tools = profile.get("max_tools")
-        if max_tools and len(tools) > max_tools:
+        if max_tools is not None and len(tools) > max_tools:
             violations.append({"kind": "TOOL-COUNT", "where": "tools/list",
                                "detail": f"{len(tools)} tools > max_tools {max_tools}"})
         instructions = str(init.get("instructions") or "")

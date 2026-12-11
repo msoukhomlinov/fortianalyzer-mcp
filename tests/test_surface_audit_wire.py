@@ -18,6 +18,8 @@ STUB = textwrap.dedent("""
         if m["method"] == "initialize":
             r = {"protocolVersion": "2025-06-18", "capabilities": {}, "serverInfo": {"name": "s", "version": "1"}}
         else:
+            if sys.argv[1] == "none":
+                print("None", file=sys.stderr, flush=True)
             if LEAK:
                 print("DEBUG - API Request: POST http://x/jsonrpc", file=sys.stderr, flush=True)
             r = {"tools": [{"name": "t", "description": "d", "inputSchema": {"type": "object"}}]}
@@ -96,3 +98,18 @@ def test_non_object_profile_exits_2(tmp_path):
         timeout=60,
     )
     assert r.returncode == 2 and "Traceback" not in r.stderr
+
+
+def test_null_audit_line_pattern_means_no_pattern(tmp_path):
+    r = _audit(tmp_path, "none", pattern=None)
+    assert r.returncode == 0, r.stdout
+
+
+@pytest.mark.parametrize(
+    ("extra", "kind"),
+    [({"max_tools": 0}, "TOOL-COUNT"), ({"max_surface_bytes": 0}, "SIZE-BUDGET")],
+)
+def test_zero_budget_is_enforced(tmp_path, extra, kind):
+    r = _audit(tmp_path, "clean", **extra)
+    assert r.returncode == 1
+    assert f'"{kind}"' in r.stdout
