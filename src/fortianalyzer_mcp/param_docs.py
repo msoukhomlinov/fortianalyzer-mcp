@@ -46,21 +46,22 @@ def split_args(doc: str) -> tuple[str, dict[str, str]]:
     return "\n".join(rest).rstrip() + "\n", {k: " ".join(v) for k, v in descs.items() if v}
 
 
-def describe_params(fn: Callable[..., Any], descs: dict[str, str]) -> None:
-    """Give ``fn`` a ``__signature__`` whose parameters carry ``Field(description=...)``."""
+def describe_params(fn: Callable[..., Any], descs: dict[str, str]) -> bool:
+    """Return True when applied. Give ``fn`` a ``__signature__`` whose parameters carry ``Field(description=...)``."""
     if not descs:
-        return
+        return False
     sig = inspect.signature(fn)
     try:
         hints = typing.get_type_hints(fn, include_extras=True)
     except Exception:  # noqa: BLE001 - unresolvable forward ref: leave the tool as written
-        return
+        return False
     params = []
     for p in sig.parameters.values():
         if p.name in descs and p.name in hints:
             p = p.replace(annotation=Annotated[hints[p.name], Field(description=descs[p.name])])
         params.append(p)
     fn.__signature__ = sig.replace(parameters=params)  # type: ignore[attr-defined]
+    return True
 
 
 def install_param_docs(mcp: Any) -> None:
@@ -71,8 +72,7 @@ def install_param_docs(mcp: Any) -> None:
         def register(fn: Callable[..., Any]) -> Any:
             if fn.__doc__ and kwargs.get("description") is None:
                 doc, descs = split_args(fn.__doc__)
-                if descs:
-                    describe_params(fn, descs)
+                if descs and describe_params(fn, descs):
                     kwargs["description"] = doc
             return original_tool(*args, **kwargs)(fn)
 

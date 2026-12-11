@@ -7,7 +7,7 @@ os.environ.setdefault("FORTIANALYZER_HOST", "ci-dummy.local")
 
 from mcp.server.mcpserver import MCPServer  # noqa: E402
 
-from fortianalyzer_mcp.param_docs import install_param_docs, split_args  # noqa: E402
+from fortianalyzer_mcp.param_docs import describe_params, install_param_docs, split_args  # noqa: E402
 
 
 def test_split_args_handles_continuations_types_and_trailing_sections():
@@ -63,3 +63,32 @@ def test_every_served_tool_parameter_is_described():
         and not all(b.get("description") for b in spec.get("anyOf", [{}]))
     ]
     assert not missing, missing
+
+
+def test_unresolvable_hints_leave_description_untouched():
+    from typing import TYPE_CHECKING
+
+    if TYPE_CHECKING:  # never imported at runtime: get_type_hints cannot resolve it
+        from decimal import Decimal
+
+    seen = {}
+
+    class FakeMcp:
+        def tool(self, *a, **kw):
+            seen.update(kw)
+            return lambda fn: fn
+
+    mcp = FakeMcp()
+    install_param_docs(mcp)
+
+    def t(x: "Decimal") -> str:
+        """Do it.
+
+        Args:
+            x: the x
+        """
+        return ""
+
+    assert describe_params(t, {"x": "the x"}) is False
+    mcp.tool()(t)
+    assert "description" not in seen and not hasattr(t, "__signature__")

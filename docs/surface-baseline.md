@@ -1,6 +1,6 @@
 # Served-surface baseline
 
-Measured with `tools/surface_audit/surface_audit.py` (vendored unchanged) against the stdio server, no appliance
+Measured with `tools/surface_audit/surface_audit.py` (vendored; `_common.py` carries one local fix, see its header) against the stdio server, no appliance
 (`FORTIANALYZER_HOST=ci-dummy.local`, placeholder token, zero backend calls). Bytes are compact JSON of `tools/list`
 plus the server instructions; tokens are bytes / 4.
 
@@ -32,3 +32,11 @@ left the tool descriptions, so the total fell by 6,533 bytes. Budgets were re-se
 - Open: `LONG-TEXT` on the server instructions (13,116 chars, limit 4,096). Trimming them here would drop guidance that
   has no other home on this branch; the `faz_guide` change later in the stack moves it and brings the audit to 0. The CI
   job therefore stays `continue-on-error` until then.
+
+## Wire check: not enforced for this server
+
+`audit_line_pattern` is empty in both profiles, so the audit's WIRE check (any backend call during `initialize` or
+`tools/list`, or in `surface_calls`) never fires. This is deliberate: the server writes no per-backend-call line to
+stderr by default (the only request log is `API Request:` at DEBUG in `api/client.py`), and the audit runs with
+`surface_calls: []` and a dummy host, so there is nothing to count. Faking a pattern (e.g. the INFO "Connecting to
+FortiAnalyzer" line) would flag the startup connect attempt, not tool traffic.

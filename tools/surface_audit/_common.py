@@ -3,7 +3,10 @@
 # requires-python = ">=3.9"
 # dependencies = []
 # ///
-"""The shared MCP stdio layer: a JSON-RPC client over stdio, a per-marker call ledger,
+"""LOCAL DIVERGENCE from the intellectit-mcp-server-builder skill copy: Evidence.audit_line
+redacts server stderr with redact_value before writing it. Keep this fix when re-vendoring.
+
+The shared MCP stdio layer: a JSON-RPC client over stdio, a per-marker call ledger,
 receipts/audit/inspect writers and the profile loader.
 
 THE OTHER SCRIPTS IMPORT THIS MODULE; it has no command-line interface. Stdlib-only; it holds
@@ -258,6 +261,7 @@ class Evidence:
             return [l.rstrip("\n") for l in fh.readlines()[offset:]]
 
     def audit_line(self, line: str) -> None:
+        line, _ = redact_value(line, self.secrets)
         with self.audit_path.open("a", encoding="utf-8") as fh:
             fh.write(line if line.endswith("\n") else line + "\n")
 
