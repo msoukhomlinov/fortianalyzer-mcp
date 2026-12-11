@@ -205,6 +205,10 @@ LOG_LEVEL=INFO  # DEBUG for troubleshooting
 # MASKING_ENABLED=true
 # FAZ_MASKING_KEY=<32/48/64 hex chars, e.g. from: openssl rand -hex 16>
 # FAZ_MASK_DEVICE_IDENTITY=false
+
+# Write policy (see "Write policy" below): destructive tools are denied by default
+# FAZ_READ_ONLY=false
+# FAZ_WRITE_POLICY=destructive:allow
 ```
 
 ### Generating an API Token
@@ -974,6 +978,19 @@ With `MASKING_ENABLED=true` (requires `FAZ_MASKING_KEY`), sensitive identifiers 
 - **Device identity** (`devname`, `devid`, `sn`, ...) stays readable by default so the model can reason about which appliance saw what; set `FAZ_MASK_DEVICE_IDENTITY=true` to mask it too. One exception holds either way: a value the model asked for by token comes back as that token, also where one of these keys holds it as text or in a list of names. Inside a composite value (`groupby1`, a `grpby` blob, a structured `devvds`) it stays readable while the flag is off.
 - **Key handling:** `FAZ_MASKING_KEY` is a 32/48/64-hex-char AES key (`openssl rand -hex 16`). Rotating the key invalidates previously issued tokens by design.
 - **Documented limits (beta):** an address typed into an IP/MAC argument or filter clause (`srcip==198.51.100.7`) goes to FortiAnalyzer as typed. The rows come back masked as usual, and an IPv4 address or a colon-separated MAC in the echoed filter comes back as its token, so the model learns the token of an address it was given and can test a guess against a token it holds. Only with `FAZ_MASKING_ACCEPT_V1_TOKENS=true` (off by default, for conversations that still hold tokens from 2.13 or earlier, whose IP/MAC tokens were bare addresses with no marker) is such an address read as a token instead, and the query then silently runs for a different address; with `FAZ_MASK_DEVICE_IDENTITY` off, a device name inside a composite value (`groupby1`, a `grpby` blob, a structured `devvds`) stays readable also when the model asked for that device by token, so the token and the name can be paired there; URL *hosts* are masked inside `http_url` but URL paths/queries are not; the model's final prose is outside the MCP's reach and needs a client-side companion (planned).
+
+## Write policy
+
+Every tool that changes FortiAnalyzer (14 of them, the ones annotated `CREATES`, `UPDATES` or `DESTRUCTIVE`) is allowed, gated or denied by the server, whichever way it is reached: full mode, `execute_advanced_tool` in dynamic mode, or a skill. The policy comes from the tool's annotation, so a new write tool is guarded without further work.
+
+| Variable | Meaning |
+|---|---|
+| `FAZ_READ_ONLY` (default `false`) | `true` denies every write tool. |
+| `FAZ_WRITE_POLICY` (default unset) | `pattern:mode,...`. Pattern: `*`, a category (`creates`, `updates`, `destructive`) or a tool name. Mode: `allow`, `gate`, `deny`. The most specific rule wins (tool, then category, then `*`). |
+
+Unset, destructive tools are `deny` and creates and updates are `allow`. A denied call answers `OP_NOT_ALLOWED` and sends nothing to FortiAnalyzer. A `gate` call asks the person once through MCP form elicitation; a caller that cannot be asked answers `GATE_UNSUPPORTED`, a refusal `GATE_DECLINED`, and nothing is sent either way. The server never asks on its own. Pass `preview=true` to any write tool to get a structured preview of the change (nothing is applied).
+
+**Migrating to 2.19.0 (breaking).** `delete_device`, `delete_devices_bulk`, `update_incident`, `update_api_ratelimit` and `cancel_log_search` were open before and are denied now. To keep the old behaviour set `FAZ_WRITE_POLICY=destructive:allow`; to allow one tool, `FAZ_WRITE_POLICY=delete_device:allow`; for read-only analysts `FAZ_READ_ONLY=true`. Unattended callers (cron, workflow engines) should use `allow` or `deny` only, never `gate`.
 
 ## Tool Modes
 

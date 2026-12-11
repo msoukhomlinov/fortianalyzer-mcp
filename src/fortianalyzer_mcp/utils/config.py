@@ -235,6 +235,28 @@ class Settings(BaseSettings):
         "Off by default; no behavior change unless enabled.",
     )
 
+    # Write policy (see fortianalyzer_mcp.write_policy)
+    FAZ_READ_ONLY: bool = Field(
+        default=False,
+        description="Deny every write tool (create, update, delete, acknowledge). Off by default.",
+    )
+    FAZ_WRITE_POLICY: str = Field(
+        default="",
+        description="Per-write-tool access, 'pattern:mode,...'. Pattern is '*', a category "
+        "(creates, updates, destructive) or a tool name; mode is allow, gate or deny. "
+        "Unset: destructive tools deny, creates and updates allow.",
+    )
+
+    @field_validator("FAZ_WRITE_POLICY")
+    @classmethod
+    def _check_write_policy(cls, value: str) -> str:
+        from fortianalyzer_mcp.write_policy import parse_rules
+
+        _, errors = parse_rules(value)
+        if errors:
+            raise ValueError("; ".join(errors))
+        return value
+
     # Logging Configuration
     LOG_LEVEL: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = Field(
         default="INFO",
