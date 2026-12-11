@@ -1,6 +1,6 @@
 # Served-surface baseline
 
-Measured with `tools/surface_audit/surface_audit.py` (vendored unchanged) against the stdio server, no appliance
+Measured with the intellectit-mcp-server-builder skill's `scripts/surface_audit.py` against the stdio server, no appliance
 (`FORTIANALYZER_HOST=ci-dummy.local`, placeholder token, zero backend calls). Bytes are compact JSON of `tools/list`
 plus the server instructions; tokens are bytes / 4.
 
@@ -41,8 +41,8 @@ budget bump in the same PR. Lower the budget whenever the surface shrinks.
 
 ## Findings
 
-Audit verdict: PASS for all three profiles, 0 violations. Nothing was weakened to pass. The `surface-audit` CI job is a hard
-gate (no `continue-on-error`). No empty tool descriptions, duplicate tools, undescribed parameters, text over 4,096
+Audit verdict: PASS for all three profiles, 0 violations. Nothing was weakened to pass. `tests/test_surface_budget.py` enforces the budgets
+and has no allowances left. No empty tool descriptions, duplicate tools, undescribed parameters, text over 4,096
 characters, root-level `oneOf`/`anyOf`/`allOf`, or leaks.
 
 
