@@ -186,7 +186,8 @@ async def _confirm(preview: dict[str, Any], ctx: Any) -> dict[str, Any] | None:
         answer = await ctx.elicit(text, _Confirm)
     except Exception:
         return unsupported
-    if answer.action == "accept" and answer.data.confirm:
+    # a client may accept with no content; treat that as not confirmed, never as an error
+    if answer.action == "accept" and bool(getattr(answer.data, "confirm", False)):
         return None
     return _denied(tool, "GATE_DECLINED", f"{tool} was not confirmed. Nothing was sent.")
 

@@ -202,6 +202,20 @@ async def test_gate_confirmed_asks_once_and_applies(client: FakeClient, write_po
     assert client.calls == ["delete_device"]
 
 
+async def test_gate_accept_without_content_is_declined_not_an_error(
+    client: FakeClient, write_policy: Any
+) -> None:
+    write_policy(rules="delete_device:gate")
+    ctx = Ctx(elicitation=True)
+
+    async def no_content(message: str, schema: Any) -> Any:
+        return SimpleNamespace(action="accept", data=None)
+
+    ctx.elicit = no_content  # type: ignore[method-assign]
+    assert code(await dvm_tools.delete_device(**DELETE, ctx=ctx)) == "GATE_DECLINED"
+    assert client.calls == []
+
+
 async def test_gate_refuses_when_arguments_cannot_be_shown_in_full(
     client: FakeClient, write_policy: Any
 ) -> None:
