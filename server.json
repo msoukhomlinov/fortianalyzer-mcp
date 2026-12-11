@@ -1,0 +1,38 @@
+{
+  "name": "fortianalyzer-mcp",
+  "version": "2.19.0",
+  "description": "MCP server for the FortiAnalyzer JSON-RPC API, powered by the pyfmg SDK",
+  "mcpProtocolBaseline": "2026-07-28",
+  "transports": {
+    "streamableHttp": {
+      "endpoint": "/mcp"
+    },
+    "stdio": true
+  },
+  "endpoints": {
+    "health": "/health"
+  },
+  "stateless": false,
+  "credentialModel": "server-configured",
+  "gatewayAssumptions": {
+    "handles": [
+      "tls-termination"
+    ],
+    "serverEnforces": [
+      "bearer-token-authentication",
+      "host-and-origin-allowlist",
+      "write-policy"
+    ]
+  },
+  "capabilitiesManifest": "capabilities.json",
+  "sdk": {
+    "package": "pyfmg",
+    "versionRange": "git commit 2745202a4254963193b79ab3d5617c9cc67f8ce3"
+  },
+  "package": {
+    "registry": "pypi",
+    "name": "fortianalyzer-mcp",
+    "entryPoint": "fortianalyzer-mcp"
+  },
+  "vendorExtensions": false
+}

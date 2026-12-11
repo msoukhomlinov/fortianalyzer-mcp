@@ -1,0 +1,66 @@
+# Scoping record
+
+Recorded scope decisions for fortianalyzer-mcp, written at the close of the MCP-baseline alignment epic (#6).
+Where a decision was taken by the repository owner during that epic it says so; everything else states the current
+behaviour and is marked pending owner review in the Exceptions table.
+
+## Scope
+
+- Domain: FortiAnalyzer (Fortinet log, event, incident, IOC, report, FortiView, PCAP, SOAR and device management),
+  reached through the JSON-RPC API with the `pyfmg` client and a raw LogView request path.
+- Transports: stdio (Claude Desktop and similar) and Streamable HTTP at `/mcp`, selected by `MCP_SERVER_MODE`
+  (`http`, `stdio`, `auto`). The only operational endpoint is `/health`; there is no `/ready` or `/metadata`.
+- Auth model: stdio has none (local process). HTTP requires a Bearer `MCP_AUTH_TOKEN` and refuses to start without
+  one unless `MCP_ALLOW_NO_AUTH=true`; the Host and Origin headers are checked against `MCP_ALLOWED_HOSTS` and
+  `MCP_ALLOWED_ORIGINS`.
+- Credential model: server-configured. One FortiAnalyzer host and one API token (or user and password) come from the
+  server's environment, not from each request. This is not the baseline `per-request` model.
+- Tool modes (`FAZ_TOOL_MODE`):
+  - `full` (default): every tool, 75, about 38K tokens of schema.
+  - `dynamic`: 4 tools (`list_fortianalyzer_categories`, `find_fortianalyzer_tool`, `execute_advanced_tool`, `faz_guide`).
+  - `dispatch` (opt-in, owner-decided): `faz_search`, `faz_describe`, `faz_read`, `faz_write`, `faz_guide`; reads and
+    writes are separate tools so a client can gate on annotations.
+- Skills: `FAZ_SKILLS_ENABLED` adds the `faz_skill` dispatcher in `full` and `dynamic`; `dispatch` ignores it.
+- Write policy defaults (owner-decided): destructive tools deny, creates and updates allow. `FAZ_READ_ONLY=true`
+  denies every write; `FAZ_WRITE_POLICY=pattern:mode,...` overrides per tool, category or `*`; `preview=true` shows a
+  redacted preview without sending.
+- Masking: opt-in reversible format-preserving masking (`MASKING_ENABLED`, `FAZ_MASKING_KEY`), off by default.
+- Guide: `faz_guide` serves the long guidance (tid families, filter grammar, time ranges) as static text; the server
+  instructions are about 1.9 KB.
+
+## Decisions
+
+CI pipeline: YES (.github/workflows/ci.yml)
+
+SDK pin exception: `pyfmg` is a git dependency pinned to commit `2745202a4254963193b79ab3d5617c9cc67f8ce3` in
+`pyproject.toml`, not a registry version range. The client is a fork-maintained library without a release that carries
+the fixes this server relies on; the commit is the reviewed state. Recorded as an exception, not approved as a
+baseline pattern (see Exceptions).
+
+CI has no `on.schedule` trigger. Nothing is published automatically; publication is the owner's decision.
+
+## Exceptions
+
+Date column is the date this record was written. "Approver" is the repository owner only where the owner decided the
+item in this epic; every other row is pending owner review and is not approved.
+
+| Rule | Reason | Approver | Date |
+|---|---|---|---|
+| Destructive operations default-deny, creates and updates default-allow | Owner choice in this epic; the server's writes are the risk, and creates and updates are routine SOC work | Max Soukhomlinov | 2026-12-12 |
+| Dispatch mode implemented as opt-in, not the default | Owner choice in this epic; keeps `full` as the unchanged default | Max Soukhomlinov | 2026-12-12 |
+| Environment policy (`FAZ_WRITE_POLICY`), preview and the read-only switch | Owner wanted all three in this epic | Max Soukhomlinov | 2026-12-12 |
+| `faz_guide` and trimmed server instructions | Owner wanted both in this epic | Max Soukhomlinov | 2026-12-12 |
+| Preview/apply: stateless preview with no plan handle, ledger or hash | Preview returns the redacted call and policy; apply is the same call without `preview`. No store to keep or expire | pending owner review | 2026-12-12 |
+| Refusal shape: repo `status:"error"` with `OP_NOT_ALLOWED`, `GATE_UNSUPPORTED`, `GATE_DECLINED`, not the skill's `denied` | Kept the existing response contract so callers parse one error shape | pending owner review | 2026-12-12 |
+| Modern-protocol (2026-07-28) clients get `GATE_UNSUPPORTED`; no `input_required` flow | Gate uses form elicitation only; the SDK flow is not driven | pending owner review | 2026-12-12 |
+| `update_incident` denied by default because annotated DESTRUCTIVE | Falls out of the annotation rule; owner may reclassify it as an update | pending owner review | 2026-12-12 |
+| Surface audit reports FAIL for `full` and `dynamic`: 302 undescribed parameters, long descriptions (`query_logs` 12,472 chars, `search_devices` 4,248); the CI audit step is non-blocking | Instructions length is fixed; parameter descriptions and long docstrings are follow-up work | pending owner review | 2026-12-12 |
+| Default `FAZ_TOOL_MODE` is still `full` (about 38K tokens) | Changing the default would break existing clients | pending owner review | 2026-12-12 |
+| Dispatch mode ignores `FAZ_SKILLS_ENABLED` | The four meta-tools replace `faz_skill`; not reconciled | pending owner review | 2026-12-12 |
+| Dynamic mode exposes 4 tools, not the baseline minimum | `faz_guide` was added because the tid table has no other route in that mode | pending owner review | 2026-12-12 |
+| No LLM-based evals; deterministic tests only (dispatch recall@5 on 51 intents) | No model access in CI | pending owner review | 2026-12-12 |
+| The write gate is not tested against a real client | Only unit tests with a fake context | pending owner review | 2026-12-12 |
+| `tid` handling in dispatch relies on passthrough, with no dedicated tests | Arguments reach the tool unchanged | pending owner review | 2026-12-12 |
+| SDK pin exception: `pyfmg` is a git dependency pinned by commit, not a registry range | See Decisions | pending owner review | 2026-12-12 |
+| Credential model is server-configured, not `per-request` | One appliance per server instance; credentials come from the environment | pending owner review | 2026-12-12 |
+| `server.json` / `capabilities.json` fail `catalog_check.py` (`CREDENTIAL-MODEL`, `TOOL-PREFIX`); `gate_check.py` cannot run (no `package.json`) | The checker is TypeScript-oriented; tool names are not `fortianalyzer_`-prefixed and renaming 75 tools is a breaking change | pending owner review | 2026-12-12 |
