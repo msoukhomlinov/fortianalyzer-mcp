@@ -504,7 +504,7 @@ async def test_estate_budget_is_split_evenly_and_never_exceeded(
 ) -> None:
     cfg(FAZ_FANOUT_QUERY_BUDGET=45)
     seen = stub("posture_health", lambda p: posture_result(p.adom))
-    res = (await fan("posture_health", query_budget=30))["result"]
+    res = (await fan("posture_health", query_budget="30"))["result"]
     assert [p.query_budget for p in seen] == [15, 15, 15]  # 45 // 3, not the asked 30
     assert res["limits"]["per_adom_query_budget"] == 15 and res["partial"] is False
 

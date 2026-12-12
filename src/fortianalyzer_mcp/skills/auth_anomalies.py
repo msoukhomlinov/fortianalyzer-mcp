@@ -671,15 +671,16 @@ def concurrent_rows(evs: list[AEv]) -> tuple[list[dict[str, Any]] | None, str | 
             None,
             "some tunnel-up/tunnel-down events lack user or remip: sessions cannot be paired",
         )
-    open_: dict[str, dict[str, float]] = {}
+    open_: dict[str, set[tuple[str, str | None, str]]] = {}
     found: dict[str, dict[str, Any]] = {}
     # a down at the same instant as an up closes first: no concurrency is invented from a tie
     for e in sorted(dial, key=lambda e: (e.t, e.state != "down")):
-        sess = open_.setdefault(e.user or "", {})
+        sess = open_.setdefault(e.user or "", set())
+        key = (e.dev, e.tunnel, e.src or "")
         if e.state == "down":
-            sess.pop(e.src or "", None)
+            sess.discard(key)
             continue
-        others = [a for a in sess if a != e.src]
+        others = {src for _, _, src in sess if src != e.src}
         if others:
             row = found.setdefault(
                 e.user or "",
@@ -693,8 +694,9 @@ def concurrent_rows(evs: list[AEv]) -> tuple[list[dict[str, Any]] | None, str | 
                 },
             )
             row["sources"] |= {e.src, *others}
+            row["devices"].update(dev for dev, _, _ in sess)
             row["devices"].add(e.dev)
-        sess[e.src or ""] = e.t
+        sess.add(key)
     rows = []
     for row in found.values():
         row["sources"] = [{"srcip": a} for a in sorted(row["sources"])][:USERS_LISTED_CAP]

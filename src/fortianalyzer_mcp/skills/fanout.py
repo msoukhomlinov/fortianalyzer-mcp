@@ -347,13 +347,13 @@ async def _run(
     from fortianalyzer_mcp.skills.runner import _refusal
 
     try:
-        SKILLS[skill].params_model(**{**base, "adom": run_names[0]})
+        parsed = SKILLS[skill].params_model(**{**base, "adom": run_names[0]})
     except ModelError as exc:
         audit["outcome"] = "invalid"
         return _fail(operation, skill, "invalid_skill_params", _refusal(exc))
 
     fits, each, reserved = _budget_plan(
-        skill, spec, base, len(run_names), settings.FAZ_FANOUT_QUERY_BUDGET
+        skill, spec, parsed.model_dump(), len(run_names), settings.FAZ_FANOUT_QUERY_BUDGET
     )
     skipped += [{"adom": a, "reason": "estate_query_budget"} for a in run_names[fits:]]
     run_names = run_names[:fits]

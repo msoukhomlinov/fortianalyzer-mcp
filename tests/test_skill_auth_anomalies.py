@@ -482,6 +482,25 @@ async def test_concurrent_dialup_sessions_from_two_sources(faz) -> None:
     assert row["first_overlap"] == "2024-03-01 18:10:00Z"
 
 
+async def test_down_closes_only_the_matching_device(monkeypatch) -> None:
+    first = _login("18:00:00", "198.51.100.101", "ivy", "Australia")
+    use(
+        monkeypatch,
+        quiet()
+        + [
+            {**first, "devname": "A"},
+            {**first, "devname": "B"},
+            {
+                **_auth("18:05:00", "tunnel-down", xauthuser="ivy", remip="198.51.100.101"),
+                "devname": "B",
+            },
+            {**_login("18:10:00", "198.51.100.102", "ivy", "Australia"), "devname": "C"},
+        ],
+    )
+    row = chk(await run(), "concurrent_sessions")["evidence"][0]
+    assert row["devices"] == [{"devname": "A"}, {"devname": "C"}]
+
+
 async def test_sessions_that_do_not_overlap_are_not_concurrent(monkeypatch) -> None:
     rows = quiet() + [
         _login("18:00:00", "198.51.100.101", "ivy", "Australia"),

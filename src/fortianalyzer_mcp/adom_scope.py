@@ -249,10 +249,10 @@ def check_request(verb: str, url: str, kwargs: dict[str, Any]) -> None:
         raise _refuse_endpoint(path, "names no ADOM")
     body = _body_adoms(kwargs)
     if kind == "url":
-        parts = path.strip("/").split("/")
-        for i, part in enumerate(parts[:-1]):
+        parts = iter(path.strip("/").split("/"))
+        for part in parts:
             if part.lower() == "adom":
-                check(parts[i + 1])
+                check(next(parts, ""))
     elif kind == "body":
         top = kwargs.get("adom")
         if not isinstance(top, str) or not top:
