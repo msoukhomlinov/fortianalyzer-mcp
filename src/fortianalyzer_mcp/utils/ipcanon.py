@@ -17,6 +17,7 @@ from typing import Any
 _ADDR = re.compile(r"[0-9A-Fa-f:.]{2,45}")
 _NET = re.compile(r"[0-9A-Fa-f:.]{2,45}(?:/[0-9]{1,3})?")
 UNPARSABLE = "<unparsable>"
+_MAPPED = ipaddress.IPv6Network("::ffff:0:0/96")
 
 
 def parse_address(value: Any) -> ipaddress.IPv4Address | ipaddress.IPv6Address:
@@ -27,7 +28,10 @@ def parse_address(value: Any) -> ipaddress.IPv4Address | ipaddress.IPv6Address:
     ip = ipaddress.ip_address(text)
     if getattr(ip, "scope_id", None) is not None:
         raise ValueError("not an IP address")
-    return type(ip)(int(ip))
+    ip = type(ip)(int(ip))
+    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped is not None:
+        return ip.ipv4_mapped
+    return ip
 
 
 def parse_network(value: Any) -> ipaddress.IPv4Network | ipaddress.IPv6Network:
@@ -36,7 +40,12 @@ def parse_network(value: Any) -> ipaddress.IPv4Network | ipaddress.IPv6Network:
     if not _NET.fullmatch(text):
         raise ValueError("not an IP address or CIDR")
     net = ipaddress.ip_network(text, strict=False)
-    return type(net)((int(net.network_address), net.prefixlen))
+    net = type(net)((int(net.network_address), net.prefixlen))
+    if isinstance(net, ipaddress.IPv6Network) and net.prefixlen >= 96 and _MAPPED.supernet_of(net):
+        return ipaddress.IPv4Network(
+            (net.network_address.ipv4_mapped, net.prefixlen - 96)  # type: ignore[arg-type]
+        )
+    return net
 
 
 def safe_text(value: Any) -> str:

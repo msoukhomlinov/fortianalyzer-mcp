@@ -63,7 +63,12 @@ def test_valid_input_is_rebuilt_from_the_integer_not_echoed() -> None:
     assert str(parse_address(" 2606:4700:0::0001 ")) == "2606:4700::1"
     assert str(parse_network("8.8.4.77/24")) == "8.8.4.0/24"
     assert str(parse_network("2606:4700::1/32")) == "2606:4700::/32"
-    assert str(parse_address("::ffff:8.8.4.4")) == "::ffff:8.8.4.4"
+    # IPv4-mapped is unwrapped: CPython 3.12 prints it hex and 3.13 dotted, we print neither
+    assert str(parse_address("::ffff:8.8.4.4")) == "8.8.4.4"
+    assert str(parse_address("::ffff:808:404")) == "8.8.4.4"
+    assert str(parse_network("::ffff:8.8.4.0/120")) == "8.8.4.0/24"
+    assert str(parse_network("::ffff:0:0/96")) == "0.0.0.0/0"
+    assert str(parse_network("::ffff:0:0/95")).count(".") == 0  # wider than the mapped block
     with pytest.raises(ValueError):
         parse_address("8.8.4.4 8.8.8.8")
 
@@ -86,6 +91,67 @@ def test_no_export_format_ever_carries_a_payload(fmt: str, payload: str) -> None
     if fmt == "fortios_cli":
         assert lint_cli(text) == []
     assert "invalid" in text.splitlines()[4]  # counted in the header
+
+
+BOUNDARY = [
+    "0.0.0.0", "255.255.255.255", "8.8.4.4", "::", "::1", "::2", "::8.8.4.4", "::1.2.3.4",
+    "::ffff:0.0.0.0", "::ffff:8.8.4.4", "::ffff:808:404", "::ffff:10.0.0.1", "::ffff:127.0.0.1",
+    "::ffff:255.255.255.255", "::fffe:808:404", "::1:ffff:808:404", "64:ff9b::808:404",
+    "2002:808:404::1", "2001:0:4136:e378:8000:63bf:3fff:fdd2", "2606:4700::1",
+    "ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff", "2001:db8:0:0:0:0:0:1", "fe80::1", "1::",
+    "1:2:3:4:5:6:7:8", "1:2:3:4:5:6:1.2.3.4",
+]  # fmt: skip
+
+
+@pytest.mark.parametrize("raw", BOUNDARY)
+def test_the_canonical_output_always_passes_the_gate_and_is_never_dotted_ipv6(raw: str) -> None:
+    """A mismatch between the renderer and the gate must never turn into a silent `invalid`."""
+    addr = parse_address(raw)
+    text = str(addr)
+    assert ex.ENTRY_RE.fullmatch(text), (raw, text)
+    assert addr.version == 4 or "." not in text
+    net = parse_network(f"{raw}/{addr.max_prefixlen}")
+    assert ex.ENTRY_RE.fullmatch(f"{net.network_address}/{net.prefixlen}")
+    entry = ex.Entry(ipaddress.ip_network(f"{addr}/{addr.max_prefixlen}"), [candidate(raw)])
+    omitted = {"invalid": 0}
+    assert ex._gate(entry, omitted) and omitted["invalid"] == 0
+    if text.upper() != text:  # IPv6 hex letters: lowercase only, as rendered
+        assert ex.ENTRY_RE.fullmatch(text.upper()) is None
+
+
+def test_the_gate_accepts_the_hex_rendering_and_refuses_the_dotted_ipv6_one() -> None:
+    """The two CPython renderings of one mapped address: only the hex one is plain hex."""
+    assert ex.ENTRY_RE.fullmatch("::ffff:808:404")
+    assert ex.ENTRY_RE.fullmatch("::ffff:8.8.4.4") is None
+    assert str(parse_address("::ffff:808:404")) == str(parse_address("::ffff:8.8.4.4")) == "8.8.4.4"
+
+
+@pytest.mark.parametrize("mapped", ["::ffff:10.0.0.1", "::ffff:127.0.0.1", "::ffff:100.64.0.1",
+                                    "::ffff:169.254.1.1", "::ffff:192.168.0.1", "::ffff:224.0.0.1",
+                                    "::ffff:a00:1", "::ffff:7f00:1"])  # fmt: skip
+def test_a_mapped_private_or_special_address_is_excluded_not_invalid_and_not_exported(
+    mapped,
+) -> None:
+    assert ac.classify_address(mapped)[0] == "non_public"
+    for fmt in ex.FORMATS:
+        out = render([candidate(mapped), candidate("8.8.4.4")], fmt=fmt, min_confidence="low")
+        assert out["omitted"]["excluded"] == 1 and out["omitted"]["invalid"] == 0, (fmt, mapped)
+        assert out["entries"] == 1 and "ffff" not in out["export_text"]
+
+
+@pytest.mark.parametrize("mapped", ["::ffff:8.8.9.9", "::ffff:808:909"])
+def test_a_mapped_public_address_is_exported_as_plain_ipv4_and_matches_the_ipv4_lists(
+    mapped,
+) -> None:
+    out = render([candidate(mapped)], min_confidence="low")
+    assert body(out["export_text"]) == ["8.8.9.9"] and out["omitted"]["invalid"] == 0
+    excluded = render([candidate(mapped)], rules_with(FAZ_ABUSE_OWN_RANGES=["8.8.9.0/24"]))
+    assert excluded["entries"] == 0 and excluded["omitted"]["excluded"] == 1
+    mapped_list = rules_with(FAZ_ABUSE_OWN_RANGES=["::ffff:8.8.9.0/120"])
+    assert render([candidate("8.8.9.9")], mapped_list)["omitted"]["excluded"] == 1
+    # a duplicate across the two spellings is one entry
+    both = render([candidate(mapped), candidate("8.8.9.9")], min_confidence="low")
+    assert both["entries"] == 1 and both["omitted"]["duplicate"] == 1
 
 
 def test_the_output_gate_alone_stops_a_scoped_address(monkeypatch) -> None:
