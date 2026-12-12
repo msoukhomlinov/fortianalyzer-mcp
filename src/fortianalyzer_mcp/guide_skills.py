@@ -249,6 +249,20 @@ query budget.
 - Per-policy breakdowns across several policies -> fortianalyzer_analyze_policy_traffic.
 - IPS/attack events, especially with PCAP -> fortianalyzer_search_ips_logs.
 - Unsure what is filterable -> fortianalyzer_get_log_fields(name_filter="...").
+
+## Question to exact route
+
+  Question                                    Route                       Exact?
+  total for any filter                        count_only=True             yes
+  count per action / per known candidate      count_each=True             yes, per value
+  top-N on srcip/dstip/policyid/...           group_by (unfiltered)       yes
+  top-N sources among denies, other filters   sample_by, then count_each  sample no;
+                                              on the sources it found     counts yes
+
+count_each: `filters` holds one `in` condition (max 20 candidates) plus shared
+conditions, and time_range must be "start|end". One search per value; read
+`partial`, `query_budget_used` and each row's `error`. It counts only the values
+you list, never the ones you did not think of.
 """,
     ),
     "time-ranges": Skill(

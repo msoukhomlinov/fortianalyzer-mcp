@@ -44,6 +44,8 @@ Set in `tests/conformance/surface-audit-<mode>.profile.json` and checked locally
 The 2.21.0 bump was set to the measured prefixed surface plus a small margin (was 148,000 / 4,600 / 5,400), tighter than the earlier headroom. Headroom is small so wording edits pass, while a new tool or a pasted large docstring fails and forces a conscious
 budget bump in the same PR. Lower the budget whenever the surface shrinks.
 
+`count_each` / `query_budget` on `fortianalyzer_query_logs` (#23) added 785 bytes to `full` (149,303 -> 150,088, tool count unchanged); `dynamic` and `dispatch` do not move, and no budget was raised.
+
 ## Findings
 
 Audit verdict: PASS for all three profiles, 0 violations. Nothing was weakened to pass. `tests/test_surface_budget.py` enforces the budgets
