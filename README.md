@@ -22,7 +22,7 @@ This MCP server provides a comprehensive interface to FortiAnalyzer's capabiliti
 - Manage security alerts and incidents
 - Perform IOC (Indicators of Compromise) analysis
 - Manage devices and ADOMs
-- Run higher-level SOC workflows via the skills layer (beta): incident correlation, triage, indicator/threat-intel enrichment, asset & identity lookups, risk scoring, and full incident investigation
+- Run higher-level SOC workflows via the skills layer (beta): incident correlation, triage, indicator/threat-intel enrichment, asset & identity lookups, risk scoring, full incident investigation, before/after comparison, posture, abuse-source, VPN and auth-anomaly checks, and multi-ADOM fan-out
 - Optionally pseudonymize IOC/PII data before it reaches the model, reversibly (beta)
 
 ## Features
@@ -38,7 +38,7 @@ This MCP server provides a comprehensive interface to FortiAnalyzer's capabiliti
 | **IOC Analysis** | Run IOC rescans, check license status, view rescan history |
 | **Device Management** | List/add/delete devices, manage device groups and VDOMs |
 | **System** | System status, HA status, ADOM management, task monitoring |
-| **Skills Layer** *(beta)* | `fortianalyzer_skill` dispatcher: 16 opinionated multi-tool orchestrations across data-access, enrichment, and analysis tiers (incident correlation, triage, threat-intel, asset/identity lookups, risk scoring, full investigation, deep root-cause investigation, proactive hunting) with validated, versioned output schemas — off by default |
+| **Skills Layer** *(beta)* | `fortianalyzer_skill` dispatcher (`full`) or `fortianalyzer_skill_<id>` catalogue operations (`dispatch`, `dynamic`): 22 opinionated multi-tool orchestrations across data-access, enrichment, and analysis tiers (incident correlation, triage, threat-intel, asset/identity lookups, risk scoring, full investigation, deep root-cause investigation, proactive hunting, before/after comparison, posture, abuse candidates, VPN health, auth anomalies) with validated, versioned output schemas — off by default |
 | **Data Masking** *(beta)* | Reversible FPE masking of IOC/PII fields (IPs, MACs, hostnames, usernames, domains, emails) in tool outputs, with automatic unmasking of tokens in tool arguments — off by default |
 
 ## Requirements
@@ -184,11 +184,25 @@ FORTIANALYZER_MAX_RETRIES=3
 # Default ADOM (optional, defaults to "root")
 DEFAULT_ADOM=root
 
+# PEM CA bundle for verifying the FortiAnalyzer certificate (optional; only used when
+# FORTIANALYZER_VERIFY_SSL=true; a path that does not exist stops the server at start)
+# FORTIANALYZER_CA_BUNDLE=/path/to/ca.pem
+
+# Transport (MCP_SERVER_MODE: http, stdio or auto, default auto; the code default for the
+# bind address is 0.0.0.0, so pair a non-loopback bind with MCP_AUTH_TOKEN)
+# MCP_SERVER_MODE=auto
+# MCP_SERVER_HOST=127.0.0.1
+# MCP_SERVER_PORT=8001
+# Tool mode: dispatch (default, 5 tools), dynamic (4 tools) or full (75 tools)
+# FAZ_TOOL_MODE=dispatch
+
 # Logging
 LOG_LEVEL=INFO  # DEBUG for troubleshooting
 
 # HTTP Authentication (optional, recommended for Docker/HTTP deployments)
 # MCP_AUTH_TOKEN=your-secret-token
+# HTTP without a token is refused at start unless you opt out (default false; trusted isolated bind only)
+# MCP_ALLOW_NO_AUTH=false
 
 # Allowed Host headers for HTTP/Docker deployments (optional)
 # Set to the value clients use in their connection URL — NOT the client's IP.
@@ -205,6 +219,7 @@ LOG_LEVEL=INFO  # DEBUG for troubleshooting
 # MASKING_ENABLED=true
 # FAZ_MASKING_KEY=<32/48/64 hex chars, e.g. from: openssl rand -hex 16>
 # FAZ_MASK_DEVICE_IDENTITY=false
+# FAZ_MASKING_ACCEPT_V1_TOKENS=false
 
 # posture_health thresholds (empty FAZ_POSTURE_MIN_FOS turns the firmware check off)
 # FAZ_POSTURE_MIN_FOS=7.4.4
@@ -232,6 +247,9 @@ LOG_LEVEL=INFO  # DEBUG for troubleshooting
 # FAZ_ABUSE_PARTNER_RANGES=
 # FAZ_ABUSE_ALLOWLIST=
 # FAZ_ABUSE_CDN_RANGES=
+# abuse_candidates export (FAZ_EXPORT_UNMASKED=true lets the export text out unmasked)
+# FAZ_EXPORT_UNMASKED=false
+# FAZ_EXPORT_NAME_PREFIX=faz-abuse
 
 # vpn_health (patterns are comma-separated globs, at most 50)
 # FAZ_VPN_WINDOW_HOURS=24
@@ -265,6 +283,23 @@ LOG_LEVEL=INFO  # DEBUG for troubleshooting
 # ADOM scope (see "ADOM scope" below): unset or * means no restriction
 # FAZ_ALLOWED_ADOMS=root,customer_a
 # FAZ_DENIED_ADOMS=customer_b
+
+# Multi-ADOM fan-out (see "Multi-ADOM fan-out" below)
+# FAZ_ALLOW_ALL_ADOMS=false
+# FAZ_FANOUT_MAX_ADOMS=25
+# FAZ_FANOUT_ADOM_CONCURRENCY=2
+# FAZ_FANOUT_ADOM_TIMEOUT=300
+# FAZ_FANOUT_QUERY_BUDGET=150
+
+# File output and logging (optional)
+# FAZ_ALLOWED_OUTPUT_DIRS=~/Downloads
+# LOG_FILE=logs/fortianalyzer-mcp.log
+# LOG_FORMAT=%(asctime)s - %(name)s - %(levelname)s - %(message)s
+
+# Integration tests only (tests/integration, need a live FortiAnalyzer)
+# TEST_ADOM=root
+# TEST_DEVICE=
+# TEST_SKIP_WRITE_TESTS=false
 ```
 
 ### Generating an API Token
@@ -457,8 +492,8 @@ networks:
 
 ## Available Tools
 
-**74 tools across 12 categories** (75 with the optional skills dispatcher —
-see "Skills Layer" below). The 2.12.0 release consolidated thirteen tools into
+**74 tools across 12 categories**, plus `fortianalyzer_guide`: 75 tools in `full` mode (76 with the optional
+`fortianalyzer_skill` dispatcher, see "Skills Layer" below). The 2.12.0 release consolidated thirteen tools into
 three; see CHANGELOG.md for the migration table.
 
 ### System Tools (11 tools)
@@ -771,9 +806,9 @@ the summed per-slice total.
 
 ## Skills Layer (beta)
 
-**Two different things are called skills here.** `fortianalyzer_guide` is the always-on guide: static outcome playbooks (tid families, filter grammar, log search, result shaping, time ranges) that carry the rules the short server instructions point to; it reads nothing from FortiAnalyzer and is available in every mode. `fortianalyzer_skill`, below, is executable: composite read-only orchestrations. They are kept apart on purpose: composites that bound several reads into one task-shaped call are the pattern the tool-surface guidance favours, so `fortianalyzer_skill` stays as is (off by default, `full` mode only, read-only contract, writes still pass the write policy), and its 16 skills are not rewritten as guide text because a playbook would make the model repeat the fan-out call by call. Guide text is limited to what a tool cannot enforce.
+**Two different things are called skills here.** `fortianalyzer_guide` is the always-on guide: static outcome playbooks (tid families, filter grammar, log search, result shaping, time ranges) that carry the rules the short server instructions point to; it reads nothing from FortiAnalyzer and is available in every mode. `fortianalyzer_skill`, below, is executable: composite read-only orchestrations. They are kept apart on purpose: composites that bound several reads into one task-shaped call are the pattern the tool-surface guidance favours, so `fortianalyzer_skill` stays as is (off by default, read-only contract, writes still pass the write policy), and its 22 skills are not rewritten as guide text because a playbook would make the model repeat the fan-out call by call. Guide text is limited to what a tool cannot enforce.
 
-With `FAZ_SKILLS_ENABLED=true`, one additional tool is registered: `fortianalyzer_skill(skill, params)` — a dispatcher for opinionated multi-tool orchestrations that return validated, versioned structured results (`schema_version` in every response). Off by default; no behavior change unless enabled.
+With `FAZ_SKILLS_ENABLED=true` in `full` mode, one additional tool is registered: `fortianalyzer_skill(skill, params)` — a dispatcher for opinionated multi-tool orchestrations that return validated, versioned structured results (`schema_version` in every response). Off by default; no behavior change unless enabled.
 
 **`posture_health` thresholds.** Policy, set by the operator, validated at start and echoed in every result (`thresholds`):
 
@@ -850,32 +885,34 @@ With `FAZ_SKILLS_ENABLED=true`, one additional tool is registered: `fortianalyze
 
 **Skills in `dispatch` and `dynamic` mode.** `FAZ_SKILLS_ENABLED=true` means "expose skills" in every mode. In `full` it registers the `fortianalyzer_skill` tool. In `dispatch` (the default) and `dynamic` it adds no tool: each skill becomes a catalogue operation `fortianalyzer_skill_<id>` (for example `fortianalyzer_skill_investigate_deep`) that `fortianalyzer_search` ranks, `fortianalyzer_describe` documents (the params schema, trimmed to stay under the 4,096-character text cap) and `fortianalyzer_read` runs through the same code path as `fortianalyzer_skill`, so masking and error envelopes are identical. A skill classified as write would be refused by `fortianalyzer_read` (`NOT_A_READ_OPERATION`) and run only through `fortianalyzer_write`; all current skills are reads. With the variable unset or false no skill entry exists in the catalogue.
 
-This is **Waves 1–3** of the skills roadmap — **21 skills**. Wave 3 adds behavioral analysis (`investigate_deep`, `hunt`) on top of two new UEBA `/stats` readers (`fortianalyzer_get_endpoint_stats`, `fortianalyzer_get_enduser_stats`) that supply estate-scale denominators; see [RFC #44](https://github.com/rstierli/fortianalyzer-mcp/issues/44). The 21, grouped by tier:
+This is **Waves 1–3** of the skills roadmap — **22 skills**. Wave 3 adds behavioral analysis (`investigate_deep`, `hunt`) on top of two new UEBA `/stats` readers (`fortianalyzer_get_endpoint_stats`, `fortianalyzer_get_enduser_stats`) that supply estate-scale denominators; see [RFC #44](https://github.com/rstierli/fortianalyzer-mcp/issues/44). The 22, grouped by tier:
 
-| Skill | Tier | What it does |
-|---|---|---|
-| `incidents` | data access | Incidents in a time window, each with attachment-correlated alerts |
-| `reports` | data access | List generated reports, or fetch one by task ID (PDF/HTML/CSV/XML) |
-| `log_search` | data access | Filter-based log search returning verbatim rows (slot-safe: one search per call) |
-| `asset_lookup` | data access | UEBA endpoint profiles with attributed CVE records and per-severity counts |
-| `identity_lookup` | data access | Verbatim UEBA end-user records (`extended` detail adds contact fields) |
-| `alert_rules` | data access | Detection-rule catalogue: basic + correlation handlers as class-labelled records |
-| `threat_intel` | enrichment | Stored SOAR reputation for explicit indicators or those linked to an alert/incident, with a normalized multi-source verdict breakdown (FortiGuard + VirusTotal) and the threat landscape |
-| `identity_profile` | enrichment | A user's UEBA record + their endpoints + recent auth-failure/VPN activity |
-| `app_usage` | enrichment | Top applications / websites / cloud apps (shadow-IT signal) + DLP events |
-| `network_context` | enrichment | Top destinations / sources + geo (top-countries) + site-to-site IPsec tunnels |
-| `risk_assessment` | enrichment | Transparent, fully-auditable composite 0-100 score over CVE / threat / auth-failure dimensions |
-| `triage` | analysis | Evidence bundle + deterministic severity-derived assessment for one alert or incident |
-| `incident_summary` | analysis | Structured incident summary: related alerts with evidence logs, threat landscape, timeline |
-| `investigate` | analysis | One consolidated investigation of an alert/incident — triage + summary + indicator enrichment + asset/identity context, composed from the skills above; each section degrades independently |
-| `investigate_deep` | analysis | Deep reactive investigation: the `investigate` bundle plus a time-ordered backward root-cause chain (deterministic, no attribution) and a forward blast-radius — lateral log activity + affected assets per traced entity (slot-capped, windowed) |
-| `compare_windows` | analysis | Before/after comparison of two windows (explicit, around a change, or the same weekday earlier) done inside FortiAnalyzer: sessions by action, deny rate, top sources/destinations/policies/countries/apps/IPS signatures, threat counts, optional alert and incident counts. Per-hour rates, exactness, a named significance test gated by `min_count`, log-coverage gaps, exact back-fill for entities cut by `top_n`, a deterministic summary and a call budget (default 40) |
-| `posture_health` | analysis | Is everything reporting and healthy? A pass/warn/fail/unknown checklist for one ADOM: device connectivity, newest log and logging gaps per device and log type, firmware below `FAZ_POSTURE_MIN_FOS`, version spread, FortiAnalyzer HA and IOC licence. Each check returns evidence, the threshold used, the query and exactness; FortiGate HA member state, FortiGate licence and FortiAnalyzer disk or quota stay `unknown` until a lab probe confirms the fields (`docs/probes/2026-12-posture-health-fields-PLAN.md`). `overall` is the worst check with unknown above pass, never pass on missing data; default budget 30 calls |
-| `posture_security` | analysis | What do the logs say about exposure? Six named checks for one ADOM: accepted sessions from public sources to management ports, blocklisted destinations (skipped until #32), IPS/AV events detected but not blocked, UTM coverage (info), deny-rate and threat trend against the previous equal window (via `compare_windows`), outbound to watched countries. Pass/warn/fail/unknown/skipped with evidence, window, query, exactness and threshold; skipped and unknown are never pass; default budget 60 calls |
-| `abuse_candidates` | analysis | Ranked block-list candidates from one ADOM's logs: public source IPs by denied sessions per hour, destination breadth, IPS events and severity, persistence over sub-windows and accepted sessions, each with exact counts where a filter exists, evidence, a weighted score breakdown and a high/medium/low band (high needs two independent signal classes; UDP-only single-port evidence is capped at low). Private, CGNAT, CDN, allow-listed, own and partner ranges are excluded with a reason before scoring; unavailable enrichment is listed, never assumed. Read-only; default budget 200 calls |
-| `vpn_health` | analysis | Which VPN tunnels are flapping or down and which dial-up users fail, from one ADOM's VPN event logs: per device and tunnel the up/down transitions, flap count, last state, longest down period, phase 1/2, DPD and rekey failures; site-to-site, ADVPN shortcut and dial-up split, SSL-VPN still-in-use as a legacy section, optional before/after stability deltas. A device with a log gap is `coverage_limited` and gets no flap finding; every row names its VPN type and a missing field is `unknown`; default budget 60 calls |
-| `auth_anomalies` | analysis | Brute force and credential abuse against remote-access VPN and admin logins, per VPN type (IPsec dial-up IKE/XAuth/EAP first, legacy SSL-VPN web and tunnel, admin): failed-login sources with distinct usernames, a success after a spray from the same source as one finding, user failures, half-open IKE scans, logins from a country new to the user (`insufficient_baseline` with no history), concurrent dial-up sessions and admin logins from outside the management ranges. Failed-login sources feed `abuse_candidates`. A log gap is `coverage_limited`, never clean; counts below the threshold are never a spray; default budget 60 calls |
-| `hunt` | analysis | Proactive hunt: sweep the estate for an indicator (IP/URL/domain/hash), TTP or raw filter (verbatim matches + SOAR reputation) and/or profile one entity (`epid:`/`euid:`) for percentile-calibrated abnormal behaviour (risk rank + vuln-stats + behavioural detections) |
+| Skill | Tier | `adoms` fan-out | What it does |
+|---|---|---|---|
+| `incidents` | data access | no | Incidents in a time window, each with attachment-correlated alerts |
+| `reports` | data access | no | List generated reports, or fetch one by task ID (PDF/HTML/CSV/XML) |
+| `log_search` | data access | no | Filter-based log search returning verbatim rows (slot-safe: one search per call) |
+| `asset_lookup` | data access | no | UEBA endpoint profiles with attributed CVE records and per-severity counts |
+| `identity_lookup` | data access | no | Verbatim UEBA end-user records (`extended` detail adds contact fields) |
+| `alert_rules` | data access | no | Detection-rule catalogue: basic + correlation handlers as class-labelled records |
+| `threat_intel` | enrichment | no | Stored SOAR reputation for explicit indicators or those linked to an alert/incident, with a normalized multi-source verdict breakdown (FortiGuard + VirusTotal) and the threat landscape |
+| `identity_profile` | enrichment | no | A user's UEBA record + their endpoints + recent auth-failure/VPN activity |
+| `app_usage` | enrichment | no | Top applications / websites / cloud apps (shadow-IT signal) + DLP events |
+| `network_context` | enrichment | yes | Top destinations / sources + geo (top-countries) + site-to-site IPsec tunnels |
+| `risk_assessment` | enrichment | no | Transparent, fully-auditable composite 0-100 score over CVE / threat / auth-failure dimensions |
+| `triage` | analysis | no | Evidence bundle + deterministic severity-derived assessment for one alert or incident |
+| `incident_summary` | analysis | no | Structured incident summary: related alerts with evidence logs, threat landscape, timeline |
+| `investigate` | analysis | no | One consolidated investigation of an alert/incident — triage + summary + indicator enrichment + asset/identity context, composed from the skills above; each section degrades independently |
+| `investigate_deep` | analysis | no | Deep reactive investigation: the `investigate` bundle plus a time-ordered backward root-cause chain (deterministic, no attribution) and a forward blast-radius — lateral log activity + affected assets per traced entity (slot-capped, windowed) |
+| `compare_windows` | analysis | yes | Before/after comparison of two windows (explicit, around a change, or the same weekday earlier) done inside FortiAnalyzer: sessions by action, deny rate, top sources/destinations/policies/countries/apps/IPS signatures, threat counts, optional alert and incident counts. Per-hour rates, exactness, a named significance test gated by `min_count`, log-coverage gaps, exact back-fill for entities cut by `top_n`, a deterministic summary and a call budget (default 40) |
+| `posture_health` | analysis | yes | Is everything reporting and healthy? A pass/warn/fail/unknown checklist for one ADOM: device connectivity, newest log and logging gaps per device and log type, firmware below `FAZ_POSTURE_MIN_FOS`, version spread, FortiAnalyzer HA and IOC licence. Each check returns evidence, the threshold used, the query and exactness; FortiGate HA member state, FortiGate licence and FortiAnalyzer disk or quota stay `unknown` until a lab probe confirms the fields (`docs/probes/2026-12-posture-health-fields-PLAN.md`). `overall` is the worst check with unknown above pass, never pass on missing data; default budget 30 calls |
+| `posture_security` | analysis | yes | What do the logs say about exposure? Six named checks for one ADOM: accepted sessions from public sources to management ports, blocklisted destinations (skipped until #32), IPS/AV events detected but not blocked, UTM coverage (info), deny-rate and threat trend against the previous equal window (via `compare_windows`), outbound to watched countries. Pass/warn/fail/unknown/skipped with evidence, window, query, exactness and threshold; skipped and unknown are never pass; default budget 60 calls |
+| `abuse_candidates` | analysis | yes | Ranked block-list candidates from one ADOM's logs: public source IPs by denied sessions per hour, destination breadth, IPS events and severity, persistence over sub-windows and accepted sessions, each with exact counts where a filter exists, evidence, a weighted score breakdown and a high/medium/low band (high needs two independent signal classes; UDP-only single-port evidence is capped at low). Private, CGNAT, CDN, allow-listed, own and partner ranges are excluded with a reason before scoring; unavailable enrichment is listed, never assumed. Read-only; default budget 200 calls |
+| `vpn_health` | analysis | yes | Which VPN tunnels are flapping or down and which dial-up users fail, from one ADOM's VPN event logs: per device and tunnel the up/down transitions, flap count, last state, longest down period, phase 1/2, DPD and rekey failures; site-to-site, ADVPN shortcut and dial-up split, SSL-VPN still-in-use as a legacy section, optional before/after stability deltas. A device with a log gap is `coverage_limited` and gets no flap finding; every row names its VPN type and a missing field is `unknown`; default budget 60 calls |
+| `auth_anomalies` | analysis | yes | Brute force and credential abuse against remote-access VPN and admin logins, per VPN type (IPsec dial-up IKE/XAuth/EAP first, legacy SSL-VPN web and tunnel, admin): failed-login sources with distinct usernames, a success after a spray from the same source as one finding, user failures, half-open IKE scans, logins from a country new to the user (`insufficient_baseline` with no history), concurrent dial-up sessions and admin logins from outside the management ranges. Failed-login sources feed `abuse_candidates`. A log gap is `coverage_limited`, never clean; counts below the threshold are never a spray; default budget 60 calls |
+| `hunt` | analysis | yes | Proactive hunt: sweep the estate for an indicator (IP/URL/domain/hash), TTP or raw filter (verbatim matches + SOAR reputation) and/or profile one entity (`epid:`/`euid:`) for percentile-calibrated abnormal behaviour (risk rank + vuln-stats + behavioural detections) |
+
+`adoms` (a list of ADOM names, or `"*"`) is accepted by the eight skills marked `yes` and refused by the rest (`adoms_not_supported`); see "Multi-ADOM fan-out".
 
 Every skill returns a versioned pydantic result (`schema_version` in every response), takes `extra="forbid"` params, and is read-only. Enrichment/context sections degrade independently to a documented `FeatureGap` marker when a data source is unlicensed or unavailable — only a failed *subject* fails the skill.
 
@@ -978,7 +1015,7 @@ Three plain-English questions replace ~15 raw tool calls (`fortianalyzer_get_inc
 
 - `fortianalyzer_skill(skill="list")` (alias `"describe"`) returns the machine-readable catalogue including each skill's parameter and output JSON schema.
 - All skills are read-only and additive — zero changes to the existing tools.
-- Requires FortiAnalyzer **7.6.7+**. Requires `FAZ_TOOL_MODE=full`; ignored (with a startup warning) in `dispatch` (the default) and `dynamic`.
+- Requires FortiAnalyzer **7.6.7+**. In `full` mode it is the `fortianalyzer_skill` tool; in `dispatch` (the default) and `dynamic` each skill is a `fortianalyzer_skill_<id>` catalogue operation and no tool is added.
 - Skill ids and output schemas are a stable contract; breaking changes bump `schema_version`.
 
 ### Wave-3 skills in action
@@ -1156,7 +1193,7 @@ Customer data from many ADOMs then enters one model context. That is an explicit
 | `FAZ_FANOUT_ADOM_TIMEOUT` (default `300`, 10 to 3600) | Seconds per ADOM before it becomes a gap marker; its searches are cancelled. |
 | `FAZ_FANOUT_QUERY_BUDGET` (default `150`, 10 to 2000) | FortiAnalyzer calls for the whole fan-out, split evenly across the ADOMs; an ADOM that does not fit is skipped and reported, never dropped silently. |
 
-A fan-out multiplies the load on the appliance by the number of ADOMs; the defaults are conservative. Open follow-ups: an audit record per fan-out (#11; a hook exists and the result reports `audit: unavailable`), per-ADOM masking keys (one key per process today, so the same address in two customers masks to the same token), cross-ADOM breadth for `abuse_candidates`.
+A fan-out multiplies the load on the appliance by the number of ADOMs; the defaults are conservative. Open follow-ups: an audit record per fan-out (#11; a hook exists and the result reports `audit: unavailable`), per-ADOM masking keys (one key per process today, so the same address in two customers masks to the same token; the owner decided not now, revisit only if customer-scoped access is ever added), cross-ADOM breadth for `abuse_candidates`.
 
 ## Tool Modes
 
@@ -1178,7 +1215,7 @@ FAZ_TOOL_MODE=full
 
 ### Dynamic Mode
 
-Only discovery tools are loaded initially, reducing context usage by ~90%. Use `fortianalyzer_find_tool()` to discover available tools and `fortianalyzer_execute_advanced_tool()` to run them.
+Only discovery tools are loaded initially, reducing context usage by about 96% (about 1.3K tokens against about 37.6K for `full`). Use `fortianalyzer_find_tool()` to discover available tools and `fortianalyzer_execute_advanced_tool()` to run them.
 
 ```bash
 FAZ_TOOL_MODE=dynamic
@@ -1188,7 +1225,7 @@ Note: with `FAZ_SKILLS_ENABLED=true` each skill is a `fortianalyzer_skill_<id>` 
 
 ### Dispatch Mode
 
-The default since 2.20.0. Four slim meta-tools plus `fortianalyzer_guide` replace the whole catalogue (about 1.3K tokens, against about 1.1K for dynamic and 36K for full):
+The default since 2.20.0. Four slim meta-tools plus `fortianalyzer_guide` replace the whole catalogue (about 1.5K tokens, against about 1.3K for dynamic and about 37.6K for full):
 
 | Tool | Annotation | Use |
 |---|---|---|
@@ -1197,17 +1234,17 @@ The default since 2.20.0. Four slim meta-tools plus `fortianalyzer_guide` replac
 | `fortianalyzer_read(tool_name, parameters)` | read-only | Run a read operation; refuses a write operation (`NOT_A_READ_OPERATION`) |
 | `fortianalyzer_write(tool_name, parameters, preview)` | not read-only, destructive | Run a write operation under the write policy; refuses a read operation (`NOT_A_WRITE_OPERATION`) |
 
-`fortianalyzer_write` is annotated by reachability (it can reach `fortianalyzer_delete_device`), as `fortianalyzer_execute_advanced_tool` is. Every write goes through the same write policy as the other modes: `FAZ_READ_ONLY`, `FAZ_WRITE_POLICY`, `preview=true`, gate confirmation, destructive tools denied by default. Masking and unmasking are unchanged. `FAZ_SKILLS_ENABLED` is ignored in dispatch mode (and in dynamic mode): the server logs one warning at startup and `fortianalyzer_skill` is not registered. Set `FAZ_TOOL_MODE=full` to use skills.
+`fortianalyzer_write` is annotated by reachability (it can reach `fortianalyzer_delete_device`), as `fortianalyzer_execute_advanced_tool` is. Every write goes through the same write policy as the other modes: `FAZ_READ_ONLY`, `FAZ_WRITE_POLICY`, `preview=true`, gate confirmation, destructive tools denied by default. Masking and unmasking are unchanged. With `FAZ_SKILLS_ENABLED=true` each skill is a `fortianalyzer_skill_<id>` operation in this catalogue; no tool is added.
 
 ```bash
 FAZ_TOOL_MODE=dispatch
 ```
 
-| Mode | Tools listed | Surface (bytes) |
+| Mode | Tools listed | Surface (bytes, `tools/list` plus instructions; `docs/surface-baseline.md`) |
 |---|---|---|
-| `full` | 75 | 145,971 |
-| `dynamic` | 4 | 4,537 |
-| `dispatch` (default) | 5 | 5,257 |
+| `full` | 75 | 150,498 |
+| `dynamic` | 4 | 5,300 |
+| `dispatch` (default) | 5 | 6,076 |
 
 ## Architecture
 
@@ -1225,12 +1262,18 @@ fortianalyzer-mcp/
 │   │   ├── log_tools.py       # Log query tools
 │   │   ├── pcap_tools.py      # PCAP download tools
 │   │   ├── report_tools.py    # Report generation tools
+│   │   ├── soar_tools.py      # SOAR tools
 │   │   ├── system_tools.py    # System and ADOM tools
-│   │   └── traffic_tools.py   # Policy traffic analysis tools
+│   │   ├── traffic_tools.py   # Policy traffic analysis tools
+│   │   └── ueba_tools.py      # UEBA tools
 │   ├── skills/                # Skills layer (beta, FAZ_SKILLS_ENABLED)
 │   │   ├── catalog.py         # Skill registry + machine-readable catalogue
 │   │   ├── dispatcher.py      # The fortianalyzer_skill dispatcher tool
+│   │   ├── fanout.py          # Multi-ADOM fan-out (adoms)
 │   │   ├── handlers.py        # Skill orchestrations over the raw tools
+│   │   ├── runner.py          # Shared skill runner (all modes)
+│   │   ├── compare.py, posture.py, posture_security.py, abuse_candidates.py,
+│   │   │   vpn_health.py, auth_anomalies.py   # Log-analysis skills
 │   │   └── models.py          # Pydantic parameter/output schemas (versioned)
 │   ├── masking/               # Reversible data masking (beta, MASKING_ENABLED)
 │   │   ├── fields.py          # Verified field allowlist + type tables
@@ -1244,6 +1287,10 @@ fortianalyzer-mcp/
 │   │   ├── responses.py       # Shared response helpers
 │   │   ├── time_range.py      # Time-range parsing (single source of truth)
 │   │   └── validation.py      # Input validation and log sanitization
+│   ├── adom_scope.py          # ADOM allowlist and denylist
+│   ├── write_policy.py        # Write policy (allow, gate, deny)
+│   ├── result_cap.py          # FAZ_MAX_RESULT_BYTES
+│   ├── naming.py              # fortianalyzer_ tool prefix
 │   └── server.py              # MCP server implementation
 ├── tests/                     # Test suite
 ├── docs/                      # Additional documentation (see Documentation index)
@@ -1265,6 +1312,11 @@ fortianalyzer-mcp/
 | [docs/INTERNAL_ARCHITECTURE.md](docs/INTERNAL_ARCHITECTURE.md) | Component and request-flow walk-through |
 | [docs/adr/](docs/adr/) | ADRs 0002 to 0004 |
 | [docs/surface-baseline.md](docs/surface-baseline.md) | Served-surface size per tool mode |
+| [docs/testing.md](docs/testing.md) | Offline test kit; run on Python 3.12 and 3.13 before merging |
+| [docs/adom-scoping.md](docs/adom-scoping.md) | ADOM allowlist and denylist audit per tool and skill |
+| [docs/fanout.md](docs/fanout.md) | Multi-ADOM fan-out design and per-skill table |
+| [docs/tool-rename-map.md](docs/tool-rename-map.md) | Old and new tool names (2.21.0) |
+| [docs/probes/](docs/probes/) | Lab probe plans; [RUN-ALL-LAB-PROBES.md](docs/probes/RUN-ALL-LAB-PROBES.md) is the operator runbook |
 | [server.json](server.json), [capabilities.json](capabilities.json) | Machine-readable metadata; regenerate the catalogue with `uv run python scripts/gen_capabilities.py` |
 
 ## API Reference
@@ -1379,7 +1431,7 @@ Fix (alternative): grant Claude Desktop **Full Disk Access** — System Settings
 
 ### Running Tests
 
-The project includes 290+ tests covering all tool modules, error handling, and validation logic.
+The project includes about 5,800 offline tests covering all tool modules, error handling, and validation logic.
 
 ```bash
 # Install dev dependencies
@@ -1422,9 +1474,9 @@ The project uses GitHub Actions for continuous integration:
 - **Linting**: ruff check on all source files
 - **Type checking**: mypy with strict mode
 - **Unit tests**: pytest with coverage reporting
-- **Python versions**: 3.12+
+- **Python versions**: 3.12 and 3.13
 
-All CI checks must pass before merging pull requests.
+The workflow files are in `.github/workflows/`, but GitHub Actions is disabled for this repository (`disabled_manually`), so nothing runs them. Run the checks locally on Python 3.12 and 3.13 before merging; the commands are in `docs/testing.md`.
 
 ### Code Quality
 

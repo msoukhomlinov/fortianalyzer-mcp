@@ -1,14 +1,16 @@
 # Served-surface baseline
 
-Measured with the intellectit-mcp-server-builder skill's `scripts/surface_audit.py` against the stdio server, no appliance
-(`FORTIANALYZER_HOST=ci-dummy.local`, placeholder token, zero backend calls). Bytes are compact JSON of `tools/list`
-plus the server instructions; tokens are bytes / 4.
+Measured against the stdio server, no appliance (`FORTIANALYZER_HOST=ci-dummy.local`, placeholder token, zero backend
+calls). Bytes are compact JSON of `tools/list` plus the server instructions, as `tests/test_surface_budget.py` counts
+them; tokens are bytes / 4. The table below was re-measured for 2.22.0 plus the unreleased skills (#25 to #44, #18, #22);
+the earlier measurement used the intellectit-mcp-server-builder skill's `scripts/surface_audit.py`, which is not in this
+repository.
 
 | Profile | Tools | Total bytes | ~Tokens | Instructions | Descriptions | inputSchema | outputSchema |
 |---|---|---|---|---|---|---|---|
-| `full` | 75 | 149,303 | 37,326 | 2,327 | 54,364 | 72,125 | 6,168 |
-| `dynamic` | 4 | 4,890 | 1,223 | 2,327 | 413 | 1,005 | 261 |
-| `dispatch` | 5 | 5,666 | 1,417 | 2,327 | 369 | 1,681 | 233 |
+| `full` | 75 | 150,498 | 37,624 | 2,737 | 54,585 | 72,689 | 6,168 |
+| `dynamic` | 4 | 5,300 | 1,325 | 2,737 | 413 | 1,005 | 259 |
+| `dispatch` | 5 | 6,076 | 1,519 | 2,737 | 369 | 1,681 | 229 |
 
 ## How the surface got here
 

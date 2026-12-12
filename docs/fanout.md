@@ -135,6 +135,6 @@ call is not changed by a broken sink). Nothing is persisted by this server.
 ## Follow-ups, not built
 
 * **Per-ADOM masking keys.** Masking uses one key per process, so the same address in two customers'
-  ADOMs masks to the same token and tenant tokens cannot be told apart. Whether they should be
-  distinguishable (a key derived per ADOM) is an open question; it is out of scope here.
+  ADOMs masks to the same token and tenant tokens cannot be told apart. Decided by the owner on 2026-12-12: not now;
+  one key per process stays, and this is revisited only if customer-scoped access is ever added (a key derived per ADOM).
 * Cross-ADOM breadth for `abuse_candidates` (above), enrichment across ADOMs, and the audit record (#11).
