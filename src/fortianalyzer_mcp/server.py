@@ -24,6 +24,7 @@ from fortianalyzer_mcp.instructions import build_instructions
 from fortianalyzer_mcp.naming import LEGACY, PREFIX, install_prefix
 from fortianalyzer_mcp.param_docs import install_param_docs
 from fortianalyzer_mcp.query.filters import FilterCondition
+from fortianalyzer_mcp.result_cap import install_result_cap
 from fortianalyzer_mcp.tool_annotations import READ_ONLY, READ_ONLY_LOCAL, UNCONSTRAINED
 from fortianalyzer_mcp.utils.config import get_settings
 from fortianalyzer_mcp.utils.responses import error_response
@@ -127,6 +128,10 @@ def faz_guide(
     """Usage playbooks: tid families, filter grammar, log search, time ranges, result shaping."""
     return faz_guide_result(skill, section)
 
+
+# Size cap (result_cap.py): installed before masking so it is the outermost
+# wrapper and measures the output the client receives.
+install_result_cap(mcp)
 
 if settings.MASKING_ENABLED:
     # RFC #40 Phase 1: wrap tool registration BEFORE any tool module is

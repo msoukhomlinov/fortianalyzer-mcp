@@ -24,6 +24,7 @@ behaviour and is marked pending owner review in the Exceptions table.
 - Write policy defaults (owner-decided): destructive tools deny, creates and updates allow. `FAZ_READ_ONLY=true`
   denies every write; `FAZ_WRITE_POLICY=pattern:mode,...` overrides per tool, category or `*`; `preview=true` shows a
   redacted preview without sending.
+- Result cap: `FAZ_MAX_RESULT_BYTES` (default 524288, 0 = off) bounds one tool result after masking in every mode; reads over it return `RESULT_TOO_LARGE`, a write already sent returns a `result_omitted` success marker.
 - Masking: opt-in reversible format-preserving masking (`MASKING_ENABLED`, `FAZ_MASKING_KEY`), off by default.
 - Guide: `fortianalyzer_guide` serves the long guidance (tid families, filter grammar, time ranges) as static text; the server
   instructions are about 1.9 KB.

@@ -47,6 +47,13 @@ and skills share one guard. Each call resolves to allow, gate or deny from `FAZ_
 caller cannot be asked the answer is `GATE_UNSUPPORTED`. A malformed policy stops the server at start. Refusals use the
 repo's `status:"error"` shape with `OP_NOT_ALLOWED`, `GATE_UNSUPPORTED`, `GATE_DECLINED` and `next:"stop"`.
 
+### Result size cap (#14)
+`result_cap.py` wraps `mcp.tool` as the outermost layer (installed before masking), so every registered tool, including
+the dispatch and dynamic meta-tools that run catalogue tools and skills, is measured once, on the final answer after
+masking. A nested tool call runs bare. Over `FAZ_MAX_RESULT_BYTES` (default 524288, 0 = off) a read returns
+`RESULT_TOO_LARGE` and no payload; a write that the policy let through (`write_policy.enforce` marks it just before the
+call) returns a success marker with `result_omitted: true`, never an error.
+
 ### Guide and skills (#3, PR 9)
 The server instructions are about 1.9 KB and carry the hard rules in the first 512 characters. Long guidance (tid
 families, filter grammar, projection, time ranges) is served by `fortianalyzer_guide` as static text: no argument lists skills,
