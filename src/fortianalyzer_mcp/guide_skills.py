@@ -291,6 +291,18 @@ fortianalyzer_get_report_history, fortianalyzer_search_ips_logs, UEBA) ends it a
 with the newest log three days old, fortianalyzer_query_logs and fortianalyzer_get_alerts given the same
 "1-hour" cover different hours. The bounds go out in the appliance's
 timezone, because FortiAnalyzer reads naive timestamps in its own.
+
+## Comparison windows (before/after)
+
+Never compare two presets: resolve both windows once as absolute "start|end"
+pairs and pass the same strings to every call, so logs, FortiView, alerts and
+incidents cover the same instants. Helpers (importable, not tools):
+utils.comparison_windows.build_comparison_windows (explicit, around_change with
+an optional gap, same_weekday with k baselines) and utils.log_coverage.log_coverage.
+Compare rates per elapsed hour: a window across a clock change is 167 or 169
+hours, not 168. An endpoint inside a changeover hour (repeated or skipped) is
+refused, and such coverage buckets come back unmeasurable_dst. Before saying traffic dropped, check logs were received in both
+windows: a device that stopped logging reads as a drop.
 """,
     ),
 }
