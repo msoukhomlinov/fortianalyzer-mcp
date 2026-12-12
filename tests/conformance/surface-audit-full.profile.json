@@ -1,0 +1,9 @@
+{
+  "mcp_entrypoint": ["env", "FAZ_TOOL_MODE=full", "LOG_LEVEL=DEBUG", "uv", "run", "fortianalyzer-mcp"],
+  "audit_line_pattern": "API Request:",
+  "credentials_source": "tests/conformance/surface-audit-full.placeholder.env",
+  "internal_patterns": [],
+  "max_surface_bytes": 158000,
+  "max_tools": 74,
+  "surface_calls": []
+}

@@ -637,77 +637,22 @@ async def query_logs(
         timeout: Search timeout in seconds (default: 60)
 
     Returns:
-        dict: The shape depends on which aggregation was asked for.
+        dict. The shape depends on the aggregation asked for; every shape carries
+        status, adom, logtype, filter (as sent), time_range, timezone, warnings.
+        On error: {status: "error", error, message, operation, retry_count}.
 
-        With group_by (exact, appliance-aggregated):
-            - status, adom, logtype, filter, time_range, timezone, warnings
-            - group_by: the canonical dimension actually grouped on
-            - groups: the appliance's own rows for that dimension
-            - group_source: "fortiview:<view>" — which surface counted it
-            - is_exact: always true here; group_by refuses anything it cannot
-              answer exactly rather than falling back to a sample
-            - group_limit, groups_truncated: the cap actually applied (the
-              clamped `limit`, which is not the caller's above 1000), and
-              whether it bound (more groups may exist; counts stay exact)
-
-        With sample_by (bounded, one row scan):
-            - status, adom, logtype, filter, time_range, timezone, warnings
-            - sample_by: the dimensions requested
-            - breakdowns: {dimension: [{"value", "hits"}, ...]}, top_n each
-            - is_exact / analysis_mode ("exact" | "bounded_sample"): read these
-              before quoting any number
-            - total_hits, total_hits_is_known, total_hit_source, observed_hits
-            - total_hits_is_lower_bound: True when the scan's page filled: the
-              search stopped early, so total_hits is a floor. Use count_only
-              for the window's count.
-            - log_limit_per_slice, slices_scanned, truncated_slices, recommendation
-
-        With count_only:
-            - status, adom, logtype, filter, time_range, timezone, warnings
-            - total, total_is_known, count_source
-            - scanned_logs: how many logs the appliance read to find them,
-              when it says (reported only, not used to judge `total`)
-
-        With no aggregation, the rows shape:
-            - status: "success" or "error"
-            - count: Number of logs returned in this page
-            - total: The handle's first-page Baseline total (int), or None if unknown.
-              Stays fixed across fetch_more_logs pages so it does not wobble as the
-              appliance re-counts a frozen window (see page_total for the live count).
-            - total_is_known: Whether `total` is authoritative (False => unknown
-              or a lower bound)
-            - total_is_lower_bound: True when the page filled: the search may have
-              stopped before the end of the window, so `total` is a floor. Use
-              count_only for the window's count.
-            - page_total: The raw FortiAnalyzer total-count observed for this page's
-              search (the live per-page figure; equals total on page 0)
-            - initial_total: The first-page baseline (equals total on page 0)
-            - scanned_logs: How many logs the appliance read for this page's
-              search, when it says (reported only)
-            - total_count_stability: "single_observation" on page 0 (or "unknown" when
-              no count was returned)
-            - total_drift_detected: False on page 0; see fetch_more_logs for drift
-            - total_delta: 0 on page 0 when known, else None
-            - has_more_basis: which figure has_more was computed against
-              ("stable_total" | "best_effort_max_observed_total" |
-              "best_effort_page_total" | "full_page_heuristic")
-            - percentage: Search completion percentage (100 on success)
-            - tid: Reusable pagination handle (pass to fetch_more_logs)
-            - has_more: Whether more results remain beyond this page
-            - next_offset: Offset to pass to fetch_more_logs, or None when has_more is False
-            - logs: List of log entries (bounded by `limit`)
-            - fields_returned: The keys each row carries. Reported even for a
-              zero-row page, so it still says what is queryable next.
-            - adom, logtype, filter, device: Echoed query context (auditability)
-            - filter: The filter string actually sent to FortiAnalyzer (the
-              compiled form when `filters` was used)
-            - time_range: Resolved {start, end} bounds actually sent to FAZ
-            - timezone: FAZ system timezone the timestamps are interpreted in
-            - time_basis: Human note clarifying timestamps are FAZ local time
-            - offset, limit: Paging echoes (the clamped values actually used)
-            - warnings: Advisory strings (clamp, unknown total/timezone, high volume)
-        On error, a structured envelope: {status: "error", error: <machine code>,
-        message, operation, retry_count, plus adom/logtype/tid where relevant}.
+        - group_by: groups, group_source, is_exact (always true), group_limit,
+          groups_truncated.
+        - sample_by: breakdowns {dimension: [{"value", "hits"}]}, is_exact,
+          analysis_mode, total_hits (a floor when total_hits_is_lower_bound).
+          Read is_exact before quoting a number.
+        - count_only: total, total_is_known, count_source.
+        - rows: count, total (page-0 baseline, fixed across pages), page_total
+          (live), total_is_known, total_is_lower_bound, total_count_stability,
+          total_drift_detected, has_more, next_offset, tid (reusable handle for
+          fetch_more_logs), logs, fields_returned (also on an empty page),
+          offset, limit (clamped values used), time_basis.
+          Fuller per-field notes return with the faz_guide skills in phase 3.
 
     Note on pagination: a FortiAnalyzer logsearch task id is single-use (it is
     reaped after the first fetch). The `tid` returned here is a reusable handle
