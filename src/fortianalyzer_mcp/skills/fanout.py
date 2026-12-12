@@ -121,7 +121,7 @@ _AUDIT: Callable[[dict[str, Any]], None] | None = None
 
 
 def set_audit_hook(hook: Callable[[dict[str, Any]], None] | None) -> None:
-    """Install the audit sink (#11 is not built). ``None`` removes it."""
+    """Install the audit sink (audit.py installs its own). ``None`` removes it."""
     global _AUDIT
     _AUDIT = hook
 
@@ -253,6 +253,7 @@ async def run_fanout(skill: str, params: dict[str, Any], operation: str) -> dict
     audit: dict[str, Any] = {
         "skill": skill, "mode": None, "requested": [], "permitted": [], "refused": [],
         "succeeded": [], "failed": [], "skipped": [], "excluded_by_policy": 0, "outcome": "invalid",
+        "child_outcomes": {},
     }  # fmt: skip
     try:
         return await _run(skill, spec, params, operation, audit)
@@ -273,11 +274,11 @@ async def _run(
             operation, skill, "invalid_skill_params",
             "adom and adoms together are refused: pass one ADOM in adom, or several in adoms",
         )  # fmt: skip
-    for name, why in spec.refuse.items():
+    for name, reason in spec.refuse.items():
         if base.get(name) is not None:
             return _fail(
                 operation, skill, "invalid_skill_params",
-                f"{name} cannot be combined with adoms: {why}. Call the skill once per ADOM.",
+                f"{name} cannot be combined with adoms: {reason}. Call the skill once per ADOM.",
             )  # fmt: skip
     if spec.check is not None and (why := spec.check(base)):
         return _fail(operation, skill, "invalid_skill_params", f"not with adoms: {why}.")
@@ -346,13 +347,13 @@ async def _run(
     from fortianalyzer_mcp.skills.runner import _refusal
 
     try:
-        SKILLS[skill].params_model(**{**base, "adom": run_names[0]})
+        parsed = SKILLS[skill].params_model(**{**base, "adom": run_names[0]})
     except ModelError as exc:
         audit["outcome"] = "invalid"
         return _fail(operation, skill, "invalid_skill_params", _refusal(exc))
 
     fits, each, reserved = _budget_plan(
-        skill, spec, base, len(run_names), settings.FAZ_FANOUT_QUERY_BUDGET
+        skill, spec, parsed.model_dump(), len(run_names), settings.FAZ_FANOUT_QUERY_BUDGET
     )
     skipped += [{"adom": a, "reason": "estate_query_budget"} for a in run_names[fits:]]
     run_names = run_names[:fits]
@@ -364,7 +365,7 @@ async def _run(
             share = int(settings.FAZ_MAX_RESULT_BYTES * SECTION_SHARE / len(run_names))
         sections = await _run_all(skill, base, run_names, each, share, operation, settings)
 
-    envelope = {
+    envelope: dict[str, Any] = {
         "status": "success",
         "skill": skill,
         "schema_version": SCHEMA_VERSION,
@@ -402,6 +403,9 @@ async def _run(
         row["adom"] for row in out["estate"]["adoms_failed"] if row["error_code"] == adom_scope.CODE
     ]
     audit["skipped"] = [row["adom"] for row in skipped]
+    for sec in sections.values():  # counts of codes, no data
+        key = sec["error_code"] if sec["status"] == "gap" else sec["status"]
+        audit["child_outcomes"][key] = audit["child_outcomes"].get(key, 0) + 1
     audit["outcome"] = "partial" if out["partial"] else "complete"
     out["audit"] = {"status": _emit(dict(audit))}
     return envelope

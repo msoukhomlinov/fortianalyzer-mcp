@@ -124,17 +124,19 @@ it is over, replaces the largest ADOM section with a gap marker (`RESULT_CAP_OMI
 counts, roll-up, summary and `partial` after each cut. Whole sections are dropped, never rows from inside
 a skill's result, because a row cut there would leave that skill's counts stale.
 
-## Audit seam (#11, not built)
+## Audit seam (#11)
 
 `fanout.set_audit_hook(fn)` installs a sink called once per fan-out attempt with `{skill, mode ("list",
 "*" or None), requested, permitted, refused, succeeded, failed, skipped, excluded_by_policy, outcome}`
-(outcome: `complete`, `partial`, `refused` or `invalid`). Default: none, and the result says
+(outcome: `complete`, `partial`, `refused` or `invalid`) and `child_outcomes` (counts of `ok`, `partial` or a child's
+error code). With `FAZ_AUDIT_LOG` set the audit module installs its own hook, which puts the sets on the parent call's
+audit record (`docs/audit.md`: one record per fan-out, never one per ADOM). Default: none, and the result says
 `audit: {status: "unavailable"}`; with a hook it says `recorded`, or `failed` when the hook raised (the
-call is not changed by a broken sink). Nothing is persisted by this server.
+call is not changed by a broken sink).
 
 ## Follow-ups, not built
 
 * **Per-ADOM masking keys.** Masking uses one key per process, so the same address in two customers'
   ADOMs masks to the same token and tenant tokens cannot be told apart. Decided by the owner on 2026-12-12: not now;
   one key per process stays, and this is revisited only if customer-scoped access is ever added (a key derived per ADOM).
-* Cross-ADOM breadth for `abuse_candidates` (above), enrichment across ADOMs, and the audit record (#11).
+* Cross-ADOM breadth for `abuse_candidates` (above) and enrichment across ADOMs.

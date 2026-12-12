@@ -45,8 +45,14 @@ def served() -> dict[str, dict]:
 
 def _calls() -> list[tuple[str, str]]:
     text = RUNBOOK.read_text()
-    lines = [ln for block in re.findall(r"```call\n(.*?)```", text, re.S) for ln in block.splitlines()]
-    return [(ln.split(" ", 1)[0], ln.split(" ", 1)[1] if " " in ln else "{}") for ln in lines if ln.strip()]
+    lines = [
+        ln for block in re.findall(r"```call\n(.*?)```", text, re.S) for ln in block.splitlines()
+    ]
+    return [
+        (ln.split(" ", 1)[0], ln.split(" ", 1)[1] if " " in ln else "{}")
+        for ln in lines
+        if ln.strip()
+    ]
 
 
 def test_runbook_has_calls() -> None:

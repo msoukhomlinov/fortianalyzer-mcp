@@ -101,7 +101,7 @@ def overflow_error(
     operation: str, target: str, size: int, cap: int, params: set[str], result: Any
 ) -> dict[str, Any]:
     tid = _handle(target, result)
-    extra = {"tid": tid} if tid is not None else {}
+    extra: dict[str, Any] = {"tid": tid} if tid is not None else {}
     return error_response(
         error="RESULT_TOO_LARGE",
         message=(
@@ -149,7 +149,11 @@ def install_result_cap(mcp: Any, max_bytes: int | None = None) -> None:
     original_tool = mcp.tool
 
     def check(fn: Any, kwargs: dict[str, Any], result: Any, holder: dict[str, Any]) -> Any:
-        size = serialised_size(result)
+        from fortianalyzer_mcp import audit
+
+        call = audit.CALL.get()
+        # Reserve audit_status too, since the final sink write can still fail.
+        size = serialised_size(audit.stamp(result, call, False) if call else result)
         if size <= cap:
             return result
         name = public_name(fn.__name__)

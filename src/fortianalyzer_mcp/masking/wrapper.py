@@ -594,7 +594,9 @@ def _hold_export_text(obj: Any) -> tuple[Any, str | None]:
     if not isinstance(obj, dict) or obj.get("skill") != "abuse_candidates":
         return obj, None
     res = obj.get("result")
-    exp = res.get("export") if isinstance(res, dict) else None
+    if not isinstance(res, dict):
+        return obj, None
+    exp = res.get("export")
     if (
         not isinstance(exp, dict)
         or exp.get("masking") != "unmasked_by_setting"

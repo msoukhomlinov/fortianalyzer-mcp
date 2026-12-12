@@ -736,6 +736,8 @@ def test_repeats_count_once_and_events_outside_the_window_are_ignored() -> None:
 def test_two_states_at_one_instant_leave_the_last_state_unknown() -> None:
     st = state_stats(ev((100, "down"), (200, "up"), (200, "down")), 0, 1000)
     assert st.ambiguous is True and st.last_state == "unknown"
+    assert st.total_down_s == 100
+    assert st == state_stats(ev((100, "down"), (200, "down"), (200, "up")), 0, 1000)
     ok = state_stats(ev((100, "down"), (100, "up"), (300, "up")), 0, 1000)
     assert ok.ambiguous is True and ok.last_state == "up"  # the last instant is unambiguous
 

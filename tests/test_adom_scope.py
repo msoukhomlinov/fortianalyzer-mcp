@@ -138,6 +138,14 @@ def test_unset_permits_everything(scope: Any) -> None:
         assert adom_scope.verdict(name) is None
 
 
+def test_adom_value_is_not_a_second_marker(scope: Any) -> None:
+    scope(allowed="adom")
+    adom_scope.check_request("get", "/dvmdb/adom/adom/device", {})
+    adom_scope.check_request("get", "/dvmdb/adom/adom/device/adom", {})
+    with pytest.raises(adom_scope.AdomNotAllowed):
+        adom_scope.check_request("get", "/dvmdb/adom/adom/adom/other", {})
+
+
 def test_allowlist_is_exact_and_case_sensitive(scope: Any) -> None:
     scope(allowed="acme")
     assert adom_scope.verdict("acme") is None

@@ -17,7 +17,7 @@ from mcp.server.transport_security import TransportSecuritySettings
 from pydantic import BaseModel, Field
 from pydantic import ValidationError as PydanticValidationError
 
-from fortianalyzer_mcp import __version__, adom_scope
+from fortianalyzer_mcp import __version__, adom_scope, audit
 from fortianalyzer_mcp.api.client import FortiAnalyzerClient
 from fortianalyzer_mcp.guide import faz_guide_result
 from fortianalyzer_mcp.instructions import build_instructions
@@ -115,6 +115,11 @@ install_prefix(mcp)
 _ALWAYS_LOAD = {"anthropic/alwaysLoad": True}
 
 
+# Audit log (audit.py): installed first so it is the outermost wrapper of every tool and
+# sees the final response. Nothing is installed unless FAZ_AUDIT_LOG is set.
+audit.install_audit(mcp)
+
+
 # The guide is static text with example values in it, so it is registered
 # before the masking wrapper and its examples are not masked. It sits outside
 # TOOL_CATALOGUE: it is a surface tool in both modes, not an operation.
@@ -177,6 +182,8 @@ def health_check() -> str:
     else:
         tool_info = "Discovery tools + dynamic execution"
     scope = f"; {adom_scope.describe_policy()}" if adom_scope.active() else ""
+    if audit.active():
+        scope += f"; audit: on, audit_unavailable={audit.stats()['audit_unavailable']}"
     return f"FortiAnalyzer MCP Server is healthy (mode: {mode}, {tool_info}{scope})"
 
 
@@ -477,7 +484,7 @@ def _skill_schema(spec: Any) -> dict[str, Any]:
 
     Full schema first, then without prose, then just the parameter names.
     """
-    schema = spec.params_model.model_json_schema()
+    schema: dict[str, Any] = spec.params_model.model_json_schema()
     size = lambda node: len(json.dumps(node, separators=(",", ":")))  # noqa: E731
     if size(schema) <= _SCHEMA_CAP:
         return schema
@@ -578,6 +585,8 @@ async def _run_operation(
         }
 
     is_write = _is_write(tool_name)
+    # only a name found in the catalogue is recorded: the argument itself is caller text
+    audit.note_call(operation=tool_name)
     if effect == "read" and is_write:
         return error_response(
             error="NOT_A_READ_OPERATION",
@@ -607,6 +616,12 @@ async def _run_operation(
 
     tool_func = tool_map[tool_name]
     note_params(inspect.signature(tool_func).parameters)
+    if audit.active():
+        audit.note_call(
+            params=params,
+            known=inspect.signature(tool_func).parameters,
+            adom=_operation_adom(tool_name, tool_func, params),
+        )
     if preview:
         params["preview"] = True
     try:
@@ -618,6 +633,19 @@ async def _run_operation(
     if "ctx" in inspect.signature(tool_func).parameters:
         params["ctx"] = ctx
     return await tool_func(**params)
+
+
+def _operation_adom(tool_name: str, tool_func: Any, params: dict[str, Any]) -> Any:
+    """The ADOM an operation will use (its argument, else the default), None if it has none."""
+    if tool_name == "fortianalyzer_get_adom":
+        return params.get("name")
+    if "adom" not in inspect.signature(tool_func).parameters:
+        return None
+    if params.get("adom") in (None, ""):
+        from fortianalyzer_mcp.utils.validation import get_default_adom
+
+        return get_default_adom()
+    return params["adom"]
 
 
 #: Words that carry no search signal.
@@ -979,6 +1007,10 @@ def run_stdio() -> None:
 
     Starts serving at once and connects in the background.
     """
+    if settings.FAZ_AUDIT_LOG == "stdout":
+        # stdout is the protocol channel here: an audit line on it would corrupt the stream
+        raise SystemExit("FAZ_AUDIT_LOG=stdout cannot be used in stdio mode: use stderr or a file")
+    audit.set_transport("stdio")
 
     async def stdio_main() -> None:
         """Main coroutine for stdio mode."""
@@ -989,6 +1021,10 @@ def run_stdio() -> None:
             await _stop_faz_client(connect_task)
 
     asyncio.run(stdio_main())
+
+
+#: Below this length a startup warning says the bearer token is weak (not a hard failure).
+_MIN_TOKEN_CHARS = 24
 
 
 def _ensure_http_auth_or_die() -> None:
@@ -1003,6 +1039,12 @@ def _ensure_http_auth_or_die() -> None:
     Raises ``SystemExit`` when no token is configured and the opt-out is not set.
     """
     if settings.MCP_AUTH_TOKEN:
+        if len(settings.MCP_AUTH_TOKEN) < _MIN_TOKEN_CHARS:
+            logger.warning(
+                "MCP_AUTH_TOKEN is shorter than %d characters: use a long random token "
+                "(e.g. `openssl rand -hex 32`)",
+                _MIN_TOKEN_CHARS,
+            )
         return
     if not settings.MCP_ALLOW_NO_AUTH:
         raise SystemExit(
@@ -1023,6 +1065,7 @@ def _ensure_http_auth_or_die() -> None:
 def run_http() -> None:
     """Run MCP server in HTTP mode for Docker deployment."""
     _ensure_http_auth_or_die()
+    audit.set_transport("http")
 
     import json
     from contextlib import asynccontextmanager
@@ -1045,6 +1088,12 @@ def run_http() -> None:
             if scope["type"] != "http":
                 await self.app(scope, receive, send)
                 return
+
+            audit.bind_caller(
+                scope.get("headers", []),
+                settings.FAZ_AUDIT_IDENTITY_HEADER,
+                settings.FAZ_AUDIT_TRUST_IDENTITY_HEADER,
+            )
 
             # No token => unauthenticated mode. run_http() only reaches here when
             # the operator explicitly set MCP_ALLOW_NO_AUTH=true (otherwise it
@@ -1083,6 +1132,7 @@ def run_http() -> None:
                 await response(scope, receive, send)
                 return
 
+            audit.bind_principal()  # the token was accepted by this server: not a claim
             await self.app(scope, receive, send)
 
     # Health check endpoint

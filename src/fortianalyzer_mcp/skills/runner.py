@@ -12,7 +12,7 @@ from typing import Any
 
 from pydantic import ValidationError
 
-from fortianalyzer_mcp import adom_scope
+from fortianalyzer_mcp import adom_scope, audit
 from fortianalyzer_mcp.skills.catalog import SKILLS
 from fortianalyzer_mcp.skills.handlers import SkillExecutionError, SkillParamError
 from fortianalyzer_mcp.skills.models import SCHEMA_VERSION
@@ -76,6 +76,12 @@ def _refusal(exc: ValidationError) -> str:
     )
 
 
+def _default_adom() -> str:
+    from fortianalyzer_mcp.utils.validation import get_default_adom
+
+    return get_default_adom()
+
+
 async def run_skill(
     skill: str, params: dict[str, Any] | None, operation: str = "fortianalyzer_skill"
 ) -> dict[str, Any]:
@@ -85,6 +91,16 @@ async def run_skill(
     anything runs, and a refusal the client raises from inside the skill replaces
     the skill's own result, so a skill never reports success on partial data.
     """
+    spec = SKILLS.get(skill)
+    if spec is not None and audit.CALL.get() is not None:  # an unknown id is caller text
+        given = params if isinstance(params, dict) else {}
+        fanning = given.get("adoms") is not None
+        audit.note_call(
+            skill=skill,
+            params=given,
+            known=spec.params_model.model_fields,
+            adom=None if fanning else given.get("adom") or _default_adom(),
+        )
     if isinstance(params, dict) and params.get("adoms") is not None:
         # several ADOMs: each runs through this function with its own ``adom``
         from fortianalyzer_mcp.skills.fanout import run_fanout

@@ -279,12 +279,24 @@ def state_stats(events: list[tuple[float, str]], ws: float, we: float) -> StateS
     ev = sorted((e for e in events if ws <= e[0] <= we), key=lambda e: e[0])  # stable sort
     out: list[tuple[float, str]] = []
     dup = 0
+    by_t: dict[float, set[str]] = {}
     for t, s in ev:
+        by_t.setdefault(t, set()).add(s)
+    for t, states in by_t.items():
+        if len(states) > 1:
+            out.append((t, "unknown"))
+            continue
+        s = next(iter(states))
         if out and out[-1][1] == s:
             dup += 1
         else:
             out.append((t, s))
-    st = StateStats(transitions=len(out), downs=sum(s == "down" for _, s in out), duplicates=dup)
+    dup = len(ev) - sum(map(len, by_t.values())) + dup
+    st = StateStats(
+        transitions=sum(s != "unknown" for _, s in out),
+        downs=sum(s == "down" for _, s in out),
+        duplicates=dup,
+    )
     if not out:
         return st
     st.longest_down_s = st.total_down_s = 0.0
@@ -298,9 +310,6 @@ def state_stats(events: list[tuple[float, str]], ws: float, we: float) -> StateS
             st.longest_down_s = span
             st.longest_open = last
     st.last_t = ev[-1][0]  # the latest state event, a repeat of the state included
-    by_t: dict[float, set[str]] = {}
-    for t, s in ev:
-        by_t.setdefault(t, set()).add(s)
     st.ambiguous = any(len(v) > 1 for v in by_t.values())
     st.last_state = "unknown" if len(by_t[st.last_t]) > 1 else ev[-1][1]
     st.lead_in_unknown = out[0][1] == "up"
@@ -660,7 +669,7 @@ class Side:
 
     def stats(self) -> tuple[StateStats, int]:
         pairs = [(e.t, e.state) for e in self.evs if e.state]
-        st = state_stats(pairs, self.d.ws, self.d.we)  # type: ignore[arg-type]
+        st = state_stats(pairs, self.d.ws, self.d.we)
         if not self.d.complete:  # a bounded sample cannot show the state
             st.last_state, st.longest_down_s, st.total_down_s = "unknown", None, None
         return st, sum(e.problem for e in self.evs)
@@ -898,14 +907,14 @@ def _derive(r: VpnHealthResult, base: dict[str, Any]) -> None:
     listed = {s: getattr(r, s) for s in SECTIONS}
     r.rows_trimmed = {s: base["totals"][s] - len(listed[s]) for s in SECTIONS}
     cap_trimmed = sum(base["planned"][s] - len(listed[s]) for s in SECTIONS)
-    rows = [*r.tunnels, *r.advpn_shortcuts, *r.dialup]
+    rows: list[VpnTunnelRow | VpnDialupRow] = [*r.tunnels, *r.advpn_shortcuts, *r.dialup]
     r.counts = {s: sum(x.status == s for x in rows) for s in SEVERITY}
     r.warnings = list(base["warnings"])
     if cap_trimmed:
         r.warnings.append(
             f"{cap_trimmed} row(s) were dropped to fit FAZ_MAX_RESULT_BYTES (see rows_trimmed)."
         )
-    everything = [*rows, *r.ssl]
+    everything: list[VpnTunnelRow | VpnDialupRow | VpnSslRow] = [*rows, *r.ssl]
     r.partial = bool(
         cap_trimmed
         or base["fetch_partial"]
@@ -958,7 +967,7 @@ async def run_vpn_health(params: VpnHealthParams) -> VpnHealthResult:
     adom = validate_adom(params.adom or get_default_adom())
     wins_info: dict[str, Any] = {}
     if params.windows is not None:
-        cw = _windows(params, tz)
+        cw = _windows(params.windows, tz)
         wb, wa = cw.by_role("before"), cw.by_role("after")
         wins: dict[str, Window] = {"before": wb, "after": wa}
         pair: tuple[Window, Window] | None = (wb, wa)
