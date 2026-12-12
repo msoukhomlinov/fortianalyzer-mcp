@@ -1690,6 +1690,13 @@ class OutputMasker:
         if resolved and not self._mask_device_identity:
             obj, keep = self._resolved_leaves_keep_set(obj, keep, resolved)
         staged = self._mask_structured(obj, mapping, keep)
+        if isinstance(staged, dict) and staged.get("error") == "tid_invalid_or_expired":
+            # Retry conditions carry executable field names. Mask only the operands.
+            args = staged.get("next_action", {}).get("arguments", {})
+            for condition in args.get("filters", []):
+                condition["value"] = self._mask_text_tree(
+                    condition["value"], mapping, keep, percent_encoded=False
+                )
         return self._mask_free_text(staged, mapping, keep)
 
     def _resolved_leaves_keep_set(
@@ -2768,9 +2775,8 @@ def install_masking(mcp: Any) -> tuple[OutputMasker, ArgUnmasker]:
                                 real_args = unmasker.unmask_args(fk)
                             except ValidationError as refusal:
                                 return refuse_arguments(public_name(fn.__name__), refusal, resolved)
-                        return masker.mask_tool_result(
-                            await fn(*fa, **real_args), public_name(fn.__name__), resolved
-                        )
+                            result = await fn(*fa, **real_args)
+                        return masker.mask_tool_result(result, public_name(fn.__name__), resolved)
                     finally:
                         _AT_BOUNDARY.reset(token)
 

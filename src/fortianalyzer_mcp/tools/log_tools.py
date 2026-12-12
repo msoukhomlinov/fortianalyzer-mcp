@@ -10,6 +10,7 @@ import re
 from typing import Any
 
 from fortianalyzer_mcp.api.client import FortiAnalyzerClient
+from fortianalyzer_mcp.masking.unmask import current_resolutions
 from fortianalyzer_mcp.query.derive import is_derived
 from fortianalyzer_mcp.query.fields import resolve_field
 from fortianalyzer_mcp.query.filters import FilterCondition, compile_to_string
@@ -122,6 +123,9 @@ _SEARCH_REGISTRY_MAX = 512
 
 def _register_search(tid: int, context: dict[str, Any]) -> None:
     """Record the search context for a pagination handle (bounded, FIFO)."""
+    if resolved := current_resolutions():
+        # Keep the same substitutions for compiled filters, including escaped like patterns.
+        context["resolved"] = resolved.copy()
     _SEARCH_REGISTRY[tid] = context
     while len(_SEARCH_REGISTRY) > _SEARCH_REGISTRY_MAX:
         oldest = next(iter(_SEARCH_REGISTRY))
@@ -408,11 +412,12 @@ async def _run_logsearch_page_unlocked(
     limit = _clamp_limit(limit)
     deadline = loop.time() + timeout
     reissues_left = MAX_SEARCH_REISSUES
+    expired = False
 
     while True:
         # No new start once the budget is spent.
         if loop.time() >= deadline:
-            return {"timed_out": True, "tid": None, "logs": [], "total": None}
+            return {"timed_out": True, "tid": None, "logs": [], "total": None, "expired": expired}
 
         start_result = await client.logsearch_start(
             adom=adom,
@@ -429,7 +434,7 @@ async def _run_logsearch_page_unlocked(
 
         delivered = False  # True once a fetch returned percentage>=100
         try:
-            reissue = False
+            expired = False
             poll_delay = _INITIAL_POLL_DELAY
             while True:
                 remaining = deadline - loop.time()
@@ -445,7 +450,7 @@ async def _run_logsearch_page_unlocked(
                 except Exception as exc:
                     if _is_invalid_tid_error(exc):
                         # Appliance reaped the tid mid-poll -> recover.
-                        reissue = True
+                        expired = True
                         break
                     raise
 
@@ -466,7 +471,6 @@ async def _run_logsearch_page_unlocked(
                     # Premature 100%: empty page while total claims rows here -> recover.
                     if reissues_left <= 0:
                         return page
-                    reissue = True
                     break
 
                 # Still streaming: sleep, then re-poll the same tid.
@@ -476,11 +480,15 @@ async def _run_logsearch_page_unlocked(
                 await asyncio.sleep(min(poll_delay, remaining))
                 poll_delay = min(poll_delay * 2, POLL_INTERVAL)
 
-            if reissue:
-                if reissues_left <= 0:
-                    return {"timed_out": True, "tid": tid, "logs": [], "total": None}
-                reissues_left -= 1
-                continue
+            if reissues_left <= 0:
+                return {
+                    "timed_out": True,
+                    "tid": tid,
+                    "logs": [],
+                    "total": None,
+                    "expired": expired,
+                }
+            reissues_left -= 1
         finally:
             # Any exit without a delivered fetch (generic count/fetch error,
             # cancellation, or deadline) may leave the started search running:
@@ -1302,6 +1310,7 @@ async def query_logs(
                 "clock_skew_seconds": clock_skew_seconds,
                 "initial_total": total,
                 "initial_total_is_lower_bound": total_is_lower_bound,
+                "filters": [item.model_dump() for item in filters] if filters else None,
                 "fields": fields,
             },
         )
@@ -1521,6 +1530,9 @@ async def fetch_more_logs(
             )
         adom = validate_adom(adom)
 
+        if (resolved := current_resolutions()) is not None:
+            resolved.update(context.get("resolved", {}))
+
         requested_limit = limit
         limit = _clamp_limit(limit)
         offset = max(0, offset)
@@ -1540,6 +1552,35 @@ async def fetch_more_logs(
             limit=limit,
             timeout=timeout,
         )
+
+        if page.get("expired"):
+            window = context["time_range"]
+            response = _tid_error_response(tid, adom, "appliance tasks expired after retries")
+            if window["start"] > window["end"]:
+                # A relative window across clock rollback may be invalid as a custom range.
+                response["recommendation"] = (
+                    "The local clock moved back during the search. Its exact window cannot be "
+                    "replayed. Start a new fortianalyzer_query_logs search with an explicit "
+                    "start|end window spanning the repeated hour and review the wider results."
+                )
+                return response
+            conditions = context.get("filters")
+            selector = {"filters": conditions} if conditions else {"filter": context.get("filter")}
+            response["next_action"] = {
+                "tool": "fortianalyzer_query_logs",
+                "arguments": {
+                    "adom": adom,
+                    "logtype": context["logtype"],
+                    "device": context.get("device"),
+                    **selector,
+                    "time_range": f"{window['start']}|{window['end']}",
+                    "fields": effective_fields,
+                    "offset": offset,
+                    "limit": limit,
+                    "timeout": timeout,
+                },
+            }
+            return response
 
         if page["timed_out"]:
             return error_response(

@@ -219,6 +219,7 @@ class TestDeadline:
         page = await _run(fake, limit=10, timeout=1)
 
         assert page["timed_out"] is True
+        assert page["expired"] is True
         # Bounded: exactly one start; the loop-top guard prevented a second.
         assert len(fake.starts) == 1
         # The first (still-live) tid is best-effort cancelled on the way out.

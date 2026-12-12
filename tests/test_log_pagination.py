@@ -547,6 +547,91 @@ class TestFetchMoreLogs:
         assert last["filter"] == "srcip==10.0.0.1"
         assert last["logtype"] == "event"
 
+    async def test_expired_page_can_be_replayed_with_the_original_window(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        fake = FakeFaz(_rows(25), tz=ZoneInfo("Australia/Melbourne"))
+        _install(monkeypatch, fake)
+        first = await log_tools.query_logs(
+            adom="lab",
+            logtype="event",
+            device="FGT01",
+            time_range="1-hour",
+            filter="srcip==10.0.0.1",
+            fields=["srcip"],
+            limit=5,
+        )
+        fake.complete_on_attempt = 100
+        result = await log_tools.fetch_more_logs(tid=first["tid"], offset=5, limit=5)
+        assert result["error"] == "tid_invalid_or_expired"
+        action = result["next_action"]
+        assert action["tool"] == "fortianalyzer_query_logs"
+        args = action["arguments"]
+        assert args["device"] == "FGT01" and args["fields"] == ["srcip"]
+        assert args["filter"] == "srcip==10.0.0.1"
+        window = first["time_range"]
+        assert args["time_range"] == f"{window['start']}|{window['end']}"
+        fake.complete_on_attempt = 1
+        replay = await log_tools.query_logs(**args)
+        assert replay["status"] == "success" and replay["tid"] != first["tid"]
+        assert fake.start_calls[-1] == {**fake.start_calls[0], "offset": 5}
+
+    @pytest.mark.parametrize("structured", [False, True])
+    async def test_masked_filter_stays_masked_across_pages_and_replays(
+        self, monkeypatch: pytest.MonkeyPatch, structured: bool
+    ) -> None:
+        from mcp.server.mcpserver import MCPServer
+
+        from fortianalyzer_mcp.masking import FPEEngine, install_masking
+        from fortianalyzer_mcp.query.filters import FilterCondition
+        from fortianalyzer_mcp.tool_annotations import READ_ONLY
+
+        fake = FakeFaz(_rows(25))
+        _install(monkeypatch, fake)
+        key = "2DE79D232DF5585D68CE47882AE256D6"
+        monkeypatch.setenv("FAZ_MASKING_KEY", key)
+        name = "user" if structured else "jsmith"
+        token = FPEEngine(key).mint("username", name)
+        server = MCPServer("test")
+        install_masking(server)
+        query = server.tool(annotations=READ_ONLY)(log_tools.query_logs)
+        fetch = server.tool(annotations=READ_ONLY)(log_tools.fetch_more_logs)
+        args = (
+            {"filters": [FilterCondition(field="user", op="eq", value=token)]}
+            if structured
+            else {"filter": f'user=="{token}"'}
+        )
+        first = await query(time_range=CUSTOM_RANGE, limit=5, **args)
+        assert name in fake.start_calls[0]["filter"]
+        assert token in first["filter"]
+        fake.complete_on_attempt = 100
+        failed = await fetch(tid=first["tid"], offset=5)
+        retry = failed["next_action"]["arguments"]
+        if structured:
+            assert retry["filters"] == [{"field": "user", "op": "eq", "value": token}]
+            retry["filters"] = [FilterCondition(**item) for item in retry["filters"]]
+        else:
+            assert retry["filter"] == first["filter"]
+        fake.complete_on_attempt = 1
+        assert (await fetch(tid=first["tid"], offset=5))["filter"] == first["filter"]
+        assert (await query(**retry))["status"] == "success"
+        assert fake.start_calls[-1]["filter"] == fake.start_calls[0]["filter"]
+
+    async def test_clock_rollback_does_not_offer_an_invalid_window(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        fake = FakeFaz(_rows(5))
+        _install(monkeypatch, fake)
+        first = await log_tools.query_logs(time_range=CUSTOM_RANGE)
+        log_tools._SEARCH_REGISTRY[first["tid"]]["time_range"] = {
+            "start": "2026-04-05 02:50:00",
+            "end": "2026-04-05 02:05:00",
+        }
+        fake.complete_on_attempt = 100
+        result = await log_tools.fetch_more_logs(tid=first["tid"])
+        assert "next_action" not in result
+        assert "new fortianalyzer_query_logs search" in result["recommendation"]
+
     async def test_unknown_handle_returns_structured_error(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
@@ -559,6 +644,7 @@ class TestFetchMoreLogs:
         assert result["status"] == "error"
         assert result["error"] == "tid_invalid_or_expired"
         assert result["tid"] == 999999
+        assert "next_action" not in result
         assert "recommendation" in result
 
     async def test_rejects_nonpositive_tid(self, monkeypatch: pytest.MonkeyPatch) -> None:

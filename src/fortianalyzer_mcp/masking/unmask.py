@@ -248,6 +248,11 @@ _RESOLVED_FOR_CALL: contextvars.ContextVar[dict[str, str] | None] = contextvars.
 )
 
 
+def current_resolutions() -> dict[str, str] | None:
+    """The caller's token spellings, also needed to mask later pagination echoes."""
+    return _RESOLVED_FOR_CALL.get()
+
+
 @contextmanager
 def recording_resolved_values() -> Iterator[dict[str, str]]:
     """Collect what ``ArgUnmasker`` resolves inside the block.
