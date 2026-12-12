@@ -5,9 +5,13 @@
 given ``n = k1 + k2``, ``k1`` is Binomial(n, p) with ``p = t1 / (t1 + t2)``. Equal
 exposures give p = 0.5; unequal ones shift p, so a longer window is expected to hold
 proportionally more events and only the surplus beyond that counts as a change. The
-two-sided p-value sums every outcome no more likely than the observed one. Above
-``EXACT_MAX_N`` events the sum is replaced by the normal approximation to the same
-binomial (the exact sum is O(n)); the two agree to well under 1% there.
+two-sided p-value sums every outcome no more likely than the observed one. The normal
+approximation to the same binomial is used only when n > ``EXACT_MAX_N`` AND both
+expected counts n*p and n*(1-p) are at least ``NORMAL_MIN_EXPECTED`` (10): a lopsided
+exposure (1 h against 720 h) leaves one expected count small and the approximation
+then overstates significance. Otherwise the exact sum runs, in log space, from 0 up to
+the mean of the smaller side plus 40 standard deviations (the mass beyond is below
+1e-30), so the work stays bounded for any n.
 
 ``two_proportion_test`` is the pooled two-proportion z-test, for ratios such as the
 deny rate.
@@ -18,11 +22,16 @@ from __future__ import annotations
 import math
 
 EXACT_MAX_N = 2000
+NORMAL_MIN_EXPECTED = 10
+#: Pooled two-proportion cells (expected successes and failures per side) below this are
+#: too small for the z approximation.
+PROPORTION_MIN_EXPECTED = 10
 #: Per-metric significance level. Entity tables divide it by the number of rows.
 ALPHA = 0.01
 POISSON_METHOD = (
     "two-sample Poisson rate test (conditional binomial, exposure-weighted; "
-    f"exact to n={EXACT_MAX_N} events, normal approximation above)"
+    f"exact unless n>{EXACT_MAX_N} events with both expected counts >={NORMAL_MIN_EXPECTED}, "
+    "then normal approximation)"
 )
 PROPORTION_METHOD = "two-proportion z-test (pooled)"
 
@@ -45,13 +54,26 @@ def poisson_rate_test(k1: int, t1: float, k2: int, t2: float) -> float:
     if n == 0:
         return 1.0
     p = t1 / (t1 + t2)
-    if n > EXACT_MAX_N:
+    if n > EXACT_MAX_N and min(n * p, n * (1 - p)) >= NORMAL_MIN_EXPECTED:
         z = (k1 - n * p) / math.sqrt(n * p * (1 - p))
         return math.erfc(abs(z) / math.sqrt(2))
+    if p > 0.5:  # the two-sided p-value is symmetric: work on the side with the small mean
+        k1, p = k2, 1 - p
+    mean = n * p
+    top = min(n, int(mean + 40 * math.sqrt(mean) + 50))
     observed = _log_pmf(k1, n, p)
     # The 1e-9 slack keeps outcomes tied with the observed one (symmetric at p=0.5).
-    total = sum(math.exp(lp) for i in range(n + 1) if (lp := _log_pmf(i, n, p)) <= observed + 1e-9)
+    total = sum(
+        math.exp(lp) for i in range(top + 1) if (lp := _log_pmf(i, n, p)) <= observed + 1e-9
+    )
     return min(1.0, total)
+
+
+def proportions_are_testable(x1: int, n1: int, x2: int, n2: int) -> bool:
+    """True when every pooled expected cell is large enough for ``two_proportion_test``."""
+    pooled = (x1 + x2) / (n1 + n2)
+    cells = (n1 * pooled, n1 * (1 - pooled), n2 * pooled, n2 * (1 - pooled))
+    return min(cells) >= PROPORTION_MIN_EXPECTED
 
 
 def two_proportion_test(x1: int, n1: int, x2: int, n2: int) -> float:

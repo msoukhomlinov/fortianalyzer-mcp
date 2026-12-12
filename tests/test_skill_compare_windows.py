@@ -22,6 +22,7 @@ from fortianalyzer_mcp.tools import event_tools, fortiview_tools, incident_tools
 from fortianalyzer_mcp.utils.config import get_settings
 from fortianalyzer_mcp.utils.rate_tests import (
     EXACT_MAX_N,
+    NORMAL_MIN_EXPECTED,
     poisson_rate_test,
     two_proportion_test,
 )
@@ -704,3 +705,67 @@ async def test_the_summary_is_built_after_the_cap_trims(estate_faz, monkeypatch)
     )
     line = next(x for x in res["summary"] if x.startswith("top_sources:"))
     assert f"{left} significant entity change" in line
+
+
+def test_lopsided_exposure_uses_the_exact_tail_not_the_normal_approximation() -> None:
+    # 10 events in 1 h against 3000 in 720 h: n = 3010 but n*p is only about 4.2.
+    p = poisson_rate_test(10, 1, 3000, 720)
+    assert p == pytest.approx(0.0108, abs=0.0005)
+    assert p >= 0.01  # not significant; the normal approximation said 0.0044
+    n, q = 3010, 1 / 721
+    z = (10 - n * q) / math.sqrt(n * q * (1 - q))
+    assert math.erfc(abs(z) / math.sqrt(2)) < 0.01  # what the removed shortcut claimed
+
+
+def test_exact_tail_matches_an_independent_sum_for_large_n() -> None:
+    n, p = 3010, 1 / 721
+    pmf = [
+        math.exp(
+            math.lgamma(n + 1)
+            - math.lgamma(i + 1)
+            - math.lgamma(n - i + 1)
+            + i * math.log(p)
+            + (n - i) * math.log1p(-p)
+        )
+        for i in range(n + 1)
+    ]
+    expected = sum(x for x in pmf if x <= pmf[10] * (1 + 1e-9))
+    assert poisson_rate_test(10, 1, 3000, 720) == pytest.approx(expected, rel=1e-6)
+    # Mirror image: the longer window first.
+    assert poisson_rate_test(3000, 720, 10, 1) == pytest.approx(expected, rel=1e-6)
+
+
+def test_balanced_large_n_known_value_and_branches_agree_near_the_switch() -> None:
+    # 2100 vs 2000 at equal exposure: z = 100/sqrt(4100) -> p = 0.1186 (normal branch).
+    assert poisson_rate_test(2100, 5, 2000, 5) == pytest.approx(0.1186, abs=1e-3)
+    # Just below and above n = EXACT_MAX_N the exact and normal branches agree.
+    lo = poisson_rate_test(1000, 1, 1040, 1)  # n = 2040 > 2000: normal
+    exact = poisson_rate_test(980, 1, 1020, 1)  # n = 2000: exact
+    z = abs(980 - 1000) / math.sqrt(500)
+    assert exact == pytest.approx(math.erfc(z / math.sqrt(2)), rel=0.06)
+    z = abs(1000 - 1020) / math.sqrt(510)
+    assert lo == pytest.approx(math.erfc(z / math.sqrt(2)), rel=0.06)
+    assert NORMAL_MIN_EXPECTED == 10
+
+
+def test_small_expected_cells_are_not_tested_for_deny_rate() -> None:
+    from fortianalyzer_mcp.utils.rate_tests import proportions_are_testable
+
+    assert not proportions_are_testable(30, 30, 0, 3000)  # the 30-session side expects 0.3
+    assert proportions_are_testable(40, 1000, 0, 1000)
+    assert proportions_are_testable(300, 1000, 500, 1000)
+
+
+async def test_deny_rate_with_tiny_expected_cells_is_not_tested(estate_faz) -> None:
+    # before: 30 sessions, all denied; after: 3000 sessions, none. min_count is met, but
+    # the pooled rate (0.0099) expects 0.3 denials in the small window: no z-test.
+    estate_faz.rows = (
+        build({"192.0.2.8": 30}, {}, action="deny")
+        + build({}, {"192.0.2.9": 3000}, action="accept")
+        + heartbeat()
+    )
+    res = await run(metrics=["deny_rate"], min_count=30)
+    m = metric(res, "deny_rate")
+    assert (m["before"], m["after"]) == (1.0, 0)
+    assert m["significance"]["state"] == "not_tested"
+    assert "small_expected_counts" in m["caveats"]

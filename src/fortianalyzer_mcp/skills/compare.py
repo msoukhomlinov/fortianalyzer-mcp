@@ -66,6 +66,7 @@ from fortianalyzer_mcp.utils.rate_tests import (
     POISSON_METHOD,
     PROPORTION_METHOD,
     poisson_rate_test,
+    proportions_are_testable,
     two_proportion_test,
 )
 from fortianalyzer_mcp.utils.responses import redact
@@ -325,6 +326,9 @@ def _deny_rate(
     elif not exact:
         sig = CompareSignificance(state="not_tested", method=PROPORTION_METHOD)
         notes.append("lower_bound")
+    elif not proportions_are_testable(db.value, tb.value, da.value, ta.value):  # type: ignore[arg-type]
+        sig = CompareSignificance(state="not_tested", method=PROPORTION_METHOD)
+        notes.append("small_expected_counts")
     else:
         p = two_proportion_test(db.value, tb.value, da.value, ta.value)  # type: ignore[arg-type]
         sig = CompareSignificance(
