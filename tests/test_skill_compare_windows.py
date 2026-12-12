@@ -836,6 +836,7 @@ async def test_drift_threshold_and_top_n(estate_faz, monkeypatch, tmp_path):
     new = next(r for r in findings if r.get("asn") == 64513)
     assert "ASN of top-N" in new["basis"] and new["count"] == 42 and new["status"] == "new"
     assert drift["attribution"]
+    assert drift["wan_samples"]["after"]["rows"] == 102
     assert any("accepted inbound" in r["basis"] and r.get("asn") == 64513 for r in findings)
     assert any(r.get("asn") == 64513 and "top-N srcip" in r["basis"] for r in findings)
     assert not (await run(metrics=["geo_drift"], min_count=50))["geo_drift"]["findings"]

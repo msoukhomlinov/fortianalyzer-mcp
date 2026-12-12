@@ -1002,8 +1002,9 @@ async def run_compare_windows(params: CompareWindowsParams) -> CompareWindowsRes
         from fortianalyzer_mcp.skills.geo_drift import drift
 
         samples: list[list[dict[str, Any]]] = []
+        receipt: dict[str, Any] = {}
         for window in (wb, wa):
-            page, _ = await fetch(
+            page, error = await fetch(
                 log_tools.query_logs,
                 adom=adom,
                 device=device,
@@ -1023,8 +1024,24 @@ async def run_compare_windows(params: CompareWindowsParams) -> CompareWindowsRes
                 timeout=params.timeout,
             )
             rows = (page or {}).get("logs") or []
-            samples.append([r for r in rows if isinstance(r, dict) and r.get("action") == "accept"])
+            accepted = [r for r in rows if isinstance(r, dict) and r.get("action") == "accept"]
+            samples.append(accepted)
+            receipt[window.role] = {
+                "rows": len(accepted),
+                "complete": bool(
+                    page
+                    and page.get("total_is_known") is True
+                    and page.get("total") == len(accepted)
+                    and page.get("has_more") is False
+                ),
+                "available": error is None and page is not None,
+            }
         drift_result = await drift(entity_results, params, adom, samples)
+        drift_result["wan_samples"] = receipt
+        if any(not side["complete"] for side in receipt.values()):
+            drift_result["gaps"].append(
+                "accepted traffic sample incomplete, changes apply only to observed rows"
+            )
         if drift_result["gaps"]:
             skipped.append(
                 {"metric": "geo_drift", "reason": "partial evidence, see geo_drift.gaps"}
