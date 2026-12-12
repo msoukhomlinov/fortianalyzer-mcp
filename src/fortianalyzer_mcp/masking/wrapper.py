@@ -2754,9 +2754,8 @@ def install_masking(mcp: Any) -> tuple[OutputMasker, ArgUnmasker]:
                                 real_args = unmasker.unmask_args(fk)
                             except ValidationError as refusal:
                                 return refuse_arguments(public_name(fn.__name__), refusal, resolved)
-                        return masker.mask_tool_result(
-                            await fn(*fa, **real_args), public_name(fn.__name__), resolved
-                        )
+                            result = await fn(*fa, **real_args)
+                        return masker.mask_tool_result(result, public_name(fn.__name__), resolved)
                     finally:
                         _AT_BOUNDARY.reset(token)
 

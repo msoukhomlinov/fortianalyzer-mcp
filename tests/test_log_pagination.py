@@ -576,6 +576,42 @@ class TestFetchMoreLogs:
         assert replay["status"] == "success" and replay["tid"] != first["tid"]
         assert fake.start_calls[-1] == {**fake.start_calls[0], "offset": 5}
 
+    @pytest.mark.parametrize("structured", [False, True])
+    async def test_masked_filter_stays_masked_across_pages_and_replays(
+        self, monkeypatch: pytest.MonkeyPatch, structured: bool
+    ) -> None:
+        from mcp.server.mcpserver import MCPServer
+
+        from fortianalyzer_mcp.masking import FPEEngine, install_masking
+        from fortianalyzer_mcp.query.filters import FilterCondition
+        from fortianalyzer_mcp.tool_annotations import READ_ONLY
+
+        fake = FakeFaz(_rows(25))
+        _install(monkeypatch, fake)
+        key = "2DE79D232DF5585D68CE47882AE256D6"
+        monkeypatch.setenv("FAZ_MASKING_KEY", key)
+        token = FPEEngine(key).mint("username", "jsmith")
+        server = MCPServer("test")
+        install_masking(server)
+        query = server.tool(annotations=READ_ONLY)(log_tools.query_logs)
+        fetch = server.tool(annotations=READ_ONLY)(log_tools.fetch_more_logs)
+        args = (
+            {"filters": [FilterCondition(field="user", op="eq", value=token)]}
+            if structured
+            else {"filter": f'user=="{token}"'}
+        )
+        first = await query(time_range=CUSTOM_RANGE, limit=5, **args)
+        assert "jsmith" in fake.start_calls[0]["filter"]
+        assert token in first["filter"]
+        fake.complete_on_attempt = 100
+        failed = await fetch(tid=first["tid"], offset=5)
+        retry = failed["next_action"]["arguments"]
+        assert retry["filter"] == first["filter"]
+        fake.complete_on_attempt = 1
+        assert (await fetch(tid=first["tid"], offset=5))["filter"] == first["filter"]
+        assert (await query(**retry))["status"] == "success"
+        assert fake.start_calls[-1]["filter"] == fake.start_calls[0]["filter"]
+
     async def test_unknown_handle_returns_structured_error(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:

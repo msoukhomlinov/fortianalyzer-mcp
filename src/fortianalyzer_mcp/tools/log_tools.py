@@ -10,6 +10,7 @@ import re
 from typing import Any
 
 from fortianalyzer_mcp.api.client import FortiAnalyzerClient
+from fortianalyzer_mcp.masking.unmask import current_resolutions
 from fortianalyzer_mcp.query.derive import is_derived
 from fortianalyzer_mcp.query.fields import resolve_field
 from fortianalyzer_mcp.query.filters import FilterCondition, compile_to_string
@@ -120,6 +121,9 @@ _SEARCH_REGISTRY_MAX = 512
 
 def _register_search(tid: int, context: dict[str, Any]) -> None:
     """Record the search context for a pagination handle (bounded, FIFO)."""
+    if resolved := current_resolutions():
+        # Keep the same substitutions for compiled filters, including escaped like patterns.
+        context["resolved"] = resolved.copy()
     _SEARCH_REGISTRY[tid] = context
     while len(_SEARCH_REGISTRY) > _SEARCH_REGISTRY_MAX:
         oldest = next(iter(_SEARCH_REGISTRY))
@@ -1491,6 +1495,9 @@ async def fetch_more_logs(
                 tid=tid,
             )
         adom = validate_adom(adom)
+
+        if (resolved := current_resolutions()) is not None:
+            resolved.update(context.get("resolved", {}))
 
         requested_limit = limit
         limit = _clamp_limit(limit)
