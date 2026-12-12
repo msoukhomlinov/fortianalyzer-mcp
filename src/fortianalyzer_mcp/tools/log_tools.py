@@ -1526,8 +1526,9 @@ async def fetch_more_logs(
             if window["start"] > window["end"]:
                 # A relative window across clock rollback may be invalid as a custom range.
                 response["recommendation"] = (
-                    "The local clock moved back during the search. Retry this page with "
-                    "fortianalyzer_fetch_more_logs using the same tid, offset and limit."
+                    "The local clock moved back during the search. Its exact window cannot be "
+                    "replayed. Start a new fortianalyzer_query_logs search with an explicit "
+                    "start|end window spanning the repeated hour and review the wider results."
                 )
                 return response
             conditions = context.get("filters")

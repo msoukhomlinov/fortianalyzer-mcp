@@ -630,7 +630,7 @@ class TestFetchMoreLogs:
         fake.complete_on_attempt = 100
         result = await log_tools.fetch_more_logs(tid=first["tid"])
         assert "next_action" not in result
-        assert "same tid" in result["recommendation"]
+        assert "new fortianalyzer_query_logs search" in result["recommendation"]
 
     async def test_unknown_handle_returns_structured_error(
         self, monkeypatch: pytest.MonkeyPatch
