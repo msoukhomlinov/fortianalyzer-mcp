@@ -6,6 +6,7 @@ from typing import Any, NamedTuple
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from fortianalyzer_mcp import adom_scope
 from fortianalyzer_mcp.query.filters import FilterCondition
 from fortianalyzer_mcp.skills.compare import Budget, Fetch
 from fortianalyzer_mcp.skills.handlers import SkillParamError
@@ -144,7 +145,15 @@ async def run_policy_hygiene(params: PolicyHygieneParams) -> PolicyHygieneResult
 
     if params.baseline not in SUPPORTED_TIME_RANGES:
         raise SkillParamError("baseline must be a time preset")
-    adom = validate_adom(params.adom or get_default_adom())
+    try:
+        adom = validate_adom(params.adom or get_default_adom())
+    except ValidationError as exc:
+        raise SkillParamError("Invalid ADOM name") from exc
+    try:
+        adom_scope.check(adom)
+    except adom_scope.AdomNotAllowed as exc:
+        adom_scope.note_refusal(exc)
+        raise
     client = log_tools._get_client()
     await client.ensure_connected()
     tz = await client.get_system_timezone()
