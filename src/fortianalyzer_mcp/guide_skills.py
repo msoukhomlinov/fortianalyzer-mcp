@@ -265,6 +265,56 @@ conditions, and time_range must be "start|end". One search per value; read
 you list, never the ones you did not think of.
 """,
     ),
+    "compare-before-after": Skill(
+        "Answer 'did it change after the firewall change?': choose the windows, run compare_windows, read significance and coverage.",
+        "Any before/after, week-on-week or post-change comparison of traffic, denies, top talkers, threats or alerts.",
+        """\
+## Choosing the windows
+
+Run the `compare_windows` skill (dispatch: `fortianalyzer_skill_compare_windows`
+through `fortianalyzer_read`; full mode: `fortianalyzer_skill` with skill
+`compare_windows`). `windows.mode` picks the baseline:
+
+- `around_change`: `length_hours` before `change_time` against the same length after
+  it (`gap_hours` leaves out the settling period). Best for a short change window,
+  but compares a weekday afternoon with whatever came before it.
+- `same_weekday`: the `length_hours` from `change_time` against the same weekday and
+  clock hours `baseline_weeks` earlier. Prefer it when the change window is shorter
+  than a week: it cancels the weekday and office-hours cycle.
+- `explicit`: `before` and `after` as "start|end" in FortiAnalyzer's own time zone.
+
+Never compare two presets: every query reuses the same absolute windows. A window
+across a clock change is 167 or 169 elapsed hours, not 168: read `rate_per_hour`,
+not the raw count, whenever `length_mismatch` is true. An endpoint inside the
+repeated or skipped hour is refused.
+
+## Reading significance and coverage
+
+- `significance.state`: `insufficient_data` when neither window reaches `min_count`
+  (default 30), `not_tested` when a count is only a lower bound, else
+  `significant` or `not_significant` by a named test (`significance.method`): the
+  two-sample Poisson rate test, which weighs unequal window lengths, and for
+  `deny_rate` the two-proportion z-test. Level 0.01; an entity table divides it
+  by the rows tested. Significant says the rate moved, not why.
+- `coverage`: `covered`, `coverage_limited` (a logging gap or low coverage in
+  either window) or `unmeasured`. Only metrics that are significant AND covered
+  reach `summary`. The gaps are in `coverage.<window>.gaps`.
+- Entities: ranked 11th before and 3rd after is `rank_change`, not `new`: a
+  ranking is cut at `top_n`, so the entity is looked up in the other window.
+  `new` and `vanished` are exact zeros. `unverified_new` / `unverified_vanished`
+  mean the lookup was impossible (`backfill`: `unmeasured_filter`,
+  `budget_exhausted`): treat them as unknown.
+- `exactness` is `exact` only when the appliance counted it; nothing here is a sample.
+
+## Never claim a drop or a rise without coverage
+
+If `blocks_drop_claim` is true, say logs may be missing, not that traffic fell.
+A device that stopped logging reads as a drop. Check `partial`, `metrics_skipped`
+and `queries_used/queries_max` before quoting a number: a spent budget leaves
+metrics out and says so. Scope supports `device` and, for count metrics only,
+`policyid`; `interface`, `src_subnet` and `dst_subnet` are refused.
+""",
+    ),
     "time-ranges": Skill(
         "Pick a time_range and know where a relative window ends, per tool family.",
         "Any call that takes time_range, especially when comparing logs with alerts or incidents.",
@@ -303,6 +353,7 @@ Compare rates per elapsed hour: a window across a clock change is 167 or 169
 hours, not 168. An endpoint inside a changeover hour (repeated or skipped) is
 refused, and such coverage buckets come back unmeasurable_dst. Before saying traffic dropped, check logs were received in both
 windows: a device that stopped logging reads as a drop.
+The `compare_windows` skill does the whole comparison (guide skill compare-before-after).
 """,
     ),
 }

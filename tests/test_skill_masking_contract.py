@@ -131,6 +131,28 @@ NON_IDENTIFIER_STRINGS = {
     # value or anything the caller sent (#187).
     "failed_login_clause",
     "activity_clause",
+    # compare_windows labels: fixed vocabularies and codes the skill itself defines
+    # (metric ids, routes, view names, method names, caveat codes, enum states) and the
+    # caller's own window bounds and ADOM, which every tool envelope already echoes.
+    # Entity values are NOT here: they ride in rows keyed by their own field (srcip,
+    # dstip, ...), which masking types by name, and the summary names no entity.
+    "adom",
+    "mode",
+    "role",
+    "timezone",
+    "start",
+    "end",
+    "unit",
+    "metric",
+    "dimension",
+    "route",
+    "measure",
+    "method",
+    "significance_method",
+    "rank_basis",
+    "caveats",
+    "coverage",
+    "scope",
     # windows and counters
     "time_range",
     "timestamp",

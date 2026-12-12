@@ -400,5 +400,29 @@
   "expected": [
    "fortianalyzer_skill_investigate_deep"
   ]
+ },
+ {
+  "intent": "did traffic change after the firewall change compare before and after",
+  "expected": [
+   "fortianalyzer_skill_compare_windows"
+  ]
+ },
+ {
+  "intent": "compare this week against the same weekday last week denied sessions and top sources",
+  "expected": [
+   "fortianalyzer_skill_compare_windows"
+  ]
+ },
+ {
+  "intent": "which new or vanished sources appeared between two time windows",
+  "expected": [
+   "fortianalyzer_skill_compare_windows"
+  ]
+ },
+ {
+  "intent": "before and after comparison of deny rate with significance and log gaps",
+  "expected": [
+   "fortianalyzer_skill_compare_windows"
+  ]
  }
 ]

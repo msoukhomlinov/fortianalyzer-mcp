@@ -11,7 +11,7 @@ from typing import Any
 
 from pydantic import BaseModel
 
-from fortianalyzer_mcp.skills import handlers
+from fortianalyzer_mcp.skills import compare, handlers
 from fortianalyzer_mcp.skills.models import (
     AlertRulesParams,
     AlertRulesResult,
@@ -19,6 +19,8 @@ from fortianalyzer_mcp.skills.models import (
     AppUsageResult,
     AssetLookupParams,
     AssetLookupResult,
+    CompareWindowsParams,
+    CompareWindowsResult,
     DeepInvestigateParams,
     DeepInvestigation,
     HuntParams,
@@ -233,6 +235,19 @@ SKILLS: dict[str, SkillSpec] = {
             params_model=DeepInvestigateParams,
             output_model=DeepInvestigation,
             handler=handlers.run_investigate_deep,
+        ),
+        SkillSpec(
+            id="compare_windows",
+            tier="analysis",
+            description="Compare two time windows (before and after a firewall change, or "
+            "this week against the same weekday last week) entirely inside FortiAnalyzer: "
+            "sessions by action, deny rate, top sources, destinations, policies, countries, "
+            "applications and IPS signatures, threat counts and alerts, each with per-hour "
+            "rates, exactness, a significance test, log-coverage gaps and new or vanished "
+            "entities. Read-only; default budget 40 FAZ calls.",
+            params_model=CompareWindowsParams,
+            output_model=CompareWindowsResult,
+            handler=compare.run_compare_windows,
         ),
     )
 }
