@@ -73,6 +73,7 @@ class PolicyHygieneResult(BaseModel):
     implicit_deny: list[Hits]
     sampled_deny_sources: list[Source]
     sampled_dominant_services: list[DominantService]
+    partial: bool
     warnings: list[str]
     caveats: list[str]
 
@@ -220,6 +221,21 @@ async def run_policy_hygiene(params: PolicyHygieneParams) -> PolicyHygieneResult
         if not isinstance(logs, list):
             warnings.append(f"{field} sample unavailable.")
             return counts
+        # Row searches signal completeness through pagination and totals.
+        # A partial page is still useful as a sample, never as a population.
+        if (
+            reply.get("is_exact") is False
+            or reply.get("truncated")
+            or reply.get("has_more") is not False
+            or reply.get("total_is_known") is not True
+            or reply.get("total_is_lower_bound")
+            or reply.get("total") != len(logs)
+            or len(logs) >= LIMIT
+        ):
+            warnings.append(
+                f"{field} sample may be incomplete. Findings describe only the returned rows "
+                "and may not represent the full window."
+            )
         for row in logs:
             key = _key(row) if isinstance(row, dict) else None
             if key and isinstance(row.get(field), str) and row[field]:
@@ -263,10 +279,11 @@ async def run_policy_hygiene(params: PolicyHygieneParams) -> PolicyHygieneResult
         )[:n],
         sampled_deny_sources=sorted(denied, key=lambda v: -v.observations)[:n],
         sampled_dominant_services=sorted(dominant, key=lambda v: -v.observations)[:n],
+        partial=bool(warnings),
         warnings=list(dict.fromkeys(warnings)),
         caveats=[
             "Policies with logging disabled or no hits are invisible to FortiAnalyzer. Logging gaps can mimic quiet policies.",
             f"Lists show up to {n} rows each. Quiet counts are baseline hits absent from recent logs in active scopes. Rankings cover returned recent policies only.",
-            f"Sources and services use separate samples of up to {LIMIT} recent rows each. Dominant means at least two observations and 80% of sampled accepted rows with service (accept, close, timeout).",
+            f"Sources and services use separate bounded samples of up to {LIMIT} recent rows each. Dominant means at least two observations and 80% of sampled accepted rows with service (accept, close, timeout).",
         ],
     )

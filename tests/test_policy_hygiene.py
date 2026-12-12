@@ -92,6 +92,7 @@ async def test_incomplete_recent_is_not_absence(queries, change):
     query.side_effect = [{"status": "success", **r} for r in replies]
     data = (await run_skill("policy_hygiene", {"device": "FG1"}))["result"]
     assert data["went_quiet"] is None
+    assert data["partial"]
     assert data["warnings"]
     assert "invisible" in data["caveats"][0]
 
@@ -127,3 +128,30 @@ async def test_unscoped_view_but_scoped_log_samples(estate_faz):
     assert any("VDOM" in w for w in data["warnings"])
     assert data["sampled_deny_sources"][0]["srcip"] == "192.0.2.1"
     assert data["sampled_dominant_services"][0]["service"] == "HTTPS"
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"is_exact": False},
+        {"has_more": True},
+        {"truncated": True},
+        {"total_is_lower_bound": True},
+        {"total": 30},
+        {"total_is_known": False},
+        {},
+    ],
+)
+async def test_sample_warns_about_incomplete_page(queries, change):
+    query, replies = queries
+    replies[1]["groups"][-1].update(sessions=1, bytes=2)
+    for reply in replies[2:]:
+        reply.update(total=3, has_more=False, total_is_known=True)
+        reply.update(change)
+    query.side_effect = [{"status": "success", **r} for r in replies]
+    data = (await run_skill("policy_hygiene", {"device": "FG1"}))["result"]
+    assert data["partial"] == bool(change)
+    for field in ("srcip", "service"):
+        assert any(f"{field} sample may be incomplete" in w for w in data["warnings"]) == bool(
+            change
+        )
