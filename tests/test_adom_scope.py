@@ -614,6 +614,7 @@ def _urls(sent: Sent) -> list[str]:
 
 APPLIANCE = {"/sys/status", "/sys/ha/status", "/ioc/license/state"}
 EXTRA: dict[str, dict[str, Any]] = {
+    "enrich_ips": {"ips": ["8.8.8.8"]},
     "threat_intel": {"incident_id": "1"},
     "identity_profile": {"euid": 1},
     "risk_assessment": {"euid": 1},

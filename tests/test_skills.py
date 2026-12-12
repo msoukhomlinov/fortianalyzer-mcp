@@ -37,6 +37,7 @@ _redact_warnings, faz_skill = import_dispatcher_isolated("_redact_warnings", "fa
 WAVE1_SKILL_IDS = {"incidents", "reports", "log_search", "triage", "incident_summary"}
 WAVE2_DATA_ACCESS_IDS = {"asset_lookup", "identity_lookup", "alert_rules"}
 WAVE2_ENRICHMENT_IDS = {
+    "enrich_ips",
     "threat_intel",
     "identity_profile",
     "app_usage",
