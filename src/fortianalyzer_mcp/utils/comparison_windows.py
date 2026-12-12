@@ -5,6 +5,14 @@ FortiView, alerts, incidents) can be passed the very same custom range. Duration
 are elapsed time: with the FAZ zone known they are measured in UTC, so a week
 across a daylight saving change is 167 or 169 hours, not 168. With ``faz_tz`` None
 the arithmetic is wall clock and the result says so (``tz_known`` False).
+
+Order and elapsed time come from UTC instants, never from naive wall times. A
+window whose naive ``start`` or ``end`` falls in the repeated hour of a fall-back
+change, or the skipped hour of a spring-forward one, cannot be written as a naive
+``start|end`` that FortiAnalyzer reads as we do, so it is refused with a
+``ValueError`` naming the endpoint (no silent shifting). Pick endpoints outside the
+changeover hour; a window that merely spans a change is fine and carries
+``dst_shift_seconds``. A window with zero or negative elapsed time is an error.
 """
 
 from __future__ import annotations
@@ -55,7 +63,23 @@ class ComparisonWindows:
 
 def rate_per_hour(count: float, window: Window) -> float:
     """Events per elapsed hour: the number to compare when lengths differ (DST)."""
-    return count / window.elapsed_hours if window.elapsed_seconds > 0 else 0.0
+    if window.elapsed_seconds <= 0:
+        raise ValueError(f"window {window.role!r} has no elapsed time: no rate")
+    return count / window.elapsed_hours
+
+
+def is_unambiguous(dt: datetime, tz: ZoneInfo | None) -> bool:
+    """True when the naive FAZ-local time names exactly one instant.
+
+    False in the repeated hour of a fall-back change (two instants) and in the skipped
+    hour of a spring-forward change (none). With no zone nothing can be said: True.
+    """
+    if tz is None:
+        return True
+    naive = dt.replace(tzinfo=None)
+    return (
+        naive.replace(tzinfo=tz, fold=0).utcoffset() == naive.replace(tzinfo=tz, fold=1).utcoffset()
+    )
 
 
 def _dt(value: datetime | str) -> datetime:
@@ -72,18 +96,28 @@ def _plus(dt: datetime, delta: timedelta, tz: ZoneInfo | None) -> datetime:
 
 
 def _window(role: str, start: datetime, end: datetime, tz: ZoneInfo | None) -> Window:
-    if end < start:
-        raise ValueError(f"window {role!r} ends before it starts: {start} > {end}")
+    # A naive FAZ-local endpoint in a repeated or skipped hour names two instants or
+    # none, so the appliance would read the range differently from us: refuse it.
+    for label, dt in (("start", start), ("end", end)):
+        if not is_unambiguous(dt, tz):
+            raise ValueError(
+                f"window {role!r} {label} {dt:{_TIMESTAMP_FMT}} falls in a clock change of "
+                f"{tz} (the hour is repeated or skipped), so FortiAnalyzer cannot read it "
+                "unambiguously: move that endpoint outside the changeover hour."
+            )
+    elapsed = (_instant(end, tz) - _instant(start, tz)).total_seconds()
+    if elapsed <= 0:
+        raise ValueError(f"window {role!r} has no elapsed time: {start} to {end}")
     shift = 0
     if tz is not None:
-        off_end = end.replace(tzinfo=tz).utcoffset()
+        off_end = end.replace(tzinfo=tz).utcoffset()  # unambiguous: checked above
         off_start = start.replace(tzinfo=tz).utcoffset()
         shift = int((off_end - off_start).total_seconds())  # type: ignore[operator]
     return Window(
         role,
         start.strftime(_TIMESTAMP_FMT),
         end.strftime(_TIMESTAMP_FMT),
-        (_instant(end, tz) - _instant(start, tz)).total_seconds(),
+        elapsed,
         shift,
     )
 
@@ -136,6 +170,11 @@ def build_comparison_windows(
         if change_time is None or length is None or length <= timedelta(0):
             raise ValueError(f"{mode} mode needs change_time and a positive length")
         t = _dt(change_time)
+        if not is_unambiguous(t, tz):
+            raise ValueError(
+                f"change_time {t:{_TIMESTAMP_FMT}} falls in a clock change of {tz} (the hour "
+                "is repeated or skipped): it names no single instant."
+            )
         if mode == "around_change":
             if gap < timedelta(0):
                 raise ValueError("gap must not be negative")
@@ -173,7 +212,7 @@ def build_comparison_windows(
                     f"window {w.role!r} ends {w.end}, after the ingest clock {now:{_TIMESTAMP_FMT}}"
                 )
     lengths = [w.elapsed_seconds for w in wins]
-    if min(lengths) <= 0 or (max(lengths) - min(lengths)) / max(lengths) > LENGTH_TOLERANCE:
+    if (max(lengths) - min(lengths)) / max(lengths) > LENGTH_TOLERANCE:
         warnings.append(
             "Window lengths differ by more than 1%: compare rates per elapsed hour "
             "(rate_per_hour), not raw counts. Elapsed hours: "

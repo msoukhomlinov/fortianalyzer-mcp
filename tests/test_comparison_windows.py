@@ -362,3 +362,138 @@ async def test_gap_blocks_a_drop_claim(estate_faz) -> None:
     assert blocks_drop_claim(comparability_caveats(cw))  # no coverage checked: blocked
     clean = comparability_caveats(cw, {"before": reports["before"], "after": reports["before"]})
     assert not blocks_drop_claim(clean)
+
+
+# --- DST changeover hours (review findings) ---------------------------------------------
+
+
+def test_change_time_in_repeated_hour_is_refused_not_degenerate() -> None:
+    for length in (timedelta(minutes=30), timedelta(hours=1)):
+        with pytest.raises(ValueError, match="clock change"):
+            build_comparison_windows(
+                "around_change",
+                faz_tz=NY,
+                now=NOW,
+                change_time=datetime(2024, 11, 3, 1, 30),
+                length=length,
+            )
+
+
+def test_explicit_window_in_skipped_hour_is_refused_not_negative() -> None:
+    with pytest.raises(ValueError, match="clock change"):
+        build_comparison_windows(
+            "explicit",
+            faz_tz=NY,
+            now=NOW,
+            before="2024-03-09 00:00:00|2024-03-09 01:00:00",
+            after="2024-03-10 02:30:00|2024-03-10 03:00:00",
+        )
+
+
+def test_zero_length_window_is_an_error() -> None:
+    with pytest.raises(ValueError, match="no elapsed time"):
+        build_comparison_windows(
+            "explicit",
+            faz_tz=NY,
+            before="2024-03-01 00:00:00|2024-03-01 01:00:00",
+            after="2024-03-02 05:00:00|2024-03-02 05:00:00",
+        )
+
+
+def test_fall_back_window_with_clean_endpoints_has_negative_shift() -> None:
+    cw = build_comparison_windows(
+        "around_change",
+        faz_tz=NY,
+        now=datetime(2024, 12, 1),
+        change_time=datetime(2024, 11, 3, 3, 0),
+        length=timedelta(hours=4),
+    )
+    b = cw.by_role("before")
+    assert b.time_range == "2024-11-03 00:00:00|2024-11-03 03:00:00"
+    assert (b.elapsed_hours, b.dst_shift_seconds) == (4, -3600)
+
+
+def test_same_weekday_baseline_in_skipped_hour_is_refused() -> None:
+    with pytest.raises(ValueError, match="baseline_1"):
+        build_comparison_windows(
+            "same_weekday",
+            faz_tz=NY,
+            now=NOW,
+            change_time=datetime(2024, 3, 17, 2, 30),
+            length=timedelta(hours=1),
+            baselines=1,
+        )
+
+
+def test_rate_per_hour_refuses_no_elapsed_time() -> None:
+    from fortianalyzer_mcp.utils.comparison_windows import Window
+
+    with pytest.raises(ValueError):
+        rate_per_hour(5, Window("x", "a", "b", 0.0))
+
+
+class _NoStats:
+    async def get_logstats(self, adom: str, **_kw: Any) -> dict[str, Any]:
+        return {}
+
+
+async def test_fall_back_buckets_are_unmeasurable_not_negative() -> None:
+    searched: list[dict[str, str]] = []
+
+    async def count(device: str, logtype: str, win: dict[str, str]) -> dict[str, Any]:
+        searched.append(win)
+        return {"status": "success", "total": 1}
+
+    w = {"start": "2024-11-03 00:00:00", "end": "2024-11-03 06:00:00"}  # 00:00 EDT to 06:00 EST
+    rep = await log_coverage(
+        "acme",
+        w,
+        ["FGT-ACME-01"],
+        client=_NoStats(),
+        bucket_hours=1,
+        faz_tz=NY,
+        count=count,
+        query_budget=48,
+    )
+    assert all(b.seconds == 3600 for b in rep.buckets) and len(rep.buckets) == 7
+    bad = [b for b in rep.buckets if b.error == "unmeasurable_dst"]
+    assert len(bad) == 3 and all(b.count is None for b in bad)
+    assert len(searched) == 4 and all(s["start"] < s["end"] for s in searched)
+    assert rep.partial and rep.coverage_ratio == 1  # unmeasurable time is not in the denominator
+    assert any("unmeasurable_dst" in n for n in rep.notes)
+
+
+async def test_window_edge_in_repeated_hour_is_refused(estate_faz) -> None:
+    with pytest.raises(ValueError, match="clock change"):
+        await log_coverage(
+            "acme",
+            {"start": "2024-11-03 00:00:00", "end": "2024-11-03 01:30:00"},
+            ["FGT-ACME-01"],
+            client=estate_faz,
+            faz_tz=NY,
+        )
+
+
+async def test_device_without_last_log_time_is_kept_and_searched() -> None:
+    class Client:
+        async def get_logstats(self, adom: str, **_kw: Any) -> dict[str, Any]:
+            return {
+                "data": {
+                    "devs": [
+                        {"devname": "A", "last_log_time": 1709294400},  # 2024-03-01 12:00 UTC
+                        {"devname": "B"},
+                    ]
+                }
+            }
+
+    calls: list[str] = []
+
+    async def count(device: str, logtype: str, win: dict[str, str]) -> dict[str, Any]:
+        calls.append(device)
+        return {"status": "success", "total": 0}
+
+    w = {"start": "2024-03-02 00:00:00", "end": "2024-03-02 04:00:00"}  # after A's newest
+    rep = await log_coverage("x", w, None, client=Client(), faz_tz=ZoneInfo("UTC"), count=count)
+    assert {b.device for b in rep.buckets} == {"A", "B"}
+    assert calls == ["B"]  # A skipped by logstats, B must be searched
+    assert any("no readable last_log_time for B" in n for n in rep.notes)

@@ -11,7 +11,14 @@ so the first and last are clipped (``partial_bucket``) unless the window is alig
 ``logstats`` is used where it answers: its newest log time per device means every
 bucket starting after it is empty without a search. Its response shape
 (``data.devs[]`` with ``devname`` and ``last_log_time``) is not confirmed on every
-appliance version; when it is unreadable the searches run for every bucket.
+appliance version; when it is unreadable the searches run for every bucket. A device
+whose ``last_log_time`` is missing is kept and its buckets are searched (noted).
+
+Durations and the ratio come from the UTC bucket edges. A bucket whose local start or
+end falls in the repeated or skipped hour of a clock change cannot be written as an
+unambiguous naive ``start|end``, so it is not searched: it is reported as an
+``unmeasurable_dst`` bucket (``count`` None, so ``partial`` is set, a note names it, and
+its time is left out of the ``coverage_ratio`` denominator).
 """
 
 from __future__ import annotations
@@ -23,6 +30,7 @@ from datetime import UTC, datetime
 from typing import Any
 from zoneinfo import ZoneInfo
 
+from fortianalyzer_mcp.utils.comparison_windows import is_unambiguous
 from fortianalyzer_mcp.utils.log_clock import _coerce_anchor_dt, _instant
 from fortianalyzer_mcp.utils.time_range import _TIMESTAMP_FMT
 
@@ -44,6 +52,7 @@ class Bucket:
     count: int | None  # None: not measured (error, timeout or budget)
     partial_bucket: bool  # clipped by the window edge
     source: str  # count_only | logstats | skipped
+    seconds: float = 0.0  # elapsed length, from the UTC edges
     error: str | None = None
 
     @property
@@ -99,17 +108,17 @@ def _edges(start: datetime, end: datetime, step_s: int, tz: ZoneInfo | None) -> 
     return out
 
 
-def _newest_by_device(stats: Any, tz: ZoneInfo | None) -> dict[str, datetime]:
-    """``devname -> newest log time`` from a logstats reply, as UTC; {} when unreadable."""
+def _newest_by_device(stats: Any, tz: ZoneInfo | None) -> dict[str, datetime | None]:
+    """``devname -> newest log time`` (UTC) from a logstats reply; None when the device
+    is listed without a readable time; {} when the reply is unreadable."""
     data = stats.get("data") if isinstance(stats, dict) else None
     devs = data.get("devs") if isinstance(data, dict) else data
-    out: dict[str, datetime] = {}
+    out: dict[str, datetime | None] = {}
     for d in devs if isinstance(devs, list) else []:
         if not isinstance(d, dict) or not d.get("devname"):
             continue
         t = _coerce_anchor_dt(d.get("last_log_time"), tz)
-        if t is not None:
-            out[str(d["devname"])] = _utc(t, tz)
+        out[str(d["devname"])] = _utc(t, tz) if t is not None else None
     return out
 
 
@@ -155,8 +164,14 @@ async def log_coverage(
     budget = max(1, min(query_budget, MAX_QUERY_BUDGET))
     start = datetime.strptime(window["start"], _TIMESTAMP_FMT)
     end = datetime.strptime(window["end"], _TIMESTAMP_FMT)
-    if end <= start:
+    if _utc(end, faz_tz) <= _utc(start, faz_tz):
         raise ValueError("window must end after it starts")
+    for label, dt in (("start", start), ("end", end)):
+        if not is_unambiguous(dt, faz_tz):
+            raise ValueError(
+                f"window {label} {dt:{_TIMESTAMP_FMT}} falls in a clock change of {faz_tz}: "
+                "move it outside the repeated or skipped hour."
+            )
     notes: list[str] = []
     stats = None
     try:
@@ -165,6 +180,11 @@ async def log_coverage(
         notes.append(f"logstats unavailable ({type(exc).__name__}): every bucket is searched.")
     newest = _newest_by_device(stats, faz_tz)
     names = list(devices) if devices else sorted(newest)
+    for n in names:
+        if n in newest and newest[n] is None:
+            notes.append(
+                f"logstats gave no readable last_log_time for {n}: its buckets are searched."
+            )
     if not names:
         raise ValueError("no devices given and logstats listed none")
     pairs = [(d, t) for d in names for t in logtypes]
@@ -194,13 +214,20 @@ async def log_coverage(
     for dev, ltype in pairs:
         for b_start, b_end, clipped in edges:
             lo, hi = _local(b_start, faz_tz), _local(b_end, faz_tz)
+            ok = is_unambiguous(lo, faz_tz) and is_unambiguous(hi, faz_tz)
             row = {
                 "device": dev,
                 "logtype": ltype,
                 "start": lo.strftime(_TIMESTAMP_FMT),
                 "end": hi.strftime(_TIMESTAMP_FMT),
                 "partial_bucket": clipped,
+                "seconds": (b_end - b_start).total_seconds(),
             }
+            if not ok:
+                report.buckets.append(
+                    Bucket(**row, count=None, source="skipped", error="unmeasurable_dst")
+                )
+                continue
             seen = newest.get(dev)
             if seen is not None and b_start > seen:
                 report.buckets.append(Bucket(**row, count=0, source="logstats"))
@@ -228,14 +255,18 @@ async def log_coverage(
     report.partial = any(b.count is None for b in report.buckets)
     if report.partial:
         notes.append("partial: some buckets were not measured (see each bucket's `error`).")
+    dst = sorted({b.start for b in report.buckets if b.error == "unmeasurable_dst"})
+    if dst:
+        notes.append(
+            "Buckets starting " + ", ".join(dst) + " touch a clock change (repeated or skipped "
+            "hour) and cannot be searched unambiguously: unmeasurable_dst, left out of the ratio."
+        )
     _summarise(report)
     return report
 
 
 def _secs(b: Bucket) -> float:
-    return (
-        datetime.strptime(b.end, _TIMESTAMP_FMT) - datetime.strptime(b.start, _TIMESTAMP_FMT)
-    ).total_seconds()
+    return b.seconds
 
 
 def _summarise(report: CoverageReport) -> None:
