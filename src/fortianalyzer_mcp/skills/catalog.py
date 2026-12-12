@@ -236,7 +236,8 @@ SKILLS: dict[str, SkillSpec] = {
             "the estate's risk distribution, its per-severity vuln-stats, and "
             "its behavioural/IOC alert detections (importance for end-users). "
             "The sweep consumes one logview search slot per log type, "
-            "hard-capped and windowed. Requires UEBA for the behaviour half.",
+            "hard-capped and windowed. Requires UEBA for the behaviour half. "
+            "For a count-first IOC batch across ADOMs use indicators (1-20) and adoms.",
             params_model=HuntParams,
             output_model=HuntResult,
             handler=handlers.run_hunt,

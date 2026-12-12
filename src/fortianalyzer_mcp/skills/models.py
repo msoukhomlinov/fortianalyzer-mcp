@@ -1022,9 +1022,10 @@ class IndicatorSubject(BaseModel):
 class HuntParams(BaseModel):
     """Parameters for the ``hunt`` skill. Exactly one subject is required.
 
-    Three mutually exclusive subject shapes, matching how an analyst opens
+    Four mutually exclusive subject shapes, matching how an analyst opens
     a hunt:
 
+    - ``indicators`` — a count-first batch of IOCs, without enrichment.
     - ``indicator`` — an IOC (IP/URL/domain/hash) to sweep the estate for.
     - ``entity`` — an ``epid:N`` / ``euid:N`` to profile for abnormal
       behaviour (the behaviour half).
@@ -1046,6 +1047,13 @@ class HuntParams(BaseModel):
     )
     indicator: IndicatorSubject | None = Field(
         default=None, description="An IOC to sweep the estate for (hunt half)"
+    )
+    indicators: list[IndicatorSubject] | None = Field(
+        default=None,
+        min_length=1,
+        max_length=20,
+        description="Count first across ADOMs. One to 20 IOCs, no enrichment. "
+        "max_sweep_searches bounds log types per IOC. sweep_limit bounds each sample.",
     )
     entity: str | None = Field(
         default=None,
@@ -1134,19 +1142,60 @@ class HuntParams(BaseModel):
 
     @model_validator(mode="after")
     def _exactly_one_subject(self) -> "HuntParams":
-        # indicator, entity and (filter|ttp) are the three subject shapes;
+        # A batch is distinct from the original single-indicator sweep.
         # exactly one shape must be provided. filter and ttp together count
         # as a single (hypothesis) shape.
         shapes = [
             self.indicator is not None,
+            self.indicators is not None,
             self.entity is not None,
             (self.filter is not None or self.ttp is not None),
         ]
         if sum(shapes) != 1:
             raise ValueError(
-                'provide exactly one subject: "indicator", "entity", or "filter"/"ttp"'
+                'provide exactly one subject: "indicators", "indicator", "entity", or "filter"/"ttp"'
             )
+        if self.indicators:
+            from fortianalyzer_mcp.utils.validation import ValidationError, validate_log_type
+
+            if any(not i.value.strip() for i in self.indicators):
+                raise ValueError("blank indicator")
+            try:
+                logs = list(dict.fromkeys(validate_log_type(t) for t in self.sweep_logtypes))
+            except ValidationError as exc:
+                raise ValueError("invalid sweep log type") from exc
+            kinds = {i.type for i in self.indicators}
+            if "sweep_logtypes" not in self.model_fields_set and kinds & {"Domain", "URL"}:
+                logs.append("webfilter")
+            if "Hash" in kinds and "virus" not in logs:
+                logs.insert(0, "virus")
+            if len(logs) > self.max_sweep_searches:
+                raise ValueError("batch exceeds max_sweep_searches log types per indicator")
+            self.sweep_logtypes = logs
         return self
+
+
+class IocMatch(BaseModel):
+    """A count and bounded evidence for one input index and log type."""
+
+    indicator_index: int
+    logtype: str
+    hits: int | None
+    first_seen: float | None = None
+    last_seen: float | None = None
+    sample_rows: list[dict[str, Any]] = Field(default_factory=list)
+    top_internal_hosts: list[dict[str, Any]] = Field(default_factory=list)
+
+
+class IocSweep(BaseModel):
+    """Per-ADOM batch. Coverage is the unfiltered count for the same window."""
+
+    coverage: dict[str, int | None]
+    hits_by_logtype: list[IocMatch]
+    queries_used: int
+    queries_max: int
+    partial: bool
+    hit: bool
 
 
 class SweepMatch(BaseModel):
@@ -1327,12 +1376,12 @@ class HuntResult(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    subject_type: Literal["indicator", "entity", "hypothesis"]
+    subject_type: Literal["indicator", "indicators", "entity", "hypothesis"]
     headline: str = Field(
         description="Deterministic one-line rollup (subject + match/anomaly "
         "counts) — derived, no inference"
     )
-    sweep: HuntSweep | FeatureGap = Field(
+    sweep: HuntSweep | IocSweep | FeatureGap = Field(
         description="The hunt half: estate sweep for the indicator/TTP/filter — "
         "or the gap marker for a pure entity subject with no sweep pivot"
     )

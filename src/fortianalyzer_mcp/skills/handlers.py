@@ -3302,6 +3302,11 @@ async def run_hunt(params: HuntParams) -> HuntResult:
             "slot-consuming sweep searches"
         )
 
+    if params.indicators:
+        from fortianalyzer_mcp.skills.ioc_sweep import run_batch
+
+        return await run_batch(params, time_range, warnings)
+
     if params.indicator is not None:
         subject_type = "indicator"
         subject_id = f"{params.indicator.type} {params.indicator.value}"
