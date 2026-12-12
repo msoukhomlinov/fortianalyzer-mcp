@@ -65,10 +65,8 @@ def _classify(raw: str, excluded: tuple[Any, ...]) -> tuple[IP | None, str]:
         not ip.is_global
         or ip.is_multicast
         or ip.is_reserved
-        or isinstance(ip, IPv6Address)
-        and ip not in _UNICAST
-        or isinstance(ip, IPv4Address)
-        and ":" in raw  # mapped IPv6 normalises to IPv4
+        or (isinstance(ip, IPv6Address) and ip not in _UNICAST)
+        or (isinstance(ip, IPv4Address) and ":" in raw)  # mapped IPv6 normalises to IPv4
         or any(ip in block for block in _SPECIAL)
     ):
         return ip, "private"
@@ -122,7 +120,7 @@ def _disabled(provider: Provider) -> str | None:
     if not get_settings().FAZ_ENRICH_ENABLED:
         return "disabled"
     if provider.kind != "offline":
-        if provider.kind not in ("online_keyless", "online_keyed"):
+        if provider.name == "enabled" or provider.kind not in ("online_keyless", "online_keyed"):
             return "disabled"
         flag = f"FAZ_ENRICH_{provider.name.upper()}"
         if os.getenv(flag, "").lower() != "true":
@@ -159,6 +157,12 @@ def _project(row: Any) -> dict[str, Any]:
             if not isinstance(value, str) or len(value) > 160:
                 return {}
             projected[key] = "".join(c for c in value if c.isprintable()).strip()
+    if "country_code" in projected and not re.fullmatch("[A-Z]{2}", projected["country_code"]):
+        return {}
+    if "list_date" in projected and not re.fullmatch(
+        r"[0-9]{4}-[0-9]{2}-[0-9]{2}", projected["list_date"]
+    ):
+        return {}
     for key in ("member", "stale", "deletion_due"):
         if key in row:
             if type(row[key]) is not bool:
@@ -233,7 +237,9 @@ async def enrich(
     settings = get_settings()
     excluded = tuple(
         parse_network(item)
-        for item in settings.FAZ_ABUSE_OWN_RANGES + settings.FAZ_ABUSE_CUSTOMER_RANGES
+        for item in settings.FAZ_OWN_RANGES
+        + settings.FAZ_ABUSE_OWN_RANGES
+        + settings.FAZ_ABUSE_CUSTOMER_RANGES
     )
     classified = [_classify(value, excluded) for value in ips]
     public = list(

@@ -473,6 +473,10 @@ class Settings(BaseSettings):
         default=100, ge=1, description="Online lookups per provider per UTC day."
     )
 
+    FAZ_OWN_RANGES: Annotated[list[str], NoDecode] = Field(
+        default_factory=list,
+        description="Additional own ranges for enrichment, combined with FAZ_ABUSE_OWN_RANGES.",
+    )
     FAZ_ABUSE_OWN_RANGES: Annotated[list[str], NoDecode] = Field(
         default_factory=list,
         description="abuse_candidates: the MSSP's own public addresses or CIDRs, never "
@@ -502,6 +506,7 @@ class Settings(BaseSettings):
     )
 
     @field_validator(
+        "FAZ_OWN_RANGES",
         "FAZ_ABUSE_OWN_RANGES",
         "FAZ_ABUSE_CUSTOMER_RANGES",
         "FAZ_ABUSE_PARTNER_RANGES",
@@ -516,6 +521,7 @@ class Settings(BaseSettings):
         return v
 
     @field_validator(
+        "FAZ_OWN_RANGES",
         "FAZ_ABUSE_OWN_RANGES",
         "FAZ_ABUSE_CUSTOMER_RANGES",
         "FAZ_ABUSE_PARTNER_RANGES",

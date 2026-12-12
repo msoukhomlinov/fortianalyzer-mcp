@@ -243,6 +243,7 @@ LOG_LEVEL=INFO  # DEBUG for troubleshooting
 # FAZ_ABUSE_PERSISTENCE_SUBWINDOWS=7
 # FAZ_ABUSE_BAND_HIGH=60
 # FAZ_ABUSE_BAND_MEDIUM=35
+# FAZ_OWN_RANGES=
 # FAZ_ABUSE_OWN_RANGES=
 # FAZ_ABUSE_CUSTOMER_RANGES=
 # FAZ_ABUSE_PARTNER_RANGES=
@@ -863,7 +864,10 @@ With `FAZ_SKILLS_ENABLED=true` in `full` mode, one additional tool is registered
 | `FAZ_ABUSE_PERSISTENCE_SUBWINDOWS` | `7` | The window is split into this many equal sub-windows (3-24, each at least one hour, so a short window uses fewer) to see in how many the source was denied. |
 | `FAZ_ABUSE_BAND_HIGH` | `60` | Score (0-100) from which a candidate with at least two independent signal classes is `high`. |
 | `FAZ_ABUSE_BAND_MEDIUM` | `35` | Score from which a candidate is `medium`; must be below the high value. |
-| `FAZ_ABUSE_OWN_RANGES`, `FAZ_ABUSE_CUSTOMER_RANGES`, `FAZ_ABUSE_PARTNER_RANGES` | empty | Public addresses or CIDRs that are never candidates and never exported (excluded with reason `own_range`, `customer_range`, `partner`). Each of these five range settings takes inline entries and `@/path/to/file` entries (one address or CIDR per line, `#` comments, at most 10,000 entries and 1 MiB per file, read once at start; host bits are normalised, IPv4 and IPv6). A bad line fails the start naming the setting, file and line. Per-customer lists: one file per customer, all listed in `FAZ_ABUSE_CUSTOMER_RANGES`; all of them apply to every ADOM. The issue #30 names map as `FAZ_OWN_RANGES` = `FAZ_ABUSE_OWN_RANGES`, `FAZ_PARTNER_RANGES` = `FAZ_ABUSE_PARTNER_RANGES`, `FAZ_KEEP_SOURCES` = `FAZ_ABUSE_ALLOWLIST`; the issue names are not added as aliases. |
+| `FAZ_ENRICH_ENABLED`, `FAZ_ENRICH_DATA_DIR` | `true`, empty | Permit local providers using operator-supplied files. No online lookups by default. Set the switch to `false` to disable all provider lookups. [Privacy review](docs/SECURITY_REVIEW.md#ip-enrichment-privacy-review). |
+| `FAZ_OWN_RANGES` | empty | Additional public IPs or CIDRs excluded from enrichment, including offline lookups. The gate also excludes both abuse own and customer range lists, even when this setting is empty. |
+| `FAZ_ENRICH_TIMEOUT`, `FAZ_ENRICH_PER_MINUTE`, `FAZ_ENRICH_DAILY_QUOTA` | `10`, `10`, `100` | Seconds per provider batch and limits per online provider (addresses per minute and per UTC day). No online adapter ships in the framework. |
+| `FAZ_ABUSE_OWN_RANGES`, `FAZ_ABUSE_CUSTOMER_RANGES`, `FAZ_ABUSE_PARTNER_RANGES` | empty | Public addresses or CIDRs that are never candidates and never exported (excluded with reason `own_range`, `customer_range`, `partner`). Each of these five range settings takes inline entries and `@/path/to/file` entries (one address or CIDR per line, `#` comments, at most 10,000 entries and 1 MiB per file, read once at start; host bits are normalised, IPv4 and IPv6). A bad line fails the start naming the setting, file and line. Per-customer lists: one file per customer, all listed in `FAZ_ABUSE_CUSTOMER_RANGES`; all of them apply to every ADOM. Enrichment alone combines `FAZ_OWN_RANGES` and `FAZ_ABUSE_OWN_RANGES`. Use `FAZ_ABUSE_PARTNER_RANGES` and `FAZ_ABUSE_ALLOWLIST` for the partner and keep-source lists. |
 | `FAZ_ABUSE_ALLOWLIST` | empty | Scanners to keep (external monitoring, your own vulnerability scanners): excluded with reason `allowlist`. |
 | `FAZ_EXPORT_UNMASKED` | `false` | With masking on, `true` allows plaintext `abuse_candidates` export text and permits `investigate` callers to request plaintext handoff Markdown with `unmasked_handoff=true`. Real identifiers can then reach the model and its logs. Structured fields remain masked. |
 | `FAZ_EXPORT_NAME_PREFIX` | `faz-abuse` | Prefix of `fortios_cli` object and group names (letters, digits, `-`, `_`; at most 40). |

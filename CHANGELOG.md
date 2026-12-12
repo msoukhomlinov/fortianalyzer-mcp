@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Local IP enrichment framework and [privacy review](docs/SECURITY_REVIEW.md#ip-enrichment-privacy-review) (#31, #35). Only canonical public IPs outside operator and customer ranges reach a provider. The framework isolates tenants in memory, bounds output and defaults to zero online lookups.
+
 ## [2.23.0] - 2026-12-12
 
 GitHub source release. See the 2.22.0 migration instructions below if upgrading from 2.18.0.
