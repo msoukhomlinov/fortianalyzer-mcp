@@ -5,6 +5,7 @@ import contextlib
 import hashlib
 import hmac
 import inspect
+import json
 import logging
 import re
 from collections.abc import AsyncIterator, Callable, Mapping
@@ -392,7 +393,89 @@ _CATEGORY_DESCRIPTIONS: Mapping[str, str] = {
     "soar": "Threat-intel indicator lookups (SOAR)",
     "ueba": "Endpoint and end-user behavior analytics (UEBA)",
     "traffic": "Policy traffic analysis (profile, ports, protocols)",
+    "skills": "Composite skills: multi-step investigation, hunting, triage and risk analysis",
 }
+
+
+#: Skill entries in the dispatch catalogue are served as ``fortianalyzer_skill_<id>``.
+SKILL_PREFIX = PREFIX + "skill_"
+
+
+def _skills_in_catalogue() -> bool:
+    """Skills join the dispatch/dynamic catalogue only when asked for (FAZ_SKILLS_ENABLED).
+
+    Full mode serves them as the ``fortianalyzer_skill`` tool instead.
+    """
+    return settings.FAZ_SKILLS_ENABLED and settings.FAZ_TOOL_MODE != "full"
+
+
+def _skill_specs() -> dict[str, Any]:
+    """Served name -> SkillSpec of the skills in the catalogue (empty when off)."""
+    if not _skills_in_catalogue():
+        return {}
+    from fortianalyzer_mcp.skills.catalog import SKILLS
+
+    return {SKILL_PREFIX + spec_id: spec for spec_id, spec in SKILLS.items()}
+
+
+def _catalogue() -> dict[str, tuple[str, ...]]:
+    """TOOL_CATALOGUE plus a ``skills`` category when skills are in the catalogue."""
+    skills = tuple(_skill_specs())
+    return {**TOOL_CATALOGUE, "skills": skills} if skills else dict(TOOL_CATALOGUE)
+
+
+def _is_write(name: str) -> bool:
+    spec = _skill_specs().get(name)
+    return spec.effect == "write" if spec else name in WRITE_TOOLS
+
+
+def _skill_operation(spec: Any) -> Callable[..., Any]:
+    """The callable behind one skill entry: the same runner as ``fortianalyzer_skill``."""
+    from fortianalyzer_mcp.skills.runner import run_skill
+
+    async def run(params: dict[str, Any] | None = None, operation: str = "") -> Any:
+        return await run_skill(spec.id, params, operation)
+
+    # Parameter names are search signal too: they say what the skill is keyed on.
+    run.__doc__ = f"{spec.description} Takes: {', '.join(spec.params_model.model_fields)}."
+    return run
+
+
+_SCHEMA_CAP = 3500  # characters; leaves room under the 4,096 clients truncate at
+
+
+def _trim(node: Any) -> Any:
+    """A schema without its prose: ``title`` / ``description`` of every schema node."""
+    if isinstance(node, dict):
+        return {
+            key: {name: _trim(sub) for name, sub in value.items()}
+            if key == "properties"
+            else _trim(value)
+            for key, value in node.items()
+            if key not in ("title", "description") or not isinstance(value, str)
+        }
+    if isinstance(node, list):
+        return [_trim(item) for item in node]
+    return node
+
+
+def _skill_schema(spec: Any) -> dict[str, Any]:
+    """Params schema of a skill, shrunk until it fits the text cap.
+
+    Full schema first, then without prose, then just the parameter names.
+    """
+    schema = spec.params_model.model_json_schema()
+    size = lambda node: len(json.dumps(node, separators=(",", ":")))  # noqa: E731
+    if size(schema) <= _SCHEMA_CAP:
+        return schema
+    schema = _trim(schema)
+    if size(schema) <= _SCHEMA_CAP:
+        return {**schema, "x_trimmed": "descriptions removed to fit the text cap"}
+    return {
+        "type": "object",
+        "properties": {name: {} for name in schema.get("properties", {})},
+        "x_trimmed": "parameter names only; the full schema exceeds the text cap",
+    }
 
 
 async def _tool_map() -> dict[str, Any]:
@@ -443,6 +526,7 @@ async def _tool_map() -> dict[str, Any]:
             for name in TOOL_CATALOGUE_NAMES
             if name not in tool_map and name in LEGACY and hasattr(module, LEGACY[name])
         )
+    tool_map.update((name, _skill_operation(spec)) for name, spec in _skill_specs().items())
     return tool_map
 
 
@@ -480,7 +564,7 @@ async def _run_operation(
             "available_tools": list(tool_map.keys()),
         }
 
-    is_write = tool_name in WRITE_TOOLS
+    is_write = _is_write(tool_name)
     if effect == "read" and is_write:
         return error_response(
             error="NOT_A_READ_OPERATION",
@@ -493,6 +577,9 @@ async def _run_operation(
             message=f"{tool_name} only reads; call it with fortianalyzer_read.",
             operation=operation, tool_name=tool_name, next="stop", retryable=False,
         )  # fmt: skip
+
+    if tool_name in _skill_specs():
+        return await tool_map[tool_name](params, operation)
 
     for param, (model, shape) in _structured_params().items():
         if params.get(param) is None:
@@ -523,9 +610,15 @@ _STOP = frozenset("a an and are as at be by do for from get how i in is it me my
                   "the to what which with all any".split())  # fmt: skip
 
 
+def _stem(word: str) -> str:
+    """Plural and noun-form folding: alerts -> alert, investigation -> investigate."""
+    if len(word) > 3 and word.endswith("s"):
+        word = word[:-1]
+    return word[:-5] + "ate" if word.endswith("ation") else word
+
+
 def _stems(text: str) -> set[str]:
-    words = re.findall(r"[a-z0-9]+", text.lower())
-    return {w[:-1] if len(w) > 3 and w.endswith("s") else w for w in words if w not in _STOP}
+    return {_stem(w) for w in re.findall(r"[a-z0-9]+", text.lower()) if w not in _STOP}
 
 
 def rank_tools(query: str, tool_map: Mapping[str, Any]) -> list[tuple[float, str, str]]:
@@ -536,7 +629,7 @@ def rank_tools(query: str, tool_map: Mapping[str, Any]) -> list[tuple[float, str
     """
     wanted = _stems(query)
     scored: list[tuple[float, str, str]] = []
-    for category, names in TOOL_CATALOGUE.items():
+    for category, names in _catalogue().items():
         blurb = _stems(f"{category} {_CATEGORY_DESCRIPTIONS.get(category, '')}")
         for name in names:
             if name not in tool_map:
@@ -575,7 +668,7 @@ def register_dynamic_tools(mcp_server: MCPServer) -> None:
         op = operation.lower().strip()
 
         results = []
-        for category, tool_names in TOOL_CATALOGUE.items():
+        for category, tool_names in _catalogue().items():
             description = _CATEGORY_DESCRIPTIONS.get(category, "")
             for tool_name in tool_names:
                 search_text = f"{tool_name.removeprefix(PREFIX)} {category} {description}".lower()
@@ -632,9 +725,9 @@ def register_dynamic_tools(mcp_server: MCPServer) -> None:
                     "description": _CATEGORY_DESCRIPTIONS.get(category, ""),
                     "tool_count": len(tool_names),
                 }
-                for category, tool_names in TOOL_CATALOGUE.items()
+                for category, tool_names in _catalogue().items()
             },
-            "total_tools": sum(len(names) for names in TOOL_CATALOGUE.values()),
+            "total_tools": sum(len(names) for names in _catalogue().values()),
             "note": "Use fortianalyzer_find_tool() to search, fortianalyzer_execute_advanced_tool() to run",
         }
 
@@ -660,7 +753,7 @@ def register_dispatch_tools(mcp_server: MCPServer) -> None:
                     {
                         "name": name,
                         "category": category,
-                        "effect": "write" if name in WRITE_TOOLS else "read",
+                        "effect": "write" if _is_write(name) else "read",
                         "summary": _summary(tool_map[name]),
                     }
                     for _, name, category in ranked
@@ -676,7 +769,7 @@ def register_dispatch_tools(mcp_server: MCPServer) -> None:
                     "description": _CATEGORY_DESCRIPTIONS.get(category, ""),
                     "tools": list(names),
                 }
-                for category, names in TOOL_CATALOGUE.items()
+                for category, names in _catalogue().items()
             },
             "next": "pick a category and retry fortianalyzer_search with its words, or fortianalyzer_describe a tool",
         }
@@ -694,17 +787,22 @@ def register_dispatch_tools(mcp_server: MCPServer) -> None:
                 operation="fortianalyzer_describe", tool_name=tool_name, next="fortianalyzer_search",
             )  # fmt: skip
         func = tool_map[tool_name]
-        schema = func_metadata(func, skip_names=("ctx",), structured_output=False)
+        skill = _skill_specs().get(tool_name)
+        input_schema = (
+            _skill_schema(skill)
+            if skill
+            else func_metadata(
+                func, skip_names=("ctx",), structured_output=False
+            ).arg_model.model_json_schema()
+        )
         return {
             "status": "success",
             "tool_name": tool_name,
-            "effect": "write" if tool_name in WRITE_TOOLS else "read",
-            "category": WRITE_TOOLS.get(tool_name),
+            "effect": "write" if _is_write(tool_name) else "read",
+            "category": "skills" if skill else WRITE_TOOLS.get(tool_name),
             "description": inspect.getdoc(func) or "",
-            "input_schema": schema.arg_model.model_json_schema(),
-            "call_with": "fortianalyzer_write"
-            if tool_name in WRITE_TOOLS
-            else "fortianalyzer_read",
+            "input_schema": input_schema,
+            "call_with": "fortianalyzer_write" if _is_write(tool_name) else "fortianalyzer_read",
         }
 
     @mcp_server.tool(annotations=READ_ONLY, meta=_ALWAYS_LOAD)
@@ -743,9 +841,9 @@ if settings.FAZ_TOOL_MODE == "dispatch":
     register_dispatch_tools(mcp)
 
     if settings.FAZ_SKILLS_ENABLED:
-        logger.warning(
-            "FAZ_SKILLS_ENABLED is ignored in dispatch mode (the default); "
-            "set FAZ_TOOL_MODE=full to use skills"
+        logger.info(
+            "FAZ_SKILLS_ENABLED - skills are fortianalyzer_skill_<id> operations in the "
+            "dispatch catalogue (fortianalyzer_search / describe / read)"
         )
 
 elif settings.FAZ_TOOL_MODE == "dynamic":
@@ -754,11 +852,11 @@ elif settings.FAZ_TOOL_MODE == "dynamic":
     register_dynamic_tools(mcp)
 
     if settings.FAZ_SKILLS_ENABLED:
-        # Skills lazily import full tool modules per call, which would
-        # register raw tools mid-session and defeat dynamic mode's
-        # minimal surface — unsupported in the skills beta.
-        logger.warning(
-            "FAZ_SKILLS_ENABLED is ignored in dynamic mode; set FAZ_TOOL_MODE=full to use skills"
+        # Reached through fortianalyzer_find_tool / fortianalyzer_execute_advanced_tool;
+        # _tool_map imports the tool modules first and hides what they register.
+        logger.info(
+            "FAZ_SKILLS_ENABLED - skills are fortianalyzer_skill_<id> operations in the "
+            "dynamic catalogue"
         )
 
 else:

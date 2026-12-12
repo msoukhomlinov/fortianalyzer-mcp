@@ -304,5 +304,101 @@
   "expected": [
    "fortianalyzer_update_api_ratelimit"
   ]
+ },
+ {
+  "intent": "incidents in the last week with their correlated alerts",
+  "expected": [
+   "fortianalyzer_skill_incidents"
+  ]
+ },
+ {
+  "intent": "list the generated reports and fetch one as a PDF",
+  "expected": [
+   "fortianalyzer_skill_reports"
+  ]
+ },
+ {
+  "intent": "search traffic logs for one source address and return the raw rows",
+  "expected": [
+   "fortianalyzer_skill_log_search"
+  ]
+ },
+ {
+  "intent": "look up an asset by hostname with its known vulnerabilities",
+  "expected": [
+   "fortianalyzer_skill_asset_lookup"
+  ]
+ },
+ {
+  "intent": "find a user by username and what endpoints they use",
+  "expected": [
+   "fortianalyzer_skill_identity_lookup"
+  ]
+ },
+ {
+  "intent": "which correlation alert rules are configured",
+  "expected": [
+   "fortianalyzer_skill_alert_rules"
+  ]
+ },
+ {
+  "intent": "enrich these indicators with threat intelligence verdicts",
+  "expected": [
+   "fortianalyzer_skill_threat_intel"
+  ]
+ },
+ {
+  "intent": "profile one user across their endpoints and authentication activity",
+  "expected": [
+   "fortianalyzer_skill_identity_profile"
+  ]
+ },
+ {
+  "intent": "which applications and websites are used most, and any DLP hits",
+  "expected": [
+   "fortianalyzer_skill_app_usage"
+  ]
+ },
+ {
+  "intent": "top destinations and sources with geography and IPsec tunnels",
+  "expected": [
+   "fortianalyzer_skill_network_context"
+  ]
+ },
+ {
+  "intent": "score the risk of one endpoint or user from 0 to 100",
+  "expected": [
+   "fortianalyzer_skill_risk_assessment"
+  ]
+ },
+ {
+  "intent": "triage this alert and give an evidence bundle with an assessment",
+  "expected": [
+   "fortianalyzer_skill_triage"
+  ]
+ },
+ {
+  "intent": "summarise an incident investigation in a structured form",
+  "expected": [
+   "fortianalyzer_skill_incident_summary"
+  ]
+ },
+ {
+  "intent": "one consolidated investigation of an alert or incident",
+  "expected": [
+   "fortianalyzer_skill_investigate"
+  ]
+ },
+ {
+  "intent": "hunt the estate for a malicious indicator or suspicious behaviour",
+  "expected": [
+   "fortianalyzer_skill_hunt"
+  ]
+ },
+ {
+  "intent": "deep investigation of an incident with behavioural impact analysis",
+  "expected": [
+   "fortianalyzer_skill_investigate_deep"
+  ]
  }
 ]

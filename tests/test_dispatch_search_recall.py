@@ -22,7 +22,14 @@ def test_the_intent_set_is_big_enough() -> None:
     assert len({row["intent"] for row in INTENTS}) == len(INTENTS)
 
 
-async def test_recall_at_5() -> None:
+@pytest.fixture
+def skills_on(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The intent set includes skill intents, which exist only with skills enabled."""
+    monkeypatch.setattr(server.settings, "FAZ_TOOL_MODE", "dispatch")
+    monkeypatch.setattr(server.settings, "FAZ_SKILLS_ENABLED", True)
+
+
+async def test_recall_at_5(skills_on) -> None:
     tool_map = await server._tool_map()
     misses = []
     for row in INTENTS:
@@ -34,7 +41,7 @@ async def test_recall_at_5() -> None:
     assert recall >= RECALL_BAR, misses
 
 
-async def test_every_expected_tool_exists() -> None:
+async def test_every_expected_tool_exists(skills_on) -> None:
     tool_map = await server._tool_map()
     assert {t for row in INTENTS for t in row["expected"]} <= set(tool_map)
 
