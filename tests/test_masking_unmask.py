@@ -512,6 +512,7 @@ class TestArgumentsThatNameAThing:
         """
         assert set(NAMING_ARGS) == {
             "adom",
+            "adoms",
             "vdom",
             "logtype",
             "devtype",

@@ -779,6 +779,46 @@ class Settings(BaseSettings):
             raise ValueError("; ".join(errors))
         return value
 
+    # Multi-ADOM fan-out (skills/fanout.py, docs/fanout.md)
+    FAZ_ALLOW_ALL_ADOMS: bool = Field(
+        default=False,
+        description="Let a skill's adoms='*' run over every ADOM the appliance lists when no "
+        "FAZ_ALLOWED_ADOMS is set. Off by default: customer data from every ADOM then enters "
+        "one model context, which is an explicit operator choice. Ignored when an allowlist "
+        "is set (the allowlist bounds '*').",
+    )
+    FAZ_FANOUT_MAX_ADOMS: int = Field(
+        default=25,
+        ge=1,
+        le=200,
+        description="Most ADOMs one fan-out call runs. An explicit adoms list over it is "
+        "refused; an '*' expansion over it runs the first ones by name and reports the rest "
+        "under adoms_skipped.",
+    )
+    FAZ_FANOUT_ADOM_CONCURRENCY: int = Field(
+        default=2,
+        ge=1,
+        le=8,
+        description="ADOMs one fan-out call runs at the same time. Every log search still "
+        "takes one of the process-wide logsearch slots (LOGSEARCH_CONCURRENCY_LIMIT), so "
+        "this bounds the ADOMs, not the searches.",
+    )
+    FAZ_FANOUT_ADOM_TIMEOUT: int = Field(
+        default=300,
+        ge=10,
+        le=3600,
+        description="Seconds one ADOM may take inside a fan-out before it becomes a gap "
+        "marker (its running searches are cancelled).",
+    )
+    FAZ_FANOUT_QUERY_BUDGET: int = Field(
+        default=150,
+        ge=10,
+        le=2000,
+        description="Estate-wide FortiAnalyzer call budget of one fan-out call, shared by "
+        "every ADOM it runs. Split evenly; an ADOM that does not fit is skipped and "
+        "reported under adoms_skipped, never silently dropped.",
+    )
+
     # Logging Configuration
     LOG_LEVEL: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = Field(
         default="INFO",

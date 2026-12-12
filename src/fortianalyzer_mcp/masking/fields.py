@@ -528,6 +528,7 @@ FIELD_NAME_ARGS = ("fields", "group_by", "sample_by", "sort_by", "view_name")
 NAMING_ARGS = (
     # which ADOM, virtual domain or log type the call reads
     "adom",
+    "adoms",
     "vdom",
     "logtype",
     "devtype",

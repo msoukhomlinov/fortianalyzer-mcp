@@ -46,6 +46,7 @@ from typing import Any
 
 from fortianalyzer_mcp.query.filters import FilterCondition
 from fortianalyzer_mcp.query.matrix import run_count_matrix
+from fortianalyzer_mcp.result_cap import skill_cap
 from fortianalyzer_mcp.skills import blocklists
 from fortianalyzer_mcp.skills.compare import Budget, Fetch, Meas, run_compare_windows
 from fortianalyzer_mcp.skills.handlers import SkillParamError
@@ -851,5 +852,5 @@ async def run_posture_security(params: PostureSecurityParams) -> PostureSecurity
         partial=False,
         warnings=[],
     )
-    _finalise(result, settings.FAZ_MAX_RESULT_BYTES)
+    _finalise(result, skill_cap(settings.FAZ_MAX_RESULT_BYTES))
     return result
