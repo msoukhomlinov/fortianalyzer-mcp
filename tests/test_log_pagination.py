@@ -547,6 +547,35 @@ class TestFetchMoreLogs:
         assert last["filter"] == "srcip==10.0.0.1"
         assert last["logtype"] == "event"
 
+    async def test_expired_page_can_be_replayed_with_the_original_window(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        fake = FakeFaz(_rows(25), tz=ZoneInfo("Australia/Melbourne"))
+        _install(monkeypatch, fake)
+        first = await log_tools.query_logs(
+            adom="lab",
+            logtype="event",
+            device="FGT01",
+            time_range="1-hour",
+            filter="srcip==10.0.0.1",
+            fields=["srcip"],
+            limit=5,
+        )
+        fake.complete_on_attempt = 100
+        result = await log_tools.fetch_more_logs(tid=first["tid"], offset=5, limit=5)
+        assert result["error"] == "tid_invalid_or_expired"
+        action = result["next_action"]
+        assert action["tool"] == "fortianalyzer_query_logs"
+        args = action["arguments"]
+        assert args["device"] == "FGT01" and args["fields"] == ["srcip"]
+        assert args["filter"] == "srcip==10.0.0.1"
+        window = first["time_range"]
+        assert args["time_range"] == f"{window['start']}|{window['end']}"
+        fake.complete_on_attempt = 1
+        replay = await log_tools.query_logs(**args)
+        assert replay["status"] == "success" and replay["tid"] != first["tid"]
+        assert fake.start_calls[-1] == {**fake.start_calls[0], "offset": 5}
+
     async def test_unknown_handle_returns_structured_error(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
@@ -559,6 +588,7 @@ class TestFetchMoreLogs:
         assert result["status"] == "error"
         assert result["error"] == "tid_invalid_or_expired"
         assert result["tid"] == 999999
+        assert "next_action" not in result
         assert "recommendation" in result
 
     async def test_rejects_nonpositive_tid(self, monkeypatch: pytest.MonkeyPatch) -> None:

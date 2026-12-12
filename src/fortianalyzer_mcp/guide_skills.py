@@ -45,6 +45,7 @@ life while `page_total` carries the live per-page count, drift between them
 is reported via `total_count_stability`/`total_drift_detected` instead of
 being smoothed over, a handle is bound to the ADOM that created it
 (`adom_mismatch`), and a `count == 0` page terminates paging.
+On `tid_invalid_or_expired`, use `next_action` when present to retry the page with its original absolute window.
 
 Prefer the wrappers that hide the two-step entirely: fortianalyzer_get_fortiview_data,
 fortianalyzer_run_and_wait_report, fortianalyzer_run_and_wait_ioc_rescan. Reach for the raw

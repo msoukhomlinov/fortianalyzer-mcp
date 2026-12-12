@@ -376,11 +376,12 @@ async def _run_logsearch_page_unlocked(
     limit = _clamp_limit(limit)
     deadline = loop.time() + timeout
     reissues_left = MAX_SEARCH_REISSUES
+    expired = False
 
     while True:
         # No new start once the budget is spent.
         if loop.time() >= deadline:
-            return {"timed_out": True, "tid": None, "logs": [], "total": None}
+            return {"timed_out": True, "tid": None, "logs": [], "total": None, "expired": expired}
 
         start_result = await client.logsearch_start(
             adom=adom,
@@ -397,7 +398,7 @@ async def _run_logsearch_page_unlocked(
 
         delivered = False  # True once a fetch returned percentage>=100
         try:
-            reissue = False
+            expired = False
             poll_delay = _INITIAL_POLL_DELAY
             while True:
                 remaining = deadline - loop.time()
@@ -413,7 +414,7 @@ async def _run_logsearch_page_unlocked(
                 except Exception as exc:
                     if _is_invalid_tid_error(exc):
                         # Appliance reaped the tid mid-poll -> recover.
-                        reissue = True
+                        expired = True
                         break
                     raise
 
@@ -434,7 +435,6 @@ async def _run_logsearch_page_unlocked(
                     # Premature 100%: empty page while total claims rows here -> recover.
                     if reissues_left <= 0:
                         return page
-                    reissue = True
                     break
 
                 # Still streaming: sleep, then re-poll the same tid.
@@ -444,11 +444,15 @@ async def _run_logsearch_page_unlocked(
                 await asyncio.sleep(min(poll_delay, remaining))
                 poll_delay = min(poll_delay * 2, POLL_INTERVAL)
 
-            if reissue:
-                if reissues_left <= 0:
-                    return {"timed_out": True, "tid": tid, "logs": [], "total": None}
-                reissues_left -= 1
-                continue
+            if reissues_left <= 0:
+                return {
+                    "timed_out": True,
+                    "tid": tid,
+                    "logs": [],
+                    "total": None,
+                    "expired": expired,
+                }
+            reissues_left -= 1
         finally:
             # Any exit without a delivered fetch (generic count/fetch error,
             # cancellation, or deadline) may leave the started search running:
@@ -1507,6 +1511,25 @@ async def fetch_more_logs(
             limit=limit,
             timeout=timeout,
         )
+
+        if page.get("expired"):
+            window = context["time_range"]
+            response = _tid_error_response(tid, adom, "appliance tasks expired after retries")
+            response["next_action"] = {
+                "tool": "fortianalyzer_query_logs",
+                "arguments": {
+                    "adom": adom,
+                    "logtype": context["logtype"],
+                    "device": context.get("device"),
+                    "filter": context.get("filter"),
+                    "time_range": f"{window['start']}|{window['end']}",
+                    "fields": effective_fields,
+                    "offset": offset,
+                    "limit": limit,
+                    "timeout": timeout,
+                },
+            }
+            return response
 
         if page["timed_out"]:
             return error_response(
