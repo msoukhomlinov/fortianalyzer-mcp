@@ -7,16 +7,17 @@ import hmac
 import inspect
 import logging
 from collections.abc import AsyncIterator, Callable, Mapping
-from typing import Any
+from typing import Annotated, Any
 
 from mcp.server.mcpserver import Context, MCPServer
 from mcp.server.mcpserver.utilities.func_metadata import func_metadata
 from mcp.server.transport_security import TransportSecuritySettings
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from pydantic import ValidationError as PydanticValidationError
 
 from fortianalyzer_mcp import __version__
 from fortianalyzer_mcp.api.client import FortiAnalyzerClient
+from fortianalyzer_mcp.guide import faz_guide_result
 from fortianalyzer_mcp.instructions import build_instructions
 from fortianalyzer_mcp.param_docs import install_param_docs
 from fortianalyzer_mcp.query.filters import FilterCondition
@@ -100,6 +101,26 @@ mcp = MCPServer(
     # not pay handshake tokens for advice about tokens it will never emit.
     instructions=build_instructions(masking_enabled=settings.MASKING_ENABLED),
 )
+
+
+#: Claude Code defers tool definitions behind tool search; the guide and the
+#: dynamic-mode discovery tools are the core a model must see without searching.
+_ALWAYS_LOAD = {"anthropic/alwaysLoad": True}
+
+
+# The guide is static text with example values in it, so it is registered
+# before the masking wrapper and its examples are not masked. It sits outside
+# TOOL_CATALOGUE: it is a surface tool in both modes, not an operation.
+@mcp.tool(annotations=READ_ONLY_LOCAL, meta=_ALWAYS_LOAD)
+def faz_guide(
+    skill: Annotated[str | None, Field(description="Skill name; omit for the index")] = None,
+    section: Annotated[
+        str | None, Field(description="Heading (or part of one) of that skill; omit for all")
+    ] = None,
+) -> dict[str, Any]:
+    """Usage playbooks: tid families, filter grammar, log search, time ranges, result shaping."""
+    return faz_guide_result(skill, section)
+
 
 if settings.MASKING_ENABLED:
     # RFC #40 Phase 1: wrap tool registration BEFORE any tool module is
@@ -371,7 +392,7 @@ _CATEGORY_DESCRIPTIONS: Mapping[str, str] = {
 def register_dynamic_tools(mcp_server: MCPServer) -> None:
     """Register discovery tools for dynamic mode only."""
 
-    @mcp_server.tool(annotations=READ_ONLY_LOCAL)
+    @mcp_server.tool(annotations=READ_ONLY_LOCAL, meta=_ALWAYS_LOAD)
     async def find_fortianalyzer_tool(operation: str) -> dict[str, Any]:
         """Discover FortiAnalyzer tools by operation name/keywords.
 
@@ -408,7 +429,7 @@ def register_dynamic_tools(mcp_server: MCPServer) -> None:
     # Annotated as the union of everything it can dispatch to, not as the
     # reader it superficially resembles: ``tool_name`` selects any tool in
     # the catalogue below, ``delete_device`` included.
-    @mcp_server.tool(annotations=UNCONSTRAINED)
+    @mcp_server.tool(annotations=UNCONSTRAINED, meta=_ALWAYS_LOAD)
     async def execute_advanced_tool(
         tool_name: str,
         parameters: dict | None = None,
@@ -517,7 +538,7 @@ def register_dynamic_tools(mcp_server: MCPServer) -> None:
             params["ctx"] = ctx
         return await tool_func(**params)
 
-    @mcp_server.tool(annotations=READ_ONLY_LOCAL)
+    @mcp_server.tool(annotations=READ_ONLY_LOCAL, meta=_ALWAYS_LOAD)
     def list_fortianalyzer_categories() -> dict[str, Any]:
         """List FortiAnalyzer operation categories.
 

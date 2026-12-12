@@ -81,7 +81,7 @@ def _registered_tool_names() -> set[str]:
     import fortianalyzer_mcp.server as server
 
     names = {tool.name for tool in asyncio.run(server.mcp.list_tools())}
-    return names - {"faz_skill"}
+    return names - {"faz_skill", "faz_guide"}
 
 
 def _catalogue_names() -> set[str]:

@@ -82,10 +82,11 @@ EXPECTED_MUTATING_DYNAMIC = {"execute_advanced_tool": UNCONSTRAINED}
 
 #: The only tools that never leave the process, hence the only ones with
 #: ``openWorldHint=False``.
-EXPECTED_LOCAL = {"find_fortianalyzer_tool", "list_fortianalyzer_categories"}
+EXPECTED_LOCAL = {"faz_guide", "find_fortianalyzer_tool", "list_fortianalyzer_categories"}
 
 #: The whole dynamic-mode surface. See ``test_dynamic_mode_surface_stays_minimal``.
 EXPECTED_DYNAMIC_SURFACE = {
+    "faz_guide",
     "find_fortianalyzer_tool",
     "execute_advanced_tool",
     "list_fortianalyzer_categories",
@@ -283,8 +284,9 @@ def test_full_mode_registers_the_whole_surface(full_tools: dict[str, Any]) -> No
     added or removed is expected to update this number together with the
     lists above.
     """
-    assert len(full_tools) == 75, f"full mode registered {len(full_tools)} tools"
+    assert len(full_tools) == 76, f"full mode registered {len(full_tools)} tools"
     assert "faz_skill" in full_tools, "skills dispatcher did not register"
+    assert "faz_guide" in full_tools, "guide tool did not register"
 
 
 def test_full_mode_mutating_set_is_frozen(full_tools: dict[str, Any]) -> None:

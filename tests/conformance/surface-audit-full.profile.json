@@ -3,7 +3,7 @@
   "audit_line_pattern": "API Request:",
   "credentials_source": "tests/conformance/surface-audit-full.placeholder.env",
   "internal_patterns": [],
-  "max_surface_bytes": 158000,
-  "max_tools": 74,
+  "max_surface_bytes": 148000,
+  "max_tools": 75,
   "surface_calls": []
 }

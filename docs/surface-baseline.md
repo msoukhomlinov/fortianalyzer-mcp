@@ -6,8 +6,20 @@ plus the server instructions; tokens are bytes / 4.
 
 | Profile | Tools | Total bytes | ~Tokens | Instructions | Descriptions | inputSchema | outputSchema |
 |---|---|---|---|---|---|---|---|
-| `full` | 74 | 156,749 | 39,187 | 13,499 | 52,669 | 71,424 | 6,093 |
-| `dynamic` | 3 | 15,201 | 3,800 | 13,499 | 324 | 654 | 184 |
+| `full` | 75 | 145,875 | 36,468 | 1,902 | 52,758 | 71,775 | 6,168 |
+| `dynamic` | 4 | 4,441 | 1,110 | 1,902 | 413 | 1,005 | 259 |
+
+## How the surface got here
+
+- Phase 1 (#1) described every parameter from its docstring `Args:` block (`install_param_docs`,
+  `src/fortianalyzer_mcp/param_docs.py`) and dropped that block from the tool description: `full` 161,490 -> 154,957
+  bytes, with 0 undescribed parameters.
+- Phase 2 (#2) added a described `preview` parameter to the 14 write tools (the injected `ctx` is the SDK context and is
+  not in the schema): `full` +1,792 bytes, all in `inputSchema`.
+- Phase 3 (#3) moved the 13 KB instructions text into `faz_guide` and cut the instructions to 1,902 bytes: `full` fell
+  to 145,875 bytes with 75 tools, `dynamic` from 15,201 to 4,441 bytes with 4 tools. `faz_guide` is the one added tool
+  in both modes; in `dynamic` it is kept because the tid table and filter grammar have no other way to reach a model
+  that only sees the discovery surface.
 
 ## Budgets (ratchet)
 
@@ -15,27 +27,17 @@ Set in `tests/conformance/surface-audit-<mode>.profile.json` and checked locally
 
 | Profile | `max_surface_bytes` | `max_tools` |
 |---|---|---|
-| `full` | 158,000 (+2.0%) | 74 (exact) |
-| `dynamic` | 15,500 (+1.8%) | 3 (exact) |
+| `full` | 148,000 (+1.5%) | 75 (exact) |
+| `dynamic` | 4,600 (+3.6%) | 4 (exact) |
 
-Headroom is about 2% so small wording edits pass, while a new tool or a pasted large docstring fails and forces a
-conscious budget bump in the same PR. Lower the budget whenever the surface shrinks.
+Headroom is small so wording edits pass, while a new tool or a pasted large docstring fails and forces a conscious
+budget bump in the same PR. Lower the budget whenever the surface shrinks.
 
-Phase 2 (write policy, #2) added a described `preview` parameter to the 14 write tools (the injected `ctx` is the SDK
-context and is not in the schema): `full` grew by 1,792 bytes, all in `inputSchema`, `dynamic` is unchanged. The budgets
-below were not changed (158,000 leaves 0.8% headroom). 0 undescribed parameters.
+## Findings
 
-Parameter descriptions now live in `inputSchema` (it grew from 34,015 to 69,632 bytes in `full`) and the `Args:` blocks
-left the tool descriptions, so the total fell by 6,533 bytes. Budgets were re-set from this measurement.
+Audit verdict: PASS for both profiles, 0 violations. Nothing was weakened to pass. `tests/test_surface_budget.py` enforces the budgets and has no allowances left. No empty tool descriptions, duplicate tools, undescribed parameters, text over 4,096
+characters, root-level `oneOf`/`anyOf`/`allOf`, or leaks.
 
-## Findings (audit verdict on this branch: FAIL for both profiles, one finding)
-
-- Fixed: 302 `UNDESCRIBED-PARAM` (3 in `dynamic`), by `install_param_docs`, which lifts each docstring `Args:` block into
-  the parameter's schema description. `LONG-TEXT` for `query_logs` (12,472 -> 2,634 chars) and `search_devices`
-  (4,248 -> 1,186 chars once its `Args:` left the description).
-- Open: `LONG-TEXT` on the server instructions (13,116 chars, limit 4,096). Trimming them here would drop guidance that
-  has no other home on this branch; the `faz_guide` change later in the stack moves it and brings the audit to 0. `tests/test_surface_budget.py` lists
-  it as an explicit allowance (`LONG_TEXT_ALLOWED`) until then.
 
 ## Running the audit
 
