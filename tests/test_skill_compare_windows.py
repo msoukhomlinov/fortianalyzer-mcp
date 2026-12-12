@@ -662,3 +662,45 @@ async def test_the_skill_is_read_only_and_uses_no_write_route(estate_faz) -> Non
         "fortiview_fetch",
         "get_logstats",
     }
+
+
+async def test_a_measured_zero_total_does_not_discard_the_other_sides_deny_rate(
+    estate_faz,
+) -> None:
+    # before: no sessions at all; after: 1000 sessions, 100 denied.
+    estate_faz.rows = (
+        build({}, {"192.0.2.9": 900}, action="accept")
+        + build({}, {"192.0.2.8": 100}, action="deny")
+        + heartbeat()
+    )
+    res = await run(metrics=["deny_rate"])
+    m = metric(res, "deny_rate")
+    assert m["before"] is None and m["after"] == 0.1
+    assert "zero_sessions_before" in m["caveats"]
+    assert "before_unmeasured" not in m["caveats"]
+    assert m["significance"]["state"] == "not_tested"
+    assert m["exactness"] == "lower_bound" and m["is_exact"] is False
+
+
+async def test_a_zero_base_has_no_pct_change_and_says_so(estate_faz) -> None:
+    estate_faz.rows = build({}, {"192.0.2.9": 80}, action="deny") + heartbeat()
+    res = await run(metrics=["sessions_by_action"])
+    m = metric(res, "sessions.deny")
+    assert (m["before"], m["after"]) == (0, 80)
+    assert m["pct_change"] is None and "zero_base" in m["caveats"]
+    assert m["rate_per_hour_before"] == 0  # a zero rate is a rate, not a missing one
+
+
+async def test_the_summary_is_built_after_the_cap_trims(estate_faz, monkeypatch) -> None:
+    many = {**sources("192.0.2", [3] * 60), "192.0.2.250": 200}  # 200 keeps coverage dense
+    estate_faz.rows = build(many, {**many, **sources("198.51.100", [40] * 60)}) + heartbeat()
+    monkeypatch.setattr(get_settings(), "FAZ_MAX_RESULT_BYTES", 20_000)
+    res = await run(metrics=["top_sources"], top_n=50)
+    assert res["partial"] is True
+    assert "rows_trimmed_for_result_cap: top_sources" in "\n".join(res["summary"])
+    assert res["summary"][-1].endswith("partial.")
+    left = sum(
+        r["significance"]["state"] == "significant" for r in res["entity_metrics"][0]["entities"]
+    )
+    line = next(x for x in res["summary"] if x.startswith("top_sources:"))
+    assert f"{left} significant entity change" in line

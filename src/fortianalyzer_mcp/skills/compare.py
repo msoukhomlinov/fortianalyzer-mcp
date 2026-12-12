@@ -275,6 +275,8 @@ def _metric(
     for side, m in (("before", b), ("after", a)):
         if m.error:
             notes.append(f"{side}_unmeasured")
+    if b.value == 0 and a.value is not None:
+        notes.append("zero_base")  # pct_change is undefined, not 0
     return CompareMetricResult(
         metric=name,
         unit=unit,
@@ -303,15 +305,21 @@ def _deny_rate(
     caveats: list[str],
 ) -> CompareMetricResult:
     (db, da), (tb, ta) = deny, total
-    values = [m.value for m in (db, da, tb, ta)]
-    have = None not in values and bool(tb.value) and bool(ta.value)
-    exact = have and all(m.exact for m in (db, da, tb, ta))
-    rb = db.value / tb.value if have else None  # type: ignore[operator]
-    ra = da.value / ta.value if have else None  # type: ignore[operator]
     notes = list(caveats)
-    if not have:
+    rates: list[float | None] = []
+    for side, d, t in (("before", db, tb), ("after", da, ta)):
+        if d.value is None or t.value is None:
+            notes.append(f"{side}_unmeasured")
+            rates.append(None)
+        elif t.value == 0:  # a measured zero is not a missing count
+            notes.append(f"zero_sessions_{side}")
+            rates.append(None)
+        else:
+            rates.append(d.value / t.value)
+    rb, ra = rates
+    exact = all(m.exact and m.value is not None for m in (db, da, tb, ta))
+    if rb is None or ra is None:
         sig = CompareSignificance(state="not_tested", method=PROPORTION_METHOD)
-        notes.append("unmeasured")
     elif max(db.value, da.value) < min_count or min(tb.value, ta.value) < min_count:  # type: ignore[type-var,operator]
         sig = CompareSignificance(state="insufficient_data", method=PROPORTION_METHOD)
     elif not exact:
@@ -325,6 +333,9 @@ def _deny_rate(
             p_value=round(p, 6),
             alpha=ALPHA,
         )
+    if rb == 0:
+        notes.append("zero_base")
+    have_any = rb is not None or ra is not None
     return CompareMetricResult(
         metric="deny_rate",
         unit="ratio",
@@ -335,8 +346,14 @@ def _deny_rate(
         pct_change=_pct(rb, ra),
         rate_per_hour_before=None,
         rate_per_hour_after=None,
-        is_exact=bool(exact),
-        exactness="exact" if exact else ("lower_bound" if have else "unavailable"),
+        is_exact=bool(exact and rb is not None and ra is not None),
+        exactness=(
+            "unavailable"
+            if not have_any
+            else "exact"
+            if exact and rb is not None and ra is not None
+            else "lower_bound"
+        ),
         significance=sig,
         coverage=coverage,  # type: ignore[arg-type]
         caveats=notes,
@@ -1016,8 +1033,9 @@ async def run_compare_windows(params: CompareWindowsParams) -> CompareWindowsRes
         partial=partial,
         warnings=warnings,
     )
-    result.summary = _summary(result, wb, wa)
+    # Trim first: the summary reads the rows that remain and the final partial flag.
     _fit_cap(result, get_settings().FAZ_MAX_RESULT_BYTES)
+    result.summary = _summary(result, wb, wa)
     return result
 
 
@@ -1066,6 +1084,12 @@ def _summary(r: CompareWindowsResult, wb: Window, wa: Window) -> list[str]:
         )
     if r.blocks_drop_claim:
         lines.append("no drop or rise may be claimed: logs may be missing from a window.")
+    trimmed = [e.metric for e in r.entity_metrics if "rows_trimmed_for_result_cap" in e.caveats]
+    if trimmed:
+        lines.append(
+            f"rows_trimmed_for_result_cap: {', '.join(trimmed)} list only the most significant "
+            "entities; lower top_n for a complete table."
+        )
     lines.append(f"queries {r.queries_used}/{r.queries_max}" + (", partial." if r.partial else "."))
     return lines
 
