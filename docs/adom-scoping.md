@@ -7,7 +7,17 @@ Operator policy: `FAZ_ALLOWED_ADOMS` (comma list; unset or `*` = no restriction)
 One policy module, `src/fortianalyzer_mcp/adom_scope.py`, applied at two places that every call passes:
 
 1. **Tool wrapper.** `install_adom_scope` patches `mcp.tool` between masking and the write policy. Every async tool is wrapped, so full mode, dynamic mode (`fortianalyzer_execute_advanced_tool`), dispatch (`fortianalyzer_read`, `fortianalyzer_write`) and a skill's internal tool calls all reach the check. It resolves the ADOM the call will use (the argument, else the configured `DEFAULT_ADOM`) and refuses before the write policy previews or asks anyone to confirm. Arguments are already unmasked here.
-2. **Client.** `FortiAnalyzerClient._raw_request` and `_generic_request` check every URL (`/adom/<name>/` segments, any case), every `adom` key in the request body at any depth, and refuse a path that is not plain (`..`, `%`, `?`, `#`). An endpoint that names no ADOM is refused unless it is on a short appliance-level list. This covers what skills build themselves (`run_skill` also checks the skill's `adom` first) and ADOMs embedded in paths.
+2. **Client.** `FortiAnalyzerClient._raw_request` and `_generic_request` classify the endpoint by its path and verb (`adom_scope.classify`) and check it before anything is sent. The endpoint decides how it is scoped, never whether the caller happened to include an `adom` key. `run_skill` also checks the skill's `adom` first.
+
+| Class | Meaning | Under an active policy |
+|---|---|---|
+| `url` | The path names the ADOM (`.../adom/<name>/...`) | Every named ADOM must be permitted |
+| `body` | ADOM-less path that honours a body `adom`: `/dvm/cmd/add/device`, `/dvm/cmd/del/device`, `/dvm/cmd/add/dev-list`, `/dvm/cmd/del/dev-list` | A top-level `adom` is required and must be permitted |
+| `global` | ADOM-less, no tenant data: `/sys/status`, `/sys/ha/status`, `/ioc/license/state`, `GET /dvmdb/adom` (result filtered), `GET /cli/global/system/log/api-ratelimit` | Allowed |
+| `refused` | ADOM-less, ignores a body `adom`: `/task/task...`, `/logview/pcapfile`, other `/cli/global/...` | Refused whatever the body says |
+| unclassified | Anything else, or a path that is not plain | Refused (fail closed) |
+
+Paths are matched only in plain form (`[A-Za-z0-9_.-]` segments): percent-encoding, backslashes, empty or dot segments, queries, fragments, whitespace and non-ASCII are refused rather than decoded, and the `adom` segment matches in any case. Whatever the class, every value under an `adom` key (any key case) anywhere in the request body must be a permitted ADOM name; the walk is iterative, cycle-safe and has no depth cap, and a body of more than 20,000 nodes is refused as too large to verify. `tests/test_adom_scope.py` scans the code base for every request path and fails when one is unclassified.
 
 A refusal raised by the client inside a tool or skill is recorded for the call and the outermost wrapper returns it in place of whatever the tool made of the failure, so a half-answered call never reads as success.
 

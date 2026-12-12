@@ -393,6 +393,206 @@ def test_only_list_adoms_reads_the_adom_collection() -> None:
     assert sorted(hits) in (["adom_scope.py", "client.py"], ["client.py", "adom_scope.py"])
 
 
+# -- endpoint classes decide scoping, not the caller's body ---------------------
+
+
+@pytest.mark.parametrize(
+    ("verb", "url"),
+    [
+        ("get", "/task/task/3"),
+        ("get", "/task/task"),
+        ("get", "/task/task/3/line"),
+        ("get", "/logview/pcapfile"),
+        ("update", "/cli/global/system/log/api-ratelimit"),
+        ("get", "/cli/global/system/other"),
+        ("get", "/never/classified/endpoint"),
+        ("execute", "/dvm/cmd/add/unlisted"),
+    ],
+)
+@pytest.mark.parametrize(
+    "body", [{}, {"adom": "acme"}, {"data": {"adom": "acme"}}, {"ADOM": "acme"}]
+)
+async def test_adomless_endpoints_are_refused_whatever_the_body_says(
+    scope: Any, wire_client: tuple[Any, Sent], verb: str, url: str, body: dict[str, Any]
+) -> None:
+    client, sent = wire_client
+    scope(allowed="acme")
+    with pytest.raises(adom_scope.AdomNotAllowed):
+        await getattr(client, verb)(url, **body)
+    with pytest.raises(adom_scope.AdomNotAllowed):
+        await client._raw_request(verb, url, **body)
+    assert sent == []
+
+
+async def test_a_permitted_body_adom_scopes_only_the_endpoints_that_honour_it(
+    scope: Any, wire_client: tuple[Any, Sent]
+) -> None:
+    client, sent = wire_client
+    scope(allowed="acme")
+    with pytest.raises(RuntimeError, match="reached the wire"):
+        await client.execute("/dvm/cmd/add/device", adom="acme", device={})
+    with pytest.raises(adom_scope.AdomNotAllowed):  # a body-adom endpoint with no adom
+        await client.execute("/dvm/cmd/add/device", device={})
+    with pytest.raises(adom_scope.AdomNotAllowed):
+        await client.execute("/dvm/cmd/add/device", adom="", device={})
+    assert len(sent) == 1
+
+
+def nested(depth: int, leaf: Any) -> dict[str, Any]:
+    node: Any = leaf
+    for i in range(depth):
+        node = {"k": [node]} if i % 2 else {"k": node}
+    return {"data": node}
+
+
+@pytest.mark.parametrize("depth", [6, 7, 8, 50, 3000])
+async def test_a_denied_adom_nested_at_any_depth_is_refused(
+    scope: Any, wire_client: tuple[Any, Sent], depth: int
+) -> None:
+    client, sent = wire_client
+    scope(allowed="acme")
+    body = nested(depth, {"adom": "globex"})
+    with pytest.raises(adom_scope.AdomNotAllowed):  # a permitted URL adom does not excuse it
+        await client.get("/logview/adom/acme/logfields", **body)
+    assert sent == []
+    with pytest.raises(RuntimeError, match="reached the wire"):  # the same depth, permitted
+        await client.get("/logview/adom/acme/logfields", **nested(depth, {"adom": "acme"}))
+    assert len(sent) == 1
+
+
+@pytest.mark.parametrize("key", ["adom", "ADOM", "Adom", "aDoM"])
+@pytest.mark.parametrize("value", ["globex", 5, None, ["acme"], {"adom": "acme"}, True, ""])
+async def test_adom_key_variants_and_odd_values_are_selectors(
+    scope: Any, wire_client: tuple[Any, Sent], key: str, value: Any
+) -> None:
+    client, sent = wire_client
+    scope(allowed="acme")
+    with pytest.raises(adom_scope.AdomNotAllowed):
+        await client.get("/logview/adom/acme/logfields", data=[{"x": {key: value}}])
+    assert sent == []
+
+
+async def test_cyclic_bodies_terminate_and_are_still_checked(
+    scope: Any, wire_client: tuple[Any, Sent]
+) -> None:
+    client, sent = wire_client
+    scope(allowed="acme")
+    loop: dict[str, Any] = {"adom": "acme"}
+    loop["me"] = [loop, {"again": loop}]
+    with pytest.raises(RuntimeError, match="reached the wire"):
+        await client.get("/logview/adom/acme/logfields", **loop)
+    bad: dict[str, Any] = {"inner": {}}
+    bad["inner"]["up"] = bad
+    bad["inner"]["adom"] = "globex"
+    with pytest.raises(adom_scope.AdomNotAllowed):
+        await client.get("/logview/adom/acme/logfields", **bad)
+    assert len(sent) == 1
+
+
+async def test_a_body_too_large_to_verify_is_refused(
+    scope: Any, wire_client: tuple[Any, Sent], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client, sent = wire_client
+    scope(allowed="acme")
+    monkeypatch.setattr(adom_scope, "BODY_NODE_LIMIT", 50)
+    with pytest.raises(adom_scope.AdomNotAllowed, match="too large or deep to verify"):
+        await client.get("/logview/adom/acme/logfields", data=list(range(500)))
+    assert sent == []
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "/pm/config/adom/globex/obj",
+        "/pm/config/ADOM/globex/obj",
+        "/pm/config/adom/acme/../globex/obj",
+        "/pm/config/adom/acme/./obj",
+        "//pm/config/adom/globex/obj",
+        "/pm//config/adom/globex/obj",
+        "/pm/config/adom//globex/obj",
+        "/pm/config/adom%2Fglobex/obj",
+        "/pm/config/adom/glob%65x/obj",
+        "/pm/config/adom/acme%2f..%2fglobex/obj",
+        "/pm/config/adom\\globex/obj",
+        "pm/config/adom/globex/obj",
+        "/pm/config/adom/acme/obj?adom=globex",
+        "/pm/config/adom/acme/obj#/adom/globex",
+        "/pm/config/adom/acme /obj",
+        "/pm/config/adom/acm\u0435/obj",
+        "/pm/config/adom/globex",
+        "/pm/config/adom/",
+        "/pm/config/adom",
+        "",
+    ],
+)
+async def test_path_smuggling_is_refused(
+    scope: Any, wire_client: tuple[Any, Sent], url: str
+) -> None:
+    client, sent = wire_client
+    scope(allowed="acme")
+    with pytest.raises(adom_scope.AdomNotAllowed):
+        await client.get(url)
+    assert sent == []
+
+
+async def test_a_plain_permitted_path_still_goes_through(
+    scope: Any, wire_client: tuple[Any, Sent]
+) -> None:
+    client, sent = wire_client
+    scope(allowed="acme")
+    for url in (
+        "/pm/config/adom/acme/obj",
+        "/pm/config/adom/acme/obj/",
+        "/logview/adom/acme/logfields",
+    ):
+        with pytest.raises(RuntimeError, match="reached the wire"):
+            await client.get(url)
+    assert len(sent) == 3
+
+
+_SRC = Path(__file__).parent.parent / "src" / "fortianalyzer_mcp"
+
+
+def _called_endpoints() -> set[str]:
+    """Every request path literal in the code base, ``{x}`` parts replaced by a name."""
+    import re
+
+    found: set[str] = set()
+    for path in [
+        *(_SRC / "api").glob("*.py"),
+        *(_SRC / "tools").glob("*.py"),
+        *(_SRC / "skills").glob("*.py"),
+    ]:
+        for m in re.finditer(
+            r"""f?["'](/(?:sys|dvmdb|dvm|logview|task|eventmgmt|fortiview|config|report|incidentmgmt|ioc|ueba|soar|cli|pm|um|fmupdate|sql|cluster)/[A-Za-z0-9_{}./-]*)["']""",
+            path.read_text(),
+        ):
+            found.add(re.sub(r"\{[^}]*\}", "x", m.group(1)))
+    return found
+
+
+def test_every_endpoint_the_code_calls_is_classified() -> None:
+    endpoints = _called_endpoints()
+    assert len(endpoints) > 40, "the scan found too few endpoints to mean anything"
+    unclassified = sorted(e for e in endpoints if adom_scope.classify("get", e) == "unknown")
+    assert not unclassified, f"endpoint(s) not classified in adom_scope: {unclassified}"
+    doc = DOC.read_text()
+    for kind in ("url", "body", "global", "refused"):
+        assert f"`{kind}`" in doc
+
+
+def test_classes_by_endpoint() -> None:
+    c = adom_scope.classify
+    assert c("get", "/logview/adom/x/logfields") == "url"
+    assert c("get", "/dvmdb/adom") == "global" and c("get", "/dvmdb/adom/x") == "url"
+    assert c("update", "/dvmdb/adom") == "unknown"
+    assert c("execute", "/dvm/cmd/add/device") == "body"
+    assert c("get", "/task/task/1") == "refused" and c("get", "/logview/pcapfile") == "refused"
+    assert c("get", "/cli/global/system/log/api-ratelimit") == "global"
+    assert c("update", "/cli/global/system/log/api-ratelimit") == "refused"
+    assert c("get", "/sys/status") == "global" and c("get", "/nope") == "unknown"
+
+
 # -- skills -------------------------------------------------------------------
 
 

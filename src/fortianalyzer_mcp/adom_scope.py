@@ -153,57 +153,112 @@ def check(adom: Any) -> None:
         raise AdomNotAllowed(adom, source)
 
 
-_SEGMENT = re.compile(r"/adom/([^/]*)", re.IGNORECASE)
-#: Endpoints that name no ADOM and are not tenant data. Everything else without
-#: an ADOM is refused while a policy is active.
-_GLOBAL_OK = frozenset(
-    {"/sys/status", "/sys/ha/status", "/ioc/license/state", "/dvmdb/adom"}
-)  # fmt: skip
-_GLOBAL_OK_GET_ONLY = frozenset({"/cli/global/system/log/api-ratelimit"})
+#: Request paths are matched only in this plain form. Percent-encoding, backslashes,
+#: empty or dot segments, query strings and non-ASCII are refused, not decoded: a path
+#: that needs normalising cannot be shown to name the ADOM it reaches.
+_PLAIN_PATH = re.compile(r"/[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*/?")
+#: ADOM-less endpoints that carry no tenant data (any verb unless noted).
+_GLOBAL_SAFE = frozenset({"/sys/status", "/sys/ha/status", "/ioc/license/state"})
+_GLOBAL_SAFE_GET = frozenset({"/dvmdb/adom", "/cli/global/system/log/api-ratelimit"})
+#: Endpoints that honour an ``adom`` in the request body (and have none in the URL).
+_BODY_ADOM = frozenset(
+    {"/dvm/cmd/add/device", "/dvm/cmd/del/device", "/dvm/cmd/add/dev-list", "/dvm/cmd/del/dev-list"}
+)
+#: ADOM-less endpoints refused under a policy whatever the body says (they ignore it).
+_REFUSED_PREFIXES = ("/task/task", "/logview/pcapfile", "/cli/global/")
+#: Upper bound on nodes walked in one request body; beyond it the body is not verified.
+BODY_NODE_LIMIT = 20000
 
 
-def _body_adoms(node: Any, depth: int = 0) -> Iterator[Any]:
-    if depth > 6:
-        return
-    if isinstance(node, dict):
-        for key, value in node.items():
-            if isinstance(key, str) and key.lower() == "adom":
-                yield value
-            else:
-                yield from _body_adoms(value, depth + 1)
-    elif isinstance(node, list | tuple):
-        for item in node:
-            yield from _body_adoms(item, depth + 1)
+def classify(verb: str, path: str) -> str:
+    """The scoping class of an endpoint, decided by the endpoint alone.
+
+    ``url`` (names its ADOM in the path), ``body`` (honours a body ``adom``), ``global``
+    (ADOM-less, no tenant data), ``refused`` (ADOM-less, refused under a policy) or
+    ``unknown`` (unclassified: refused under a policy).
+    """
+    if not _PLAIN_PATH.fullmatch(path or "") or {".", ".."} & set(path.split("/")):
+        return "unknown"
+    parts = path.strip("/").lower().split("/")
+    if "adom" in parts[:-1]:
+        return "url"
+    norm = "/" + "/".join(parts)
+    if norm in _BODY_ADOM:
+        return "body"
+    if norm in _GLOBAL_SAFE or (norm in _GLOBAL_SAFE_GET and verb.lower() == "get"):
+        return "global"
+    if norm.startswith(_REFUSED_PREFIXES):
+        return "refused"
+    return "unknown"
+
+
+def _body_adoms(root: Any) -> list[Any]:
+    """Every value stored under an ``adom`` key (any case) anywhere in ``root``.
+
+    Iterative, cycle-safe, no depth cap. Raises :class:`AdomNotAllowed` when the body has
+    more than ``BODY_NODE_LIMIT`` nodes: a body that large cannot be verified.
+    """
+    found: list[Any] = []
+    stack, seen, nodes = [root], set(), 0
+    while stack:
+        node = stack.pop()
+        if isinstance(node, dict | list | tuple):
+            if id(node) in seen:
+                continue
+            seen.add(id(node))
+        nodes += 1
+        if nodes > BODY_NODE_LIMIT:
+            raise AdomNotAllowed(
+                None, "an ADOM policy",
+                "this request body is too large or deep to verify against the ADOM policy. "
+                "Nothing was sent to FortiAnalyzer.",
+            )  # fmt: skip
+        if isinstance(node, dict):
+            for key, value in node.items():
+                if isinstance(key, str) and key.lower() == "adom":
+                    found.append(value)
+                stack.append(value)
+        elif isinstance(node, list | tuple):
+            stack.extend(node)
+    return found
+
+
+def _refuse_endpoint(path: str, why: str) -> AdomNotAllowed:
+    return AdomNotAllowed(
+        None, "an ADOM policy",
+        f"{path[:80]!r} {why}, so it cannot be shown to stay inside the permitted ADOMs. "
+        f"Nothing was sent to FortiAnalyzer. The operator controls the permitted ADOMs "
+        f"({ALLOWED_SETTING} / {DENIED_SETTING}).",
+    )  # fmt: skip
 
 
 def check_request(verb: str, url: str, kwargs: dict[str, Any]) -> None:
     """Refuse a request that would reach an ADOM the policy does not permit.
 
-    Called by the client before anything is sent. Raises :class:`AdomNotAllowed`.
+    Called by the client before anything is sent. The endpoint's class decides how it is
+    scoped (:func:`classify`); a body ``adom`` never turns an ADOM-less endpoint into a
+    scoped one. Every ``adom`` anywhere in the body must be permitted as well.
     """
     if not active():
         return
-    path = url or ""
-    if any(c in path for c in "?#%") or {".", ".."} & set(path.split("/")):
-        raise AdomNotAllowed(
-            None, "an ADOM policy",
-            "this request path is not plain, so it cannot be shown to stay inside the permitted "
-            "ADOMs. Nothing was sent to FortiAnalyzer.",
-        )  # fmt: skip
-    named = [m.group(1) for m in _SEGMENT.finditer(path)]
-    named += list(_body_adoms(kwargs))
-    for adom in named:
+    path = url if isinstance(url, str) else ""
+    kind = classify(verb, path)
+    if kind == "unknown":
+        raise _refuse_endpoint(path, "is not a plain, classified endpoint")
+    if kind == "refused":
+        raise _refuse_endpoint(path, "names no ADOM")
+    body = _body_adoms(kwargs)
+    if kind == "url":
+        parts = path.strip("/").split("/")
+        for i, part in enumerate(parts[:-1]):
+            if part.lower() == "adom":
+                check(parts[i + 1])
+    elif kind == "body":
+        top = kwargs.get("adom")
+        if not isinstance(top, str) or not top:
+            raise _refuse_endpoint(path, "needs an adom in its body")
+    for adom in body:
         check(adom)
-    if named:
-        return
-    norm = path.rstrip("/").lower()
-    if norm in _GLOBAL_OK or (norm in _GLOBAL_OK_GET_ONLY and verb.lower() == "get"):
-        return
-    raise AdomNotAllowed(
-        None, "an ADOM policy",
-        f"{path} names no ADOM, so it cannot be shown to stay inside the permitted ADOMs. "
-        f"Nothing was sent to FortiAnalyzer. The operator controls the permitted ADOMs ({ALLOWED_SETTING} / {DENIED_SETTING}).",
-    )  # fmt: skip
 
 
 def filter_rows(rows: list[Any]) -> tuple[list[Any], int]:
