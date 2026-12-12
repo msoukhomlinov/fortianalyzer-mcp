@@ -358,4 +358,45 @@ windows: a device that stopped logging reads as a drop.
 The `compare_windows` skill does the whole comparison (guide skill compare-before-after).
 """,
     ),
+    "posture-check": Skill(
+        "Answer 'is everything reporting and healthy?': run posture_health for one ADOM and read each check's status, evidence and reason.",
+        "Any fleet or log-pipeline health check: disconnected devices, a device that stopped logging, old firmware, HA or licence state of the FortiAnalyzer.",
+        """\
+## Running it
+
+Run the `posture_health` skill (dispatch: `fortianalyzer_skill_posture_health`
+through `fortianalyzer_read`; full mode: `fortianalyzer_skill` with skill
+`posture_health`). One ADOM per call (`adom`); repeat per customer ADOM. Optional:
+`devices` (names or serials), `window` (preset or "start|end", used by the gap
+check only), `logtypes` (default traffic; one search per bucket each),
+`query_budget` (default 30). Read-only. Thresholds come from settings and are
+echoed in `thresholds`: FAZ_POSTURE_MIN_FOS (empty: firmware check off),
+FAZ_POSTURE_LOG_WARN_HOURS, FAZ_POSTURE_LOG_FAIL_HOURS,
+FAZ_POSTURE_MAX_VERSION_SPREAD, FAZ_POSTURE_LICENSE_WARN_DAYS.
+
+## Reading the statuses
+
+Each check has `status` (pass, warn, fail, unknown), `reason`, `evidence` (the
+rows behind a non-pass), `threshold`, `query` and `exactness`.
+
+- `log_freshness` is the newest log per device as logstats reports it
+  (`appliance_reported`); `never_logged` is a reported zero, `not_in_logstats` a
+  device the appliance lists no logs for.
+- `log_gaps` counts logs per bucket per device and log type: `no_logs_in_window`
+  (fail) is a device that stopped logging, `gap` (warn) an empty stretch. It sees
+  only whole empty buckets (`bucket_resolution`).
+- `overall` is the worst enabled check, ordered fail, warn, unknown, pass:
+  unknown outranks pass. `overall_known` leaves unknown out. A disabled check
+  (`enabled` false) does not count.
+- FortiGate HA members, FortiGate licence and FortiAnalyzer disk or quota are
+  `unknown` until a probe confirms the fields exist.
+
+## Never claim healthy
+
+`unknown` is not `pass`: say what was not measured and why (`reason`). Check
+`partial`, `queries_used/queries_max` and `warnings`: a spent budget leaves
+devices out of the gap check, and the result cap trims `evidence` rows
+(`evidence_trimmed`; narrow `devices` for the rest). The summary names no device.
+""",
+    ),
 }

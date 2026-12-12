@@ -38,8 +38,8 @@ Set in `tests/conformance/surface-audit-<mode>.profile.json` and checked locally
 | Profile | `max_surface_bytes` | `max_tools` |
 |---|---|---|
 | `full` | 150,500 (+0.8%) | 75 (exact) |
-| `dynamic` | 5,050 (+1.3%) | 4 (exact) |
-| `dispatch` | 5,850 (+1.5%) | 5 (exact) |
+| `dynamic` | 5,150 (+1.6%) | 4 (exact) |
+| `dispatch` | 5,950 (+1.8%) | 5 (exact) |
 
 The 2.21.0 bump was set to the measured prefixed surface plus a small margin (was 148,000 / 4,600 / 5,400), tighter than the earlier headroom. Headroom is small so wording edits pass, while a new tool or a pasted large docstring fails and forces a conscious
 budget bump in the same PR. Lower the budget whenever the surface shrinks.
@@ -47,6 +47,8 @@ budget bump in the same PR. Lower the budget whenever the surface shrinks.
 `count_each` / `query_budget` on `fortianalyzer_query_logs` (#23) added 785 bytes to `full` (149,303 -> 150,088, tool count unchanged); `dynamic` and `dispatch` do not move, and no budget was raised.
 
 `compare_windows` (#25) adds no tool and no schema: a skill is a catalogue operation in `dispatch`/`dynamic` and a parameter of `fortianalyzer_skill` in `full`, so `tools/list` is unchanged. The one cost is the guide index line for the new `compare-before-after` skill in the server instructions (+96 bytes in every mode: `full` 150,088 -> 150,184, `dynamic` 4,890 -> 4,986, `dispatch` 5,666 -> 5,762). The `dynamic` and `dispatch` budgets are raised by 100 bytes each to 5,050 and 5,850; `full` stays at 150,500.
+
+`posture_health` (#26) likewise adds no tool and no schema; the one cost is the guide index line for the `posture-check` skill (+84 bytes in every mode: `full` 150,184 -> 150,268, `dynamic` 4,986 -> 5,070, `dispatch` 5,762 -> 5,846). The `dynamic` and `dispatch` budgets are raised by 100 bytes each to 5,150 and 5,950; `full` stays at 150,500.
 
 ## Findings
 

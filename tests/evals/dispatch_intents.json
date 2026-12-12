@@ -424,5 +424,35 @@
   "expected": [
    "fortianalyzer_skill_compare_windows"
   ]
+ },
+ {
+  "intent": "is everything reporting and healthy across the fleet posture check",
+  "expected": [
+   "fortianalyzer_skill_posture_health"
+  ]
+ },
+ {
+  "intent": "health posture check: which devices stopped sending logs or are disconnected",
+  "expected": [
+   "fortianalyzer_skill_posture_health"
+  ]
+ },
+ {
+  "intent": "are any FortiGates on firmware below our minimum version",
+  "expected": [
+   "fortianalyzer_skill_posture_health"
+  ]
+ },
+ {
+  "intent": "fleet and log pipeline health checklist for a customer ADOM",
+  "expected": [
+   "fortianalyzer_skill_posture_health"
+  ]
+ },
+ {
+  "intent": "posture health check of this FortiAnalyzer including HA and IOC licence",
+  "expected": [
+   "fortianalyzer_skill_posture_health"
+  ]
  }
 ]

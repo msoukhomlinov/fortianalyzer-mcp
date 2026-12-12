@@ -206,6 +206,13 @@ LOG_LEVEL=INFO  # DEBUG for troubleshooting
 # FAZ_MASKING_KEY=<32/48/64 hex chars, e.g. from: openssl rand -hex 16>
 # FAZ_MASK_DEVICE_IDENTITY=false
 
+# posture_health thresholds (empty FAZ_POSTURE_MIN_FOS turns the firmware check off)
+# FAZ_POSTURE_MIN_FOS=7.4.4
+# FAZ_POSTURE_LOG_WARN_HOURS=6
+# FAZ_POSTURE_LOG_FAIL_HOURS=24
+# FAZ_POSTURE_MAX_VERSION_SPREAD=2
+# FAZ_POSTURE_LICENSE_WARN_DAYS=30
+
 # Hard cap on one tool result, bytes, after masking (default 524288; 0 = no cap)
 # FAZ_MAX_RESULT_BYTES=524288
 
@@ -722,9 +729,19 @@ the summed per-slice total.
 
 With `FAZ_SKILLS_ENABLED=true`, one additional tool is registered: `fortianalyzer_skill(skill, params)` — a dispatcher for opinionated multi-tool orchestrations that return validated, versioned structured results (`schema_version` in every response). Off by default; no behavior change unless enabled.
 
+**`posture_health` thresholds.** Policy, set by the operator, validated at start and echoed in every result (`thresholds`):
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `FAZ_POSTURE_MIN_FOS` | empty (check off, reports `unknown`) | Minimum FortiOS version, `major.minor[.patch]` (`7.4.4`; a leading `v` and a build suffix such as `7.6.0-build3401` are accepted). A device below it is `fail`; one with no readable version is `unknown`. |
+| `FAZ_POSTURE_LOG_WARN_HOURS` | `6` | A device whose newest log is older than this is `warn`. |
+| `FAZ_POSTURE_LOG_FAIL_HOURS` | `24` | Older than this is `fail` (it stopped logging). Must be greater than the warn value. |
+| `FAZ_POSTURE_MAX_VERSION_SPREAD` | `2` | Most distinct FortiOS `major.minor` releases across the fleet before the spread check warns. |
+| `FAZ_POSTURE_LICENSE_WARN_DAYS` | `30` | An IOC licence expiring within this many days is `warn`; an expired one is `fail`. |
+
 **Skills in `dispatch` and `dynamic` mode.** `FAZ_SKILLS_ENABLED=true` means "expose skills" in every mode. In `full` it registers the `fortianalyzer_skill` tool. In `dispatch` (the default) and `dynamic` it adds no tool: each skill becomes a catalogue operation `fortianalyzer_skill_<id>` (for example `fortianalyzer_skill_investigate_deep`) that `fortianalyzer_search` ranks, `fortianalyzer_describe` documents (the params schema, trimmed to stay under the 4,096-character text cap) and `fortianalyzer_read` runs through the same code path as `fortianalyzer_skill`, so masking and error envelopes are identical. A skill classified as write would be refused by `fortianalyzer_read` (`NOT_A_READ_OPERATION`) and run only through `fortianalyzer_write`; all current skills are reads. With the variable unset or false no skill entry exists in the catalogue.
 
-This is **Waves 1–3** of the skills roadmap — **17 skills**. Wave 3 adds behavioral analysis (`investigate_deep`, `hunt`) on top of two new UEBA `/stats` readers (`fortianalyzer_get_endpoint_stats`, `fortianalyzer_get_enduser_stats`) that supply estate-scale denominators; see [RFC #44](https://github.com/rstierli/fortianalyzer-mcp/issues/44). The 17, grouped by tier:
+This is **Waves 1–3** of the skills roadmap — **18 skills**. Wave 3 adds behavioral analysis (`investigate_deep`, `hunt`) on top of two new UEBA `/stats` readers (`fortianalyzer_get_endpoint_stats`, `fortianalyzer_get_enduser_stats`) that supply estate-scale denominators; see [RFC #44](https://github.com/rstierli/fortianalyzer-mcp/issues/44). The 18, grouped by tier:
 
 | Skill | Tier | What it does |
 |---|---|---|
@@ -744,6 +761,7 @@ This is **Waves 1–3** of the skills roadmap — **17 skills**. Wave 3 adds beh
 | `investigate` | analysis | One consolidated investigation of an alert/incident — triage + summary + indicator enrichment + asset/identity context, composed from the skills above; each section degrades independently |
 | `investigate_deep` | analysis | Deep reactive investigation: the `investigate` bundle plus a time-ordered backward root-cause chain (deterministic, no attribution) and a forward blast-radius — lateral log activity + affected assets per traced entity (slot-capped, windowed) |
 | `compare_windows` | analysis | Before/after comparison of two windows (explicit, around a change, or the same weekday earlier) done inside FortiAnalyzer: sessions by action, deny rate, top sources/destinations/policies/countries/apps/IPS signatures, threat counts, optional alert and incident counts. Per-hour rates, exactness, a named significance test gated by `min_count`, log-coverage gaps, exact back-fill for entities cut by `top_n`, a deterministic summary and a call budget (default 40) |
+| `posture_health` | analysis | Is everything reporting and healthy? A pass/warn/fail/unknown checklist for one ADOM: device connectivity, newest log and logging gaps per device and log type, firmware below `FAZ_POSTURE_MIN_FOS`, version spread, FortiAnalyzer HA and IOC licence. Each check returns evidence, the threshold used, the query and exactness; FortiGate HA member state, FortiGate licence and FortiAnalyzer disk or quota stay `unknown` until a lab probe confirms the fields (`docs/probes/2026-12-posture-health-fields-PLAN.md`). `overall` is the worst check with unknown above pass, never pass on missing data; default budget 30 calls |
 | `hunt` | analysis | Proactive hunt: sweep the estate for an indicator (IP/URL/domain/hash), TTP or raw filter (verbatim matches + SOAR reputation) and/or profile one entity (`epid:`/`euid:`) for percentile-calibrated abnormal behaviour (risk rank + vuln-stats + behavioural detections) |
 
 Every skill returns a versioned pydantic result (`schema_version` in every response), takes `extra="forbid"` params, and is read-only. Enrichment/context sections degrade independently to a documented `FeatureGap` marker when a data source is unlicensed or unavailable — only a failed *subject* fails the skill.

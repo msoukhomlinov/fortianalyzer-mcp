@@ -11,7 +11,7 @@ from typing import Any
 
 from pydantic import BaseModel
 
-from fortianalyzer_mcp.skills import compare, handlers
+from fortianalyzer_mcp.skills import compare, handlers, posture
 from fortianalyzer_mcp.skills.models import (
     AlertRulesParams,
     AlertRulesResult,
@@ -39,6 +39,8 @@ from fortianalyzer_mcp.skills.models import (
     LogSearchResult,
     NetworkContextParams,
     NetworkContextResult,
+    PostureHealthParams,
+    PostureHealthResult,
     ReportsParams,
     ReportsResult,
     RiskAssessmentParams,
@@ -248,6 +250,19 @@ SKILLS: dict[str, SkillSpec] = {
             params_model=CompareWindowsParams,
             output_model=CompareWindowsResult,
             handler=compare.run_compare_windows,
+        ),
+        SkillSpec(
+            id="posture_health",
+            tier="analysis",
+            description="Fleet and log pipeline health posture check for one customer ADOM: "
+            "is everything reporting and healthy? A pass/warn/fail/unknown checklist of "
+            "disconnected devices, devices that stopped sending logs (newest log and "
+            "logging gaps), firmware below a minimum, version spread, FortiAnalyzer HA and "
+            "IOC licence. Each check carries evidence, thresholds and exactness; unmeasured "
+            "is unknown, never pass. Read-only; default budget 30 FAZ calls.",
+            params_model=PostureHealthParams,
+            output_model=PostureHealthResult,
+            handler=posture.run_posture_health,
         ),
     )
 }
