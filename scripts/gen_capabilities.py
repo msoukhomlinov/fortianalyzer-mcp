@@ -20,7 +20,7 @@ DOMAIN = "fortianalyzer"
 _LIST = """
 import asyncio, json
 from fortianalyzer_mcp.server import mcp
-print(json.dumps([{"name": t.name, "description": t.description or "", "ann": t.annotations.model_dump() if t.annotations else {}} for t in asyncio.run(mcp.list_tools())]))
+print(json.dumps([{"name": t.name, "description": t.description or "", "ann": t.annotations.model_dump(by_alias=False) if t.annotations else {}} for t in asyncio.run(mcp.list_tools())]))
 """
 
 

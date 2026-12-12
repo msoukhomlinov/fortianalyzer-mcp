@@ -26,3 +26,24 @@ def test_server_json_matches_pyproject():
     assert srv["version"] == py["version"]
     assert srv["package"]["entryPoint"] in py["scripts"]
     assert any(d.startswith("pyfmg") and "2745202a" in d for d in py["dependencies"])
+
+
+def test_capabilities_classification_is_independent_of_the_generator():
+    """Spot-check known tools against the committed file, so a generator that misreads
+    annotation keys (everything a write, nothing destructive) cannot pass by regenerating
+    the same wrong answer."""
+    import json
+    from pathlib import Path
+
+    caps = {
+        c["toolName"]: c
+        for c in json.loads((Path(__file__).resolve().parent.parent / "capabilities.json").read_text())[
+            "capabilities"
+        ]
+    }
+    for name in ("query_logs", "get_system_status", "faz_read", "faz_search"):
+        assert caps[name]["type"] == "read", name
+        assert caps[name]["annotations"]["readOnly"] is True, name
+    for name in ("delete_device", "faz_write"):
+        assert caps[name]["type"] == "write", name
+        assert caps[name]["annotations"]["destructive"] is True, name
