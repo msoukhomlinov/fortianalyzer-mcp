@@ -1349,7 +1349,7 @@ async def query_logs(
             "limit": limit,
             "warnings": warnings,
         }
-        if offset == 0 and count == 0 and total == 0:
+        if offset == 0 and count == 0 and total_is_known and total == 0:
             # Reuse the window probe. Nested skill calls have a fixed query budget.
             receipt = {
                 "note": "An empty search can mean a silent source. Check log receipt for the device.",
