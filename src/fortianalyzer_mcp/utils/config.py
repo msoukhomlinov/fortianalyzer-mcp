@@ -759,6 +759,26 @@ class Settings(BaseSettings):
             raise ValueError("; ".join(errors))
         return value
 
+    FAZ_ALLOWED_ADOMS: str = Field(
+        default="",
+        description="ADOM allowlist, comma-separated, case-sensitive. Unset or '*': no "
+        "restriction. A call naming any other ADOM is refused before it reaches FortiAnalyzer.",
+    )
+    FAZ_DENIED_ADOMS: str = Field(
+        default="",
+        description="ADOM denylist, comma-separated, case-sensitive. Wins over FAZ_ALLOWED_ADOMS.",
+    )
+
+    @field_validator("FAZ_ALLOWED_ADOMS", "FAZ_DENIED_ADOMS")
+    @classmethod
+    def _check_adom_lists(cls, value: str, info: object) -> str:
+        from fortianalyzer_mcp.adom_scope import parse_adoms
+
+        _, errors = parse_adoms(value, getattr(info, "field_name", ""))
+        if errors:
+            raise ValueError("; ".join(errors))
+        return value
+
     # Logging Configuration
     LOG_LEVEL: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = Field(
         default="INFO",

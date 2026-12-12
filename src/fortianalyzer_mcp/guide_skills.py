@@ -177,6 +177,14 @@ return a machine-readable envelope:
 `recommendation` naming the tool call that recovers. The remaining tool
 modules currently return only `{status: "error", message: <appliance text>}`,
 so branch on `status` first and treat `error` as present-if-available.
+
+## ADOM scope refusals
+An operator may limit which ADOMs this server touches. A call naming another ADOM (or, with no
+`adom`, the default ADOM) answers `error: "ADOM_NOT_ALLOWED"` with `adom`, `source` and
+`next`, and nothing reaches FortiAnalyzer. It is final: do not retry it or guess other names;
+use the ADOM the operator permits. `fortianalyzer_list_adoms` shows only permitted ADOMs and
+counts the rest in `adoms_hidden_by_policy`. Task and capture-file tools are refused while a
+policy is set because they name no ADOM.
 """,
     ),
     "find-log-evidence": Skill(

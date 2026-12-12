@@ -6,6 +6,7 @@ Based on FNDN FortiAnalyzer 7.6.5 SYS, DVMDB, CLI, and TASK API specifications.
 import logging
 from typing import Any
 
+from fortianalyzer_mcp import adom_scope
 from fortianalyzer_mcp.api.client import FortiAnalyzerClient
 from fortianalyzer_mcp.query.fields import TASK_STATE_CODES
 from fortianalyzer_mcp.query.filters import FilterCondition, compile_to_array
@@ -167,11 +168,16 @@ async def list_adoms(
     try:
         client = _get_client()
         adoms = await client.list_adoms(fields=fields)
-        return {
+        hidden = adom_scope.take_hidden()  # the client filtered; this is how many it hid
+        result: dict[str, Any] = {
             "status": "success",
             "count": len(adoms),
             "adoms": adoms,
         }
+        if adom_scope.active():
+            # counted after filtering, so count and list agree; the hidden ones are not named
+            result["adoms_hidden_by_policy"] = hidden
+        return result
     except Exception as e:
         logger.error(f"Failed to list ADOMs: {e}")
         return {"status": "error", "message": redact(str(e))}
