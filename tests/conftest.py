@@ -637,3 +637,36 @@ def mock_client_configured(
 ) -> FortiAnalyzerClient:
     """Provide a mock client with configured responses for tool tests."""
     return mock_client
+
+
+# =============================================================================
+# Write policy
+# =============================================================================
+
+
+@pytest.fixture
+def write_policy(monkeypatch: pytest.MonkeyPatch) -> Any:
+    """Set the write policy a test sees: ``write_policy(rules="...", read_only=True)``."""
+    from types import SimpleNamespace
+
+    from fortianalyzer_mcp import write_policy as policy
+
+    def apply(rules: str = "", read_only: bool = False) -> None:
+        monkeypatch.setattr(
+            policy,
+            "_settings",
+            lambda: SimpleNamespace(FAZ_READ_ONLY=read_only, FAZ_WRITE_POLICY=rules),
+        )
+
+    return apply
+
+
+@pytest.fixture(autouse=True)
+def _tool_bodies_run(write_policy: Any) -> None:
+    """Tests of a tool's own behaviour call it with every write allowed.
+
+    The default denies the DESTRUCTIVE tools (``update_incident``,
+    ``delete_device`` and the rest). What the policy does is tested in
+    ``tests/test_write_policy.py``, which sets its own.
+    """
+    write_policy(rules="*:allow")

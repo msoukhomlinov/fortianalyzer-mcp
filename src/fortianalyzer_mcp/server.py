@@ -4,11 +4,12 @@ import asyncio
 import contextlib
 import hashlib
 import hmac
+import inspect
 import logging
 from collections.abc import AsyncIterator, Callable, Mapping
 from typing import Any
 
-from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver import Context, MCPServer
 from mcp.server.mcpserver.utilities.func_metadata import func_metadata
 from mcp.server.transport_security import TransportSecuritySettings
 from pydantic import BaseModel
@@ -23,6 +24,7 @@ from fortianalyzer_mcp.tool_annotations import READ_ONLY_LOCAL, UNCONSTRAINED
 from fortianalyzer_mcp.utils.config import get_settings
 from fortianalyzer_mcp.utils.responses import error_response
 from fortianalyzer_mcp.utils.validation import ValidationError
+from fortianalyzer_mcp.write_policy import install_write_policy, validate_rules
 
 logger = logging.getLogger(__name__)
 
@@ -112,6 +114,12 @@ if settings.MASKING_ENABLED:
 # Outermost wrapper of ``mcp.tool``: lifts each docstring's Args block into
 # per-parameter schema descriptions (see param_docs.py).
 install_param_docs(mcp)
+
+
+# Write policy: guards every CREATES/UPDATES/DESTRUCTIVE tool at registration,
+# inside the masking wrapper, so full mode, execute_advanced_tool and the
+# skills all pass the same check. Must precede the tool imports.
+install_write_policy(mcp)
 
 
 # Health check resource
@@ -210,7 +218,8 @@ def _validate_tool_arguments(
         ValidationError: If an argument is unknown, missing, or of a type the
             tool's signature does not accept.
     """
-    metadata = func_metadata(tool_func, structured_output=False)
+    # ``ctx`` is injected by the server, never a caller argument.
+    metadata = func_metadata(tool_func, skip_names=("ctx",), structured_output=False)
     accepted = {field.alias or name for name, field in metadata.arg_model.model_fields.items()}
     unknown = sorted(set(params) - accepted)
     if unknown:
@@ -403,6 +412,7 @@ def register_dynamic_tools(mcp_server: MCPServer) -> None:
     async def execute_advanced_tool(
         tool_name: str,
         parameters: dict | None = None,
+        ctx: Context | None = None,
     ) -> Any:
         """Execute a FortiAnalyzer operation dynamically by tool name.
 
@@ -441,6 +451,13 @@ def register_dynamic_tools(mcp_server: MCPServer) -> None:
 
         for name in {tool.name for tool in await mcp.list_tools()} - listed:
             mcp.remove_tool(name)
+
+        try:
+            validate_rules()
+        except ValueError as e:
+            return error_response(
+                error="invalid_write_policy", message=e, operation="execute_advanced_tool"
+            )
 
         tool_modules = (
             system_tools,
@@ -494,6 +511,10 @@ def register_dynamic_tools(mcp_server: MCPServer) -> None:
                 operation="execute_advanced_tool",
                 tool_name=tool_name,
             )
+        # A write tool is guarded by the write policy wherever it is called
+        # from; it asks for a gate confirmation through this call's context.
+        if "ctx" in inspect.signature(tool_func).parameters:
+            params["ctx"] = ctx
         return await tool_func(**params)
 
     @mcp_server.tool(annotations=READ_ONLY_LOCAL)
@@ -548,6 +569,8 @@ else:
         traffic_tools,
         ueba_tools,
     )
+
+    validate_rules()  # a policy naming a tool that does not exist is a boot error
 
     if settings.FAZ_SKILLS_ENABLED:
         # Skills layer (RFC #44): one additional dispatcher tool, beta.
