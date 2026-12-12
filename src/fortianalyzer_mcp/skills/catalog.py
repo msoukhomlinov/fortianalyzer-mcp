@@ -16,6 +16,7 @@ from fortianalyzer_mcp.skills import (
     auth_anomalies,
     compare,
     handlers,
+    policy_hygiene,
     posture,
     posture_security,
     vpn_health,
@@ -306,6 +307,14 @@ SKILLS: dict[str, SkillSpec] = {
             params_model=PostureSecurityParams,
             output_model=PostureSecurityResult,
             handler=posture_security.run_posture_security,
+        ),
+        SkillSpec(
+            id="policy_hygiene",
+            tier="analysis",
+            description="Review logged firewall policies by device serial and VDOM. Compare a baseline with recent traffic for policies that went quiet, rank recent sessions and bytes, and sample implicit deny sources and dominant accepted services. Policies without logs are invisible. Use one device for the default 90-day baseline.",
+            params_model=policy_hygiene.PolicyHygieneParams,
+            output_model=policy_hygiene.PolicyHygieneResult,
+            handler=policy_hygiene.run_policy_hygiene,
         ),
         SkillSpec(
             id="abuse_candidates",

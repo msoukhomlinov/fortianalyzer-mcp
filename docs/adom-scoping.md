@@ -136,6 +136,7 @@ Every skill takes one `adom` (default `DEFAULT_ADOM`). `run_skill` checks it bef
 | `log_health` | `adom` parameter, default `DEFAULT_ADOM` | `run_skill` pre-check, then tool and client layers | none |
 | `posture_health` | `adom` parameter, default `DEFAULT_ADOM` | `run_skill` pre-check, then tool and client layers | none |
 | `posture_security` | `adom` parameter, default `DEFAULT_ADOM` | `run_skill` pre-check, then tool and client layers | none |
+| `policy_hygiene` | `adom` parameter, default `DEFAULT_ADOM` | `run_skill` pre-check, then tool and client layers | none |
 | `abuse_candidates` | `adom` parameter, default `DEFAULT_ADOM` | `run_skill` pre-check, then tool and client layers | none |
 | `vpn_health` | `adom` parameter, default `DEFAULT_ADOM` | `run_skill` pre-check, then tool and client layers | none |
 | `auth_anomalies` | `adom` parameter, default `DEFAULT_ADOM` | `run_skill` pre-check, then tool and client layers | none |
