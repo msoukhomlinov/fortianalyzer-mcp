@@ -94,6 +94,6 @@ async def run_enrich_ips(params: EnrichParams) -> EnrichResult:
         stored = await _gather_bounded([_stored(ip, adom) for ip in public])
         by_ip = dict(zip(public, stored, strict=True))
         for row in result.rows:
-            if row.ip:
+            if row.ip and row.classification == "public":
                 row.faz = by_ip.get(row.ip)
     return result

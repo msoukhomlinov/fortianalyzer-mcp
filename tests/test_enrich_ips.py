@@ -80,15 +80,19 @@ async def test_stored_evidence(monkeypatch):
     monkeypatch.setattr("fortianalyzer_mcp.tools.soar_tools.get_indicator_enrichment", read)
     result = await run_skill(
         "enrich_ips",
-        {"ips": ["8.8.4.4", "8.8.4.4", "1.1.1.1", "10.0.0.2"], "adom": "acme", "providers": []},
+        {
+            "ips": ["8.8.4.4", "8.8.4.4", "1.1.1.1", "10.0.0.2", "::ffff:8.8.4.4"],
+            "adom": "acme",
+            "providers": [],
+        },
     )
-    first, duplicate, failed, private = result["result"]["rows"]
+    first, duplicate, failed, private, mapped = result["result"]["rows"]
     assert read.await_count == 2 and all(c.kwargs["adom"] == "acme" for c in read.await_args_list)
     assert first == duplicate and first["faz"]["soar"]["verdict"] == "Suspicious"
     assert first["faz"]["soar"]["confidence"] == 80
     assert not first["faz"]["ioc_hits"]["available"]
     assert failed["faz"]["soar"] == "unavailable" and "sensitive" not in str(result)
-    assert private["faz"] is None
+    assert private["faz"] is mapped["faz"] is None
 
 
 @pytest.mark.asyncio
