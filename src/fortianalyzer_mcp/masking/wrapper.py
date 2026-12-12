@@ -1674,6 +1674,8 @@ class OutputMasker:
                     result.get("unmasked_handoff") is True and get_settings().FAZ_EXPORT_UNMASKED
                 )
                 note = masked["result"]
+                # A title can name a host outside the bounded rows, with no token to substitute.
+                note["what_happened"].pop("description", None)
                 note["markdown"] = render_markdown(result if plain else note)
         return _restore_export_text(masked, held_export)
 

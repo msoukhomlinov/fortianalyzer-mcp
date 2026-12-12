@@ -428,11 +428,18 @@ async def test_handoff_masks_both_forms_unless_explicitly_requested(
     from fortianalyzer_mcp.utils.config import get_settings
 
     monkeypatch.setattr(get_settings(), "FAZ_EXPORT_UNMASKED", setting)
+    investigation.triage.subject["name"] = "Vulnerability at hidden-finance-02"
+    investigation.assets.endpoints *= 10
+    investigation.assets.endpoints.append(
+        investigation.assets.endpoints[0].model_copy(
+            update={"endpoint": {"epname": "hidden-finance-02"}}
+        )
+    )
     envelope = await handoff(investigation, unmasked_handoff=request_plain)
     masker = OutputMasker(FPEEngine("0" * 32))
     out = masker.mask_tool_result(envelope, "fortianalyzer_skill")["result"]
     text = out.pop("markdown")
-    for raw in ("ws-finance-01", "192.0.2.7", "203.0.113.7"):
+    for raw in ("hidden-finance-02", "ws-finance-01", "192.0.2.7", "203.0.113.7"):
         assert raw not in str(out)
         assert (raw in text) is request_plain
     if not request_plain:

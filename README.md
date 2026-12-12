@@ -991,7 +991,7 @@ fortianalyzer_skill(skill="investigate", params={"alert_id": "202606121000000041
 
 For a shift change, `format="handoff"` returns a fixed JSON note with a `markdown` copy. It covers the subject and priority, linked endpoints, alert and log IDs, stored reputation, known status, acknowledgement and comment presence, open questions and next steps. Each list of endpoints, evidence and indicators shows up to 10 entries. Missing sections and omitted rows prompt follow-up. No log rows or comment bodies are included. The default `format="investigation"` returns the full bundle as before.
 
-With masking enabled, the server renders the note from masked fields. Only the Markdown can be requested in plaintext, and that requires both `FAZ_EXPORT_UNMASKED=true` and `unmasked_handoff=true` on the call. The skill never posts a note or applies a block list. Review the text before sharing. An alert comment is a separate policy-controlled `fortianalyzer_add_alert_comment` call. The incident update tool has no comment field.
+With masking enabled, the server renders the note from masked fields and omits the free-text title because it may identify entities outside the note. Only the Markdown can be requested in plaintext, and that requires both `FAZ_EXPORT_UNMASKED=true` and `unmasked_handoff=true` on the call. The skill never posts a note or applies a block list. Review the text before sharing. An alert comment is a separate policy-controlled `fortianalyzer_add_alert_comment` call. The incident update tool has no comment field.
 
 **`investigate_deep`** — deep reactive investigation with a backward root-cause chain + forward blast-radius (`incident_id` **or** `alert_id`, or a forward-only `entity`):
 ```jsonc
