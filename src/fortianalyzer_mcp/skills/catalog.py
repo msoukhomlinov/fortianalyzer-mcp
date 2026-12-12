@@ -58,6 +58,7 @@ class SkillSpec:
     params_model: type[BaseModel]
     output_model: type[BaseModel]
     handler: Callable[[Any], Awaitable[BaseModel]]
+    effect: str = "read"  # "read" | "write"; dispatch routes by it
 
 
 SKILLS: dict[str, SkillSpec] = {

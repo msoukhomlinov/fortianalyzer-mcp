@@ -20,7 +20,7 @@ behaviour and is marked pending owner review in the Exceptions table.
   - `dynamic`: 4 tools (`fortianalyzer_list_categories`, `fortianalyzer_find_tool`, `fortianalyzer_execute_advanced_tool`, `fortianalyzer_guide`).
   - `dispatch` (default, owner-decided): `fortianalyzer_search`, `fortianalyzer_describe`, `fortianalyzer_read`, `fortianalyzer_write`, `fortianalyzer_guide`; reads and
     writes are separate tools so a client can gate on annotations.
-- Skills: `FAZ_SKILLS_ENABLED` adds the `fortianalyzer_skill` dispatcher in `full` only; `dispatch` (default) and `dynamic` ignore it and log one startup warning.
+- Skills: `FAZ_SKILLS_ENABLED` (default false) means "expose skills". In `full` it adds the `fortianalyzer_skill` tool; in `dispatch` (default) and `dynamic` it adds one catalogue operation per skill, `fortianalyzer_skill_<id>`, found by `fortianalyzer_search`, described by `fortianalyzer_describe`, run by `fortianalyzer_read` (or `fortianalyzer_write` for a write skill). No tool is added to `tools/list` in any mode.
 - Write policy defaults (owner-decided): destructive tools deny, creates and updates allow. `FAZ_READ_ONLY=true`
   denies every write; `FAZ_WRITE_POLICY=pattern:mode,...` overrides per tool, category or `*`; `preview=true` shows a
   redacted preview without sending.
@@ -56,7 +56,7 @@ item in this epic; every other row is pending owner review and is not approved.
 | `fortianalyzer_update_incident` reclassified from DESTRUCTIVE to UPDATES, so it is allowed by default | It sends only `status`, `severity` and `last_user` (no free text, nothing removed); the owner decided it is an update | Max Soukhomlinov | 2026-12-12 |
 | The surface budget (tool count, bytes, descriptions, text cap) is checked locally with `uv run pytest tests/test_surface_budget.py` and the skill's `surface_audit.py` by hand; no CI job runs it | CI has minimal use in this repo; the check is the owner's to run | pending owner review | 2026-12-12 |
 | Default `FAZ_TOOL_MODE` changed from `full` (about 38K tokens) to `dispatch` | Breaking change, released as 2.20.0 with a migration note | Max Soukhomlinov | 2026-12-12 |
-| Dispatch mode ignores `FAZ_SKILLS_ENABLED` | The four meta-tools replace `fortianalyzer_skill`; not reconciled | pending owner review | 2026-12-12 |
+| Dispatch mode ignores `FAZ_SKILLS_ENABLED` | RESOLVED (#21): skills are `fortianalyzer_skill_<id>` catalogue operations in dispatch and dynamic when `FAZ_SKILLS_ENABLED=true`; default stays false | Max Soukhomlinov | 2026-12-12 |
 | Dynamic mode exposes 4 tools, not the baseline minimum | `fortianalyzer_guide` was added because the tid table has no other route in that mode | pending owner review | 2026-12-12 |
 | No LLM-based evals; deterministic tests only (dispatch recall@5 on 51 intents) | No model access in CI | pending owner review | 2026-12-12 |
 | The write gate is not tested against a real client | Only unit tests with a fake context | pending owner review | 2026-12-12 |

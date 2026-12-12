@@ -198,7 +198,7 @@ LOG_LEVEL=INFO  # DEBUG for troubleshooting
 # Allowed Origin headers for a browser-based client (optional, works on its own)
 # MCP_ALLOWED_ORIGINS=["https://app.example.com"]
 
-# Skills layer (beta, optional, needs FAZ_TOOL_MODE=full — see "Skills Layer" below)
+# Skills layer (beta, optional; works in every FAZ_TOOL_MODE, see "Skills Layer" below)
 # FAZ_SKILLS_ENABLED=true
 
 # Reversible data masking (beta, optional — see "Data Masking" below)
@@ -719,6 +719,8 @@ the summed per-slice total.
 
 With `FAZ_SKILLS_ENABLED=true`, one additional tool is registered: `fortianalyzer_skill(skill, params)` — a dispatcher for opinionated multi-tool orchestrations that return validated, versioned structured results (`schema_version` in every response). Off by default; no behavior change unless enabled.
 
+**Skills in `dispatch` and `dynamic` mode.** `FAZ_SKILLS_ENABLED=true` means "expose skills" in every mode. In `full` it registers the `fortianalyzer_skill` tool. In `dispatch` (the default) and `dynamic` it adds no tool: each skill becomes a catalogue operation `fortianalyzer_skill_<id>` (for example `fortianalyzer_skill_investigate_deep`) that `fortianalyzer_search` ranks, `fortianalyzer_describe` documents (the params schema, trimmed to stay under the 4,096-character text cap) and `fortianalyzer_read` runs through the same code path as `fortianalyzer_skill`, so masking and error envelopes are identical. A skill classified as write would be refused by `fortianalyzer_read` (`NOT_A_READ_OPERATION`) and run only through `fortianalyzer_write`; all current skills are reads. With the variable unset or false no skill entry exists in the catalogue.
+
 This is **Waves 1–3** of the skills roadmap — **16 skills**. Wave 3 adds behavioral analysis (`investigate_deep`, `hunt`) on top of two new UEBA `/stats` readers (`fortianalyzer_get_endpoint_stats`, `fortianalyzer_get_enduser_stats`) that supply estate-scale denominators; see [RFC #44](https://github.com/rstierli/fortianalyzer-mcp/issues/44). The 16, grouped by tier:
 
 | Skill | Tier | What it does |
@@ -998,7 +1000,7 @@ Unset, destructive tools are `deny` and creates and updates are `allow`. A denie
 
 Every tool is served as `fortianalyzer_<name>` (since 2.21.0, breaking). `faz_search` is now `fortianalyzer_search`, `find_fortianalyzer_tool` is `fortianalyzer_find_tool`; `docs/tool-rename-map.md` lists all old and new names.
 
-**Migrating to 2.20.0 (breaking).** The default `FAZ_TOOL_MODE` is now `dispatch` (5 tools) instead of `full` (75). To keep the previous behaviour set `FAZ_TOOL_MODE=full`. The skills layer (`FAZ_SKILLS_ENABLED`) works only in `full` mode.
+**Migrating to 2.20.0 (breaking).** The default `FAZ_TOOL_MODE` is now `dispatch` (5 tools) instead of `full` (75). To keep the previous behaviour set `FAZ_TOOL_MODE=full`. The skills layer (`FAZ_SKILLS_ENABLED`) works only in `full` mode. Since #21 the skills layer also works in `dispatch` and `dynamic` (as catalogue operations).
 
 ### Full Mode
 
@@ -1016,7 +1018,7 @@ Only discovery tools are loaded initially, reducing context usage by ~90%. Use `
 FAZ_TOOL_MODE=dynamic
 ```
 
-Note: the skills layer is not available in dynamic mode (beta limitation); `FAZ_SKILLS_ENABLED` is ignored there with a warning.
+Note: with `FAZ_SKILLS_ENABLED=true` each skill is a `fortianalyzer_skill_<id>` operation in the dynamic catalogue (`fortianalyzer_find_tool`, run with `fortianalyzer_execute_advanced_tool`).
 
 ### Dispatch Mode
 

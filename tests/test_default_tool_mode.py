@@ -54,8 +54,9 @@ def test_full_mode_still_serves_every_tool() -> None:
     )
 
 
-def test_skills_enabled_outside_full_mode_logs_one_warning() -> None:
+def test_skills_enabled_in_dispatch_mode_is_honoured_not_ignored() -> None:
     done = _run(FAZ_SKILLS_ENABLED="true")
     assert done.returncode == 0, done.stderr[-2000:]
-    warned = [ln for ln in done.stderr.splitlines() if "FAZ_SKILLS_ENABLED is ignored" in ln]
-    assert len(warned) == 1 and "FAZ_TOOL_MODE=full" in warned[0]
+    assert "ignored" not in done.stderr
+    said = [ln for ln in done.stderr.splitlines() if "fortianalyzer_skill_<id>" in ln]
+    assert len(said) == 1 and "dispatch catalogue" in said[0]

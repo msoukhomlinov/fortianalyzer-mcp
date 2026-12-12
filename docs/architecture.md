@@ -50,7 +50,7 @@ repo's `status:"error"` shape with `OP_NOT_ALLOWED`, `GATE_UNSUPPORTED`, `GATE_D
 ### Guide and skills (#3, PR 9)
 The server instructions are about 1.9 KB and carry the hard rules in the first 512 characters. Long guidance (tid
 families, filter grammar, projection, time ranges) is served by `fortianalyzer_guide` as static text: no argument lists skills,
-`skill` returns one, `section` one heading. `fortianalyzer_skill` (beta, `FAZ_SKILLS_ENABLED`) is a separate outcome dispatcher.
+`skill` returns one, `section` one heading. `fortianalyzer_skill` (beta, `FAZ_SKILLS_ENABLED`) is a separate outcome dispatcher. With `FAZ_SKILLS_ENABLED=true`, full mode serves it as that tool; dispatch and dynamic add no tool and put each skill in the catalogue as `fortianalyzer_skill_<id>` (category `skills`, effect from `SkillSpec.effect`, default read), run by the same `skills/runner.py` path as the tool, so a capability written once as a skill is reachable in all three modes. `fortianalyzer_describe` trims a params schema over 3,500 characters (prose first, then down to parameter names).
 
 ### Dispatch mode (#4, PR 10)
 Default `FAZ_TOOL_MODE=dispatch` (since 2.20.0): `fortianalyzer_search`, `fortianalyzer_describe`, `fortianalyzer_read`, `fortianalyzer_write`, `fortianalyzer_guide` over the same
@@ -95,7 +95,7 @@ APPROVED means the repository owner decided it in this epic. PENDING means it is
 | `fortianalyzer_update_incident` annotated UPDATES (allowed by default), reclassified from DESTRUCTIVE | DECIDED by the owner, 2026-12-12 |
 | Surface budget is checked locally (`uv run pytest tests/test_surface_budget.py` and the skill's `surface_audit.py` by hand), not gated by CI | PENDING |
 | Default `FAZ_TOOL_MODE` is `dispatch` (was `full`); decided by the owner, 2026-12-12 | APPROVED |
-| Dispatch mode ignores `FAZ_SKILLS_ENABLED` | PENDING |
+| Dispatch mode ignores `FAZ_SKILLS_ENABLED` | RESOLVED (#21): skills are catalogue operations when enabled |
 | Dynamic mode has 4 tools | PENDING |
 | No LLM-based evals; deterministic tests only | PENDING |
 | Write gate not tested against a real client | PENDING |
