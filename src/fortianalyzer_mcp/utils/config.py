@@ -467,6 +467,93 @@ class Settings(BaseSettings):
             raise ValueError("FAZ_ABUSE_BAND_MEDIUM must be less than FAZ_ABUSE_BAND_HIGH")
         return self
 
+    # vpn_health skill (#44). Policy, not fact: the operator sets them.
+    FAZ_VPN_WINDOW_HOURS: int = Field(
+        default=24,
+        ge=1,
+        le=720,
+        description="vpn_health: window length in hours when the call names none.",
+    )
+    FAZ_VPN_FLAP_TRANSITIONS: int = Field(
+        default=6,
+        ge=2,
+        le=1000,
+        description="vpn_health: a tunnel is flapping when its up/down transitions in the "
+        "window reach this count (6 is three down/up cycles).",
+    )
+    FAZ_VPN_LONG_DOWN_MINUTES: int = Field(
+        default=15,
+        ge=1,
+        le=10080,
+        description="vpn_health: a tunnel whose longest observed down period reaches this "
+        "many minutes is degraded even if it is up now.",
+    )
+    FAZ_VPN_FAILURE_COUNT: int = Field(
+        default=3,
+        ge=1,
+        le=100000,
+        description="vpn_health: negotiation, DPD and rekey failures in the window at or "
+        "above which a tunnel is degraded.",
+    )
+    FAZ_VPN_DIALUP_FAIL_RATE_PCT: int = Field(
+        default=50,
+        ge=1,
+        le=100,
+        description="vpn_health: dial-up failure rate (percent of attempts) at or above "
+        "which a dial-up row is degraded, once attempts reach FAZ_VPN_DIALUP_MIN_ATTEMPTS.",
+    )
+    FAZ_VPN_DIALUP_MIN_ATTEMPTS: int = Field(
+        default=10,
+        ge=1,
+        le=100000,
+        description="vpn_health: dial-up attempts (successes plus failures) below which the "
+        "failure rate is shown but not judged.",
+    )
+    FAZ_VPN_MAX_EVENT_ROWS: int = Field(
+        default=5000,
+        ge=1000,
+        le=50000,
+        description="vpn_health: most VPN event rows read per window (1000 per page). Over "
+        "it the result is a bounded sample and says so.",
+    )
+    FAZ_VPN_COMPARE_MIN_COUNT: int = Field(
+        default=30,
+        ge=1,
+        le=100000,
+        description="vpn_health comparison: transitions in both windows below this are "
+        "insufficient_data, never significant.",
+    )
+    FAZ_VPN_ADVPN_TUNNEL_PATTERNS: Annotated[list[str], NoDecode] = Field(
+        default_factory=list,
+        description="vpn_health: case-insensitive glob patterns (comma-separated, at most 50) "
+        "naming ADVPN shortcut tunnels, e.g. 'spoke*_shortcut*'. The logs carry no field "
+        "that marks a shortcut, so with none set no tunnel is reported as advpn-shortcut.",
+    )
+    FAZ_VPN_DIALUP_TUNNEL_PATTERNS: Annotated[list[str], NoDecode] = Field(
+        default_factory=list,
+        description="vpn_health: case-insensitive glob patterns (comma-separated, at most 50) "
+        "naming dial-up IPsec tunnels, for dial-up events that carry no user field.",
+    )
+
+    @field_validator(
+        "FAZ_VPN_ADVPN_TUNNEL_PATTERNS", "FAZ_VPN_DIALUP_TUNNEL_PATTERNS", mode="before"
+    )
+    @classmethod
+    def _split_vpn_patterns(cls, v: object) -> object:
+        if isinstance(v, str):
+            return [p.strip() for p in v.split(",") if p.strip()]
+        return v
+
+    @field_validator("FAZ_VPN_ADVPN_TUNNEL_PATTERNS", "FAZ_VPN_DIALUP_TUNNEL_PATTERNS")
+    @classmethod
+    def _check_vpn_patterns(cls, items: list[str], info: object) -> list[str]:
+        name = getattr(info, "field_name", "pattern list")
+        if len(items) > 50:
+            raise ValueError(f"{name} lists more than 50 patterns")
+        if any(len(i) > 100 for i in items):
+            raise ValueError(f"{name}: a pattern is longer than 100 characters")
+        return list(dict.fromkeys(i.lower() for i in items))
+
     @field_validator("FAZ_POSTURE_MIN_FOS")
     @classmethod
     def _check_posture_min_fos(cls, value: str) -> str:

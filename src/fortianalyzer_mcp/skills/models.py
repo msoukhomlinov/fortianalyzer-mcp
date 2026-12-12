@@ -2040,3 +2040,211 @@ class AbuseCandidatesResult(BaseModel):
     queries_max: int
     partial: bool
     warnings: list[str] = Field(default_factory=list)
+
+
+# --------------------------------------------------------------------- #
+# vpn_health (#44)                                                      #
+# --------------------------------------------------------------------- #
+
+VpnType = Literal["ipsec-site-to-site", "ipsec-dialup", "advpn-shortcut", "ssl", "unknown"]
+VpnTypeFilter = Literal["ipsec-site-to-site", "ipsec-dialup", "advpn-shortcut", "ssl"]
+VpnStatus = Literal["healthy", "degraded", "down", "unknown"]
+VpnCoverage = Literal["covered", "coverage_limited", "unmeasured"]
+VpnExactness = Literal["exact", "lower_bound", "bounded_sample"]
+
+
+class VpnHealthParams(BaseModel):
+    """Parameters for the ``vpn_health`` skill (one ADOM per call, read-only)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    adom: str | None = Field(default=None, description="One ADOM")
+    device: str | None = Field(
+        default=None, description="Scope: one device (name or serial); applied to every query"
+    )
+    window: str | None = Field(
+        default=None,
+        description="Explicit 'start|end' (FAZ-local). Not with last_hours or windows.",
+    )
+    last_hours: float | None = Field(
+        default=None,
+        gt=0,
+        le=720,
+        description="Relative window: the last N elapsed hours. Not with window or windows. "
+        "Default: FAZ_VPN_WINDOW_HOURS.",
+    )
+    windows: CompareWindowsSpec | None = Field(
+        default=None,
+        description="Comparison mode: the same before/after window spec as compare_windows. "
+        "Rows describe the after window and carry the before window and the stability "
+        "deltas. Not with window or last_hours.",
+    )
+    vpn_type: VpnTypeFilter | None = Field(
+        default=None,
+        description="Report only this VPN type. Applied after each event is classified, not "
+        "as a log filter: no event field is verified to select a type.",
+    )
+    top_n: int = Field(
+        default=10,
+        ge=1,
+        le=50,
+        description="Most rows listed per section (worst first). Counts cover every row.",
+    )
+    coverage_bucket_hours: float | None = Field(
+        default=None,
+        gt=0,
+        le=24,
+        description="Log coverage bucket (default 4; coarsened to fit the budget). A gap "
+        "shorter than one bucket is not seen.",
+    )
+    query_budget: int = Field(
+        default=60,
+        ge=12,
+        le=300,
+        description="Most FAZ calls for the whole run: field check, event pages, exact "
+        "totals and log coverage. Spent calls are reported; what did not fit is partial.",
+    )
+    timeout: int = Field(default=60, ge=5, le=300, description="Seconds allowed per FAZ call")
+
+
+class VpnReasonCount(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    reason: str
+    count: int
+
+
+class VpnUserCount(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    user: str
+    failures: int
+
+
+class VpnCompare(BaseModel):
+    """One row's before window, the after-minus-before deltas and the verdict."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    before: dict[str, Any]
+    delta_transitions: int | None
+    delta_flaps: int | None
+    delta_down_minutes: float | None
+    significance: CompareSignificance
+    trend: Literal["worsened", "improved", "no_significant_change", "unknown"]
+    notes: list[str] = Field(default_factory=list)
+
+
+class VpnTunnelRow(BaseModel):
+    """One tunnel on one device (site-to-site or ADVPN shortcut)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    devname: str
+    vpntunnel: str
+    vpn_type: VpnType
+    type_basis: str
+    status: VpnStatus
+    reason: str | None = None
+    coverage: VpnCoverage
+    exactness: VpnExactness
+    last_state: Literal["up", "down", "unknown"]
+    last_event_time: str | None = None
+    transitions: int
+    flap_count: int
+    flapping: bool | None
+    longest_down_minutes: float | None
+    longest_down_open: bool = False
+    down_minutes: float | None
+    dpd_timeouts: int
+    rekey_failures: int
+    phase1_failures: int
+    phase2_failures: int
+    unclassified_phase_failures: int
+    problem_events: int
+    failure_reasons: list[VpnReasonCount] = Field(default_factory=list)
+    remip: str | None = None
+    notes: list[str] = Field(default_factory=list)
+    compare: VpnCompare | None = None
+
+
+class VpnDialupRow(BaseModel):
+    """Dial-up IPsec on one device: users, sessions and failures."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    devname: str
+    vpn_type: VpnType = "ipsec-dialup"
+    status: VpnStatus
+    reason: str | None = None
+    coverage: VpnCoverage
+    exactness: VpnExactness
+    active_users: int
+    sessions: int
+    attempts: int
+    failures: int
+    failure_rate_pct: float | None
+    rate_judged: bool
+    top_failure_reasons: list[VpnReasonCount] = Field(default_factory=list)
+    top_failing_users: list[VpnUserCount] = Field(default_factory=list)
+    notes: list[str] = Field(default_factory=list)
+    compare: VpnCompare | None = None
+
+
+class VpnSslRow(BaseModel):
+    """Legacy SSL-VPN on one device: is it still in use?"""
+
+    model_config = ConfigDict(extra="forbid")
+
+    devname: str
+    vpn_type: VpnType = "ssl"
+    in_use: Literal["yes", "no", "unknown"]
+    reason: str | None = None
+    coverage: VpnCoverage
+    exactness: VpnExactness
+    sessions: int
+    active_users: int
+    login_failures: int
+    notes: list[str] = Field(default_factory=list)
+
+
+class VpnHealthResult(BaseModel):
+    """Output of ``vpn_health``.
+
+    ``overall`` is the worst status over every IPsec row (site-to-site, ADVPN shortcut and
+    dial-up) ordered down, degraded, unknown, healthy: unknown is never healthy. SSL-VPN
+    rows are legacy usage information and do not count. ``counts_total`` covers every row
+    measured; ``counts`` only those still listed after ``top_n`` and the result cap.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    adom: str
+    mode: Literal["single", "compare"]
+    windows: dict[str, Any]
+    scope: dict[str, Any]
+    thresholds: dict[str, Any]
+    definitions: dict[str, str]
+    rollup_rule: str
+    overall: VpnStatus
+    overall_known: VpnStatus
+    rows_measured: int
+    counts_total: dict[str, int]
+    counts: dict[str, int]
+    split: dict[str, int]
+    tunnels: list[VpnTunnelRow]
+    advpn_shortcuts: list[VpnTunnelRow]
+    dialup: list[VpnDialupRow]
+    ssl: list[VpnSslRow]
+    ssl_still_in_use: Literal["yes", "no", "unknown"]
+    ssl_devices_in_use: int
+    rows_trimmed: dict[str, int]
+    coverage: dict[str, Any]
+    exact_totals: list[dict[str, Any]]
+    unattributed_events: int
+    unverified: list[str]
+    summary: list[str]
+    queries_used: int
+    queries_max: int
+    partial: bool
+    warnings: list[str] = Field(default_factory=list)

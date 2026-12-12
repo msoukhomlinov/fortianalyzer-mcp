@@ -472,4 +472,59 @@ This skill writes nothing. Export to a block list is #30 (not built): it will ta
 candidates (high and medium, evidence attached) and leave the decision to a person.
 """,
     ),
+    "vpn-health": Skill(
+        "Find flapping or down IPsec tunnels and failing dial-up users from one ADOM's VPN event logs; read status, coverage and what is unverified.",
+        "Which tunnels flap, which are down, which dial-up users fail, did stability change after a change, is SSL-VPN still in use. Read-only.",
+        """\
+## Running it
+
+Run `vpn_health` (dispatch: `fortianalyzer_skill_vpn_health` through
+`fortianalyzer_read`; full mode: `fortianalyzer_skill` with skill `vpn_health`). One
+ADOM per call (`adom`), `device` optional. Window: `window` ("start|end") or
+`last_hours` (default FAZ_VPN_WINDOW_HOURS, 24), not both. Comparison: pass `windows`
+(the compare_windows spec: explicit before and after, around_change or same_weekday)
+instead; rows describe the after window and carry `compare` with the before counts,
+`delta_transitions`, `delta_flaps`, `delta_down_minutes`, `significance` and `trend`.
+Fewer than FAZ_VPN_COMPARE_MIN_COUNT events is `insufficient_data`, never significant.
+`vpn_type` keeps one type after classification (it is not a log filter). `top_n` lists
+the worst rows per section; counts and `overall` cover every row. `query_budget`
+(default 60) is enforced and reported as `queries_used/queries_max`.
+`coverage_bucket_hours` sets the gap check bucket: a gap shorter than a bucket is not
+seen.
+
+## Reading a row
+
+Every row names `vpn_type` (ipsec-site-to-site, ipsec-dialup, advpn-shortcut, ssl,
+unknown) and `type_basis`. Site-to-site is inferred (IPsec, no user, no pattern);
+ADVPN shortcuts and some dial-up tunnels are named only through the
+FAZ_VPN_ADVPN_TUNNEL_PATTERNS and FAZ_VPN_DIALUP_TUNNEL_PATTERNS settings.
+`tunnels` and `advpn_shortcuts` are separate lists; `dialup` is per device.
+`transitions` are up and down events with repeats of one state counted once;
+`flap_count` the downs; `flapping` means transitions reach FAZ_VPN_FLAP_TRANSITIONS.
+`longest_down_minutes` runs from a down to the next up, or to the window end
+(`longest_down_open`); a window that starts with an up does not count time before it,
+so read it as a lower bound. None means no state event, not zero.
+Dial-up rows give `active_users`, `sessions`, `failures`, `failure_rate_pct` and the
+top reasons; the rate is judged only from FAZ_VPN_DIALUP_MIN_ATTEMPTS attempts and
+counts log events, not distinct attempts.
+
+## Never read a gap as stable
+
+`coverage` is `covered`, `coverage_limited` (a gap in the device's traffic logs) or
+`unmeasured`. Such a device gets status `unknown`, `flapping` null and no flap or quiet
+finding; its counts are `lower_bound`. A bounded sample (`exactness`
+bounded_sample, a warning names it) reports counts as lower bounds and no state: narrow
+`device` or the window. `unknown` is never healthy; `overall` ranks down, degraded,
+unknown, healthy. SSL-VPN is legacy: `ssl_still_in_use` is yes on any SSL session and
+no only from an exact, covered read.
+
+## What is unverified
+
+`unverified` lists event fields the appliance did not report and the action, status,
+phase, DPD and rekey wording that no lab has confirmed (docs/probes/
+2026-12-vpn-event-fields-PLAN.md). `exact_totals` are `count_only` counts;
+`unmeasured_filter` means a field was not verified, so no count was asked. Usernames are
+masked with masking on; tunnel names are not and no enrichment provider is called.
+""",
+    ),
 }

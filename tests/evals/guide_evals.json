@@ -154,5 +154,27 @@
       "section": "Running it",
       "must_contain": ["discovery.bounded", "`/24` is refused"]
     }
+  ],
+  "vpn-health": [
+    {
+      "question": "Is a device with a log gap a stable tunnel, and what does a bounded sample report?",
+      "section": "Never read a gap as stable",
+      "must_contain": ["coverage_limited", "no flap or quiet", "bounded_sample"]
+    },
+    {
+      "question": "How is the longest down period measured when the window starts mid-down?",
+      "section": "Reading a row",
+      "must_contain": ["`longest_down_open`", "lower bound"]
+    },
+    {
+      "question": "How do I compare two windows and when is a change significant?",
+      "section": "Running it",
+      "must_contain": ["`windows`", "insufficient_data"]
+    },
+    {
+      "question": "What is not verified and are tunnel names masked?",
+      "section": "What is unverified",
+      "must_contain": ["`unmeasured_filter`", "tunnel names are not"]
+    }
   ]
 }

@@ -51,6 +51,7 @@ WAVE3_ANALYSIS_IDS = {
     "posture_health",
     "posture_security",
     "abuse_candidates",
+    "vpn_health",
 }
 REGISTERED_SKILL_IDS = (
     WAVE1_SKILL_IDS

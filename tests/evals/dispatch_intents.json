@@ -526,5 +526,41 @@
   "expected": [
    "fortianalyzer_skill_abuse_candidates"
   ]
+ },
+ {
+  "intent": "which IPsec tunnels are flapping on this customer",
+  "expected": [
+   "fortianalyzer_skill_vpn_health"
+  ]
+ },
+ {
+  "intent": "is any site-to-site VPN tunnel down and for how long",
+  "expected": [
+   "fortianalyzer_skill_vpn_health"
+  ]
+ },
+ {
+  "intent": "dial-up VPN users failing to connect, failure rate and reasons",
+  "expected": [
+   "fortianalyzer_skill_vpn_health"
+  ]
+ },
+ {
+  "intent": "did tunnel stability change after the ISP change, flaps and downtime before and after",
+  "expected": [
+   "fortianalyzer_skill_vpn_health"
+  ]
+ },
+ {
+  "intent": "is SSL-VPN still in use or have customers finished migrating to IPsec",
+  "expected": [
+   "fortianalyzer_skill_vpn_health"
+  ]
+ },
+ {
+  "intent": "phase 1 negotiation errors and DPD timeouts on ADVPN shortcut tunnels",
+  "expected": [
+   "fortianalyzer_skill_vpn_health"
+  ]
  }
 ]
