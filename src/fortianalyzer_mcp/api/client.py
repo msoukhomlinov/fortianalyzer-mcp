@@ -18,6 +18,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from pyFMG.fortimgr import FMGBaseException, FMGResponseNotFormedCorrect, FortiManager
 from requests import Response
 
+from fortianalyzer_mcp import adom_scope
 from fortianalyzer_mcp.utils.config import Settings
 from fortianalyzer_mcp.utils.errors import (
     APIError,
@@ -998,8 +999,18 @@ class FortiAnalyzerClient:
     # Raw Request for LogView APIs
     # =========================================================================
 
+    @staticmethod
+    def _scope(verb: str, url: str, kwargs: dict[str, Any]) -> None:
+        """The ADOM policy, applied to every request before anything is sent."""
+        try:
+            adom_scope.check_request(verb, url, kwargs)
+        except adom_scope.AdomNotAllowed as exc:
+            adom_scope.note_refusal(exc)
+            raise
+
     async def _raw_request(self, method: str, url: str, **kwargs: Any) -> Any:
         """Execute a raw LogView JSON-RPC request with transient-retry resilience."""
+        self._scope(method, url, kwargs)
 
         async def _factory() -> Any:
             return await self._raw_request_once(method, url, **kwargs)
@@ -1161,6 +1172,7 @@ class FortiAnalyzerClient:
 
     async def _generic_request(self, verb: str, url: str, **kwargs: Any) -> Any:
         """Run a standard pyfmg verb with bounded transient-retry resilience."""
+        self._scope(verb, url, kwargs)
 
         async def _factory() -> Any:
             fmg = self._ensure_connected()
@@ -1224,18 +1236,26 @@ class FortiAnalyzerClient:
         filter: list[Any] | None = None,
         loadsub: int = 0,
     ) -> list[dict[str, Any]]:
-        """List all ADOMs.
+        """List the ADOMs the operator policy permits (all of them when none is set).
 
-        FNDN: GET /dvmdb/adom
+        FNDN: GET /dvmdb/adom. The number the policy hid is left for the caller in
+        ``adom_scope.take_hidden``; their names never leave this method.
         """
         params: dict[str, Any] = {"loadsub": loadsub}
+        scoped = adom_scope.active()
         if fields:
-            params["fields"] = fields
+            # the policy cannot filter a row it cannot name
+            params["fields"] = [*fields, "name"] if scoped and "name" not in fields else fields
         if filter:
             params["filter"] = filter
 
         result = await self.get("/dvmdb/adom", **params)
-        return result if isinstance(result, list) else [result] if result else []
+        rows = result if isinstance(result, list) else [result] if result else []
+        rows, hidden = adom_scope.filter_rows(rows)
+        adom_scope.note_hidden(hidden)
+        if scoped and fields and "name" not in fields:
+            rows = [{k: v for k, v in r.items() if k != "name"} for r in rows]
+        return rows
 
     async def get_adom(self, name: str, loadsub: int = 0) -> dict[str, Any]:
         """Get specific ADOM.

@@ -47,6 +47,14 @@ and skills share one guard. Each call resolves to allow, gate or deny from `FAZ_
 caller cannot be asked the answer is `GATE_UNSUPPORTED`. A malformed policy stops the server at start. Refusals use the
 repo's `status:"error"` shape with `OP_NOT_ALLOWED`, `GATE_UNSUPPORTED`, `GATE_DECLINED` and `next:"stop"`.
 
+### ADOM scope (#18)
+`adom_scope.py` holds the one policy (`FAZ_ALLOWED_ADOMS`, `FAZ_DENIED_ADOMS`, exact and case-sensitive, deny wins) and
+applies it in two places every call passes: a `mcp.tool` wrapper installed between masking and the write policy (so
+arguments are unmasked and a refusal precedes any preview or confirmation) and `FortiAnalyzerClient._generic_request` /
+`_raw_request` (every URL and every `adom` in a request body, before anything is sent). `run_skill` checks a skill's own
+ADOM first. A refusal found by the client inside a tool or skill is recorded for the call and replaces its result.
+The per-tool and per-skill audit, with residual gaps, is `docs/adom-scoping.md`; a test fails when a tool is missing from it.
+
 ### Result size cap (#14)
 `result_cap.py` wraps `mcp.tool` as the outermost layer (installed before masking), so every registered tool, including
 the dispatch and dynamic meta-tools that run catalogue tools and skills, is measured once, on the final answer after

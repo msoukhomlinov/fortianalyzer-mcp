@@ -261,6 +261,10 @@ LOG_LEVEL=INFO  # DEBUG for troubleshooting
 # Write policy (see "Write policy" below): destructive tools are denied by default
 # FAZ_READ_ONLY=false
 # FAZ_WRITE_POLICY=destructive:allow
+
+# ADOM scope (see "ADOM scope" below): unset or * means no restriction
+# FAZ_ALLOWED_ADOMS=root,customer_a
+# FAZ_DENIED_ADOMS=customer_b
 ```
 
 ### Generating an API Token
@@ -1124,6 +1128,17 @@ Every tool that changes FortiAnalyzer (14 of them, the ones annotated `CREATES`,
 | `FAZ_WRITE_POLICY` (default unset) | `pattern:mode,...`. Pattern: `*`, a category (`creates`, `updates`, `destructive`) or a tool name. Mode: `allow`, `gate`, `deny`. The most specific rule wins (tool, then category, then `*`). |
 
 Unset, destructive tools are `deny` and creates and updates are `allow`. A denied call answers `OP_NOT_ALLOWED` and sends nothing to FortiAnalyzer. A `gate` call asks the person once through MCP form elicitation; a caller that cannot be asked answers `GATE_UNSUPPORTED`, a refusal `GATE_DECLINED`, and nothing is sent either way. The server never asks on its own. Pass `preview=true` to any write tool to get a structured preview of the change (nothing is applied).
+
+## ADOM scope
+
+An operator allowlist and denylist of ADOMs, enforced in code for every mode (full, dynamic, dispatch) and for skills, including the requests a skill builds itself. It adds no tool and no schema.
+
+| Variable | Meaning |
+|---|---|
+| `FAZ_ALLOWED_ADOMS` (default unset) | Comma-separated ADOM names. Unset or `*`: no restriction (today's behaviour). Anything else: only these ADOMs. |
+| `FAZ_DENIED_ADOMS` (default unset) | Comma-separated ADOM names that are refused even when allowed. Deny wins. |
+
+Names are matched exactly and case-sensitively, as the FortiAnalyzer API does: `Acme` and `acme` are two ADOMs and the server never folds case. Names are stripped; an empty entry, `*` mixed with names, or a name that is not 1-64 letters, digits, `_` or `-` stops the server at start. A call whose ADOM is not permitted answers `ADOM_NOT_ALLOWED` (naming the ADOM asked for and the setting that refused it, never the permitted list) and sends nothing to FortiAnalyzer. A call with no `adom` is checked against the default ADOM (`DEFAULT_ADOM`) it would use. `fortianalyzer_list_adoms` returns only permitted ADOMs and reports `adoms_hidden_by_policy`, a count. A write is refused before its preview or confirmation. **Global-endpoint caveat:** while a policy is set, tools that name no ADOM and are not tenant data cannot be shown to stay in scope and are refused: the task tools (`fortianalyzer_get_task`, `fortianalyzer_list_tasks`, `fortianalyzer_wait_for_task`), the capture-file tools (`fortianalyzer_get_pcap_file`, `fortianalyzer_download_pcap_by_url`, `fortianalyzer_get_pcap_by_session`, `fortianalyzer_search_and_download_pcaps`: the download call carries no ADOM, even when the tool is given one) and `fortianalyzer_update_api_ratelimit`. Appliance-level reads (status, HA, licence state, rate-limit settings) stay available. The policy limits this server, not the API token. The per-tool audit is `docs/adom-scoping.md`.
 
 **Migrating to 2.19.0 (breaking).** `fortianalyzer_delete_device`, `fortianalyzer_delete_devices_bulk`, `fortianalyzer_update_api_ratelimit` and `fortianalyzer_cancel_log_search` were open before and are denied now. To keep the old behaviour set `FAZ_WRITE_POLICY=destructive:allow`; to allow one tool, `FAZ_WRITE_POLICY=fortianalyzer_delete_device:allow`; for read-only analysts `FAZ_READ_ONLY=true`. Unattended callers (cron, workflow engines) should use `allow` or `deny` only, never `gate`.
 

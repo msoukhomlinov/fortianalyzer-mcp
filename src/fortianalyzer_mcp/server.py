@@ -17,7 +17,7 @@ from mcp.server.transport_security import TransportSecuritySettings
 from pydantic import BaseModel, Field
 from pydantic import ValidationError as PydanticValidationError
 
-from fortianalyzer_mcp import __version__
+from fortianalyzer_mcp import __version__, adom_scope
 from fortianalyzer_mcp.api.client import FortiAnalyzerClient
 from fortianalyzer_mcp.guide import faz_guide_result
 from fortianalyzer_mcp.instructions import build_instructions
@@ -147,6 +147,13 @@ if settings.MASKING_ENABLED:
 # per-parameter schema descriptions (see param_docs.py).
 install_param_docs(mcp)
 
+# ADOM scope: refuses a call whose ADOM the operator policy does not permit, inside
+# masking (arguments are unmasked) and outside the write policy (a refusal precedes
+# a preview or a confirmation prompt). Must precede the tool imports.
+adom_scope.install_adom_scope(mcp)
+if adom_scope.active():
+    logger.info(adom_scope.describe_policy(names=True))
+
 
 # Write policy: guards every CREATES/UPDATES/DESTRUCTIVE tool at registration,
 # inside the masking wrapper, so full mode, fortianalyzer_execute_advanced_tool and the
@@ -169,7 +176,8 @@ def health_check() -> str:
         tool_info = "search/describe/read/write meta-tools"
     else:
         tool_info = "Discovery tools + dynamic execution"
-    return f"FortiAnalyzer MCP Server is healthy (mode: {mode}, {tool_info})"
+    scope = f"; {adom_scope.describe_policy()}" if adom_scope.active() else ""
+    return f"FortiAnalyzer MCP Server is healthy (mode: {mode}, {tool_info}{scope})"
 
 
 def _coerce_model_list(

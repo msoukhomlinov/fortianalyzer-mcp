@@ -12,6 +12,7 @@ from typing import Any
 
 from pydantic import ValidationError
 
+from fortianalyzer_mcp import adom_scope
 from fortianalyzer_mcp.skills.catalog import SKILLS
 from fortianalyzer_mcp.skills.handlers import SkillExecutionError, SkillParamError
 from fortianalyzer_mcp.skills.models import SCHEMA_VERSION
@@ -78,7 +79,30 @@ def _refusal(exc: ValidationError) -> str:
 async def run_skill(
     skill: str, params: dict[str, Any] | None, operation: str = "fortianalyzer_skill"
 ) -> dict[str, Any]:
-    """Validate, run and envelope one skill; ``operation`` names the caller in errors."""
+    """Run one skill under the ADOM policy; ``operation`` names the caller in errors.
+
+    The skill's ADOM (its ``adom``, else the configured default) is checked before
+    anything runs, and a refusal the client raises from inside the skill replaces
+    the skill's own result, so a skill never reports success on partial data.
+    """
+    if not adom_scope.active():
+        return await _run_skill(skill, params, operation)
+    with adom_scope.scope_call() as holder:
+        adom = (params or {}).get("adom") if isinstance(params, dict) else None
+        if adom is None or (isinstance(adom, str) and not adom.strip()):
+            from fortianalyzer_mcp.utils.validation import get_default_adom
+
+            adom = get_default_adom()
+        try:
+            adom_scope.check(adom.strip() if isinstance(adom, str) else adom)
+        except adom_scope.AdomNotAllowed as exc:
+            adom_scope.note_refusal(exc)
+        result = await _run_skill(skill, params, operation) if holder["refusal"] is None else None
+        return adom_scope.settle(holder, result, operation, skill=skill)  # type: ignore[no-any-return]
+
+
+async def _run_skill(skill: str, params: dict[str, Any] | None, operation: str) -> dict[str, Any]:
+    """Validate, run and envelope one skill."""
     spec = SKILLS.get(skill)
     if spec is None:
         return error_response(
