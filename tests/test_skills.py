@@ -52,6 +52,7 @@ WAVE3_ANALYSIS_IDS = {
     "compare_windows",
     "posture_health",
     "posture_security",
+    "policy_hygiene",
     "abuse_candidates",
     "vpn_health",
     "auth_anomalies",

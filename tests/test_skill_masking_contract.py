@@ -85,6 +85,9 @@ def _string_fields(model: type[BaseModel]) -> set[str]:
 #: cannot carry an identifier; the test below is what forces that decision to
 #: be made rather than defaulted into.
 NON_IDENTIFIER_STRINGS = {
+    "recent",  # absolute window timestamps
+    "service",  # traffic service label
+    "vdom",  # clear routing scope, like adom (masking.fields)
     # verdict / classification enums
     "verdict",
     "reputation",
