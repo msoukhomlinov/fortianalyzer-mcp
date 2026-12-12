@@ -73,8 +73,9 @@ def _read_range_file(setting: str, path: str) -> list[str]:
 
     Read once, when the settings load. Every failure names the setting, the file and the line.
     """
-    import ipaddress
     from pathlib import Path
+
+    from fortianalyzer_mcp.utils.ipcanon import parse_network
 
     if not path:
         raise ValueError(f"{setting}: '@' must be followed by a file path")
@@ -95,7 +96,7 @@ def _read_range_file(setting: str, path: str) -> list[str]:
         if not entry:
             continue
         try:
-            out.append(str(ipaddress.ip_network(entry, strict=False)))
+            out.append(str(parse_network(entry)))
         except ValueError as exc:
             raise ValueError(
                 f"{setting}: {path} line {n}: {entry!r} is not an IP address or CIDR"
@@ -492,7 +493,7 @@ class Settings(BaseSettings):
     )
     @classmethod
     def _check_abuse_ranges(cls, items: list[str], info: object) -> list[str]:
-        import ipaddress
+        from fortianalyzer_mcp.utils.ipcanon import parse_network
 
         name = getattr(info, "field_name", "range list")
         if len(items) > 500:
@@ -503,7 +504,7 @@ class Settings(BaseSettings):
                 out += _read_range_file(name, item[1:].strip())
                 continue
             try:
-                out.append(str(ipaddress.ip_network(item, strict=False)))
+                out.append(str(parse_network(item)))
             except ValueError as exc:
                 raise ValueError(f"{name}: {item!r} is not an IP address or CIDR") from exc
         out = list(dict.fromkeys(out))
@@ -701,14 +702,14 @@ class Settings(BaseSettings):
     @field_validator("FAZ_AUTH_MGMT_RANGES")
     @classmethod
     def _check_auth_ranges(cls, items: list[str]) -> list[str]:
-        import ipaddress
+        from fortianalyzer_mcp.utils.ipcanon import parse_network
 
         if len(items) > 100:
             raise ValueError("FAZ_AUTH_MGMT_RANGES lists more than 100 entries")
         out: list[str] = []
         for item in items:
             try:
-                out.append(str(ipaddress.ip_network(item, strict=False)))
+                out.append(str(parse_network(item)))
             except ValueError as exc:
                 raise ValueError(
                     f"FAZ_AUTH_MGMT_RANGES: {item!r} is not an IP address or CIDR"

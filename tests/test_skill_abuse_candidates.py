@@ -400,8 +400,8 @@ async def test_the_callers_exclude_is_validated_and_reported(faz) -> None:
 async def test_an_unparsable_source_is_excluded_not_ranked(faz) -> None:
     faz.rows = [*faz.rows, *many(80, START + 50, "not-an-ip")]
     res = await run()
-    assert excl(res, "not-an-ip")["reason"] == "unparsable"
-    assert "not-an-ip" not in ips(res)
+    assert excl(res, "<unparsable>")["reason"] == "unparsable"  # never echoed back
+    assert "not-an-ip" not in json.dumps(res) and "not-an-ip" not in ips(res)
 
 
 class FakeCdn:

@@ -71,6 +71,7 @@ from fortianalyzer_mcp.skills.posture_security import (
 )
 from fortianalyzer_mcp.skills.posture_security import _window as _resolve_window
 from fortianalyzer_mcp.utils.comparison_windows import is_unambiguous
+from fortianalyzer_mcp.utils.ipcanon import parse_address, parse_network, safe_text
 from fortianalyzer_mcp.utils.log_clock import _instant
 from fortianalyzer_mcp.utils.log_coverage import CoverageReport, log_coverage
 from fortianalyzer_mcp.utils.responses import redact
@@ -185,7 +186,7 @@ def _unwrap(ip: Any) -> Any:
 
 def _parse(value: Any) -> Any | None:
     try:
-        return ipaddress.ip_address(str(value).strip())
+        return parse_address(value)
     except ValueError:
         return None
 
@@ -212,7 +213,7 @@ class Nets:
     """A list of addresses and CIDRs; ``hit`` says whether an address is inside one."""
 
     def __init__(self, items: list[str]) -> None:
-        self.nets = [ipaddress.ip_network(i, strict=False) for i in items]
+        self.nets = [parse_network(i) for i in items]
 
     def __len__(self) -> int:
         return len(self.nets)
@@ -800,7 +801,7 @@ def _validate_exclude(items: list[str]) -> Nets:
     out = []
     for i, raw in enumerate(items):
         try:
-            out.append(str(ipaddress.ip_network(raw.strip(), strict=False)))
+            out.append(str(parse_network(raw)))
         except ValueError as exc:
             raise SkillParamError(f"exclude[{i}] is not an IP address or CIDR") from exc
     return Nets(out)
@@ -810,7 +811,7 @@ def _validate_sources(items: list[str]) -> set[str]:
     out = set()
     for i, raw in enumerate(items):
         try:
-            out.add(str(ipaddress.ip_address(raw.strip())))
+            out.add(str(parse_address(raw)))
         except ValueError as exc:
             raise SkillParamError(f"sources[{i}] is not an IP address") from exc
     return out
@@ -931,7 +932,12 @@ async def run_abuse_candidates(params: AbuseCandidatesParams) -> AbuseCandidates
             survivors.append((ip, hits))
         else:
             excluded.append(
-                AbuseExcluded(srcip=ip, reason=why[0], detail=why[1], denied_rows_sampled=hits)
+                AbuseExcluded(
+                    srcip=safe_text(ip),  # an unparsable value is never echoed back
+                    reason=why[0],
+                    detail=why[1],
+                    denied_rows_sampled=hits,
+                )
             )
     if rules.failed_providers:
         warnings.append(

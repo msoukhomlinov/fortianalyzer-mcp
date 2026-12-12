@@ -28,6 +28,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from fortianalyzer_mcp.skills.models import AbuseCandidate, AbuseCandidatesResult
+from fortianalyzer_mcp.utils.ipcanon import parse_address
 
 STATEMENT = "review before applying; nothing was applied"
 FORMATS = ("list", "feed", "fortios_cli", "csv")
@@ -80,6 +81,23 @@ def evidence(c: AbuseCandidate) -> str:
     return "; ".join(parts)
 
 
+#: Final output gate: what may be written as an address or CIDR, and as an object name.
+ENTRY_RE = re.compile(
+    r"(?:[0-9]{1,3}(?:\.[0-9]{1,3}){3}(?:/[0-9]{1,2})?|[0-9a-f:]{2,39}(?:/[0-9]{1,3})?)"
+)
+NAME_RE = re.compile(rf"[A-Za-z0-9][A-Za-z0-9_-]{{0,{PREFIX_MAX - 1}}}")
+
+
+def _gate(e: Entry, omitted: dict[str, int]) -> bool:
+    """True when the entry's text is a plain address or CIDR; else it is counted, not written."""
+    if ENTRY_RE.fullmatch(e.text) and ENTRY_RE.fullmatch(
+        f"{e.net.network_address}/{e.net.prefixlen}"
+    ):
+        return True
+    omitted["invalid"] += 1
+    return False
+
+
 class Entry:
     """One exported line: a host or an aggregate, and the candidates behind it."""
 
@@ -124,6 +142,12 @@ def _aggregate(entries: list[Entry]) -> tuple[list[Entry], int]:
     return out, len(full)
 
 
+def _cell(text: str) -> str:
+    """A csv cell without control characters, and never starting like a spreadsheet formula."""
+    text = re.sub(r"[\x00-\x1f\x7f\u2028\u2029]+", " ", text).strip()
+    return "'" + text if text[:1] in ("=", "+", "-", "@") else text
+
+
 def _csv(entries: list[Entry], adom: str) -> list[str]:
     buf = io.StringIO()
     w = csv.writer(buf, lineterminator="\n")
@@ -131,7 +155,9 @@ def _csv(entries: list[Entry], adom: str) -> list[str]:
     for e in entries:
         c = e.members[0]
         first, last = _seen(c)
-        w.writerow([e.text, f"{c.score:g}", c.band, first, last, adom, " | ".join(c.reasons)])
+        w.writerow(
+            [e.text, f"{c.score:g}", c.band, first, last, adom, _cell(" | ".join(c.reasons))]
+        )
     return buf.getvalue().rstrip("\n").split("\n")
 
 
@@ -193,17 +219,24 @@ def build_export(
         raise ValueError("now must be timezone-aware")
     now = now.astimezone(UTC)
     used_prefix = safe_prefix(prefix)
-    omitted = {"below_confidence": 0, "excluded": 0, "duplicate": 0}
+    if not NAME_RE.fullmatch(used_prefix):  # cannot happen after safe_prefix; fail closed
+        used_prefix = DEFAULT_PREFIX
+    omitted = {"below_confidence": 0, "excluded": 0, "duplicate": 0, "invalid": 0}
     seen_ips: set[str] = set()
     entries: list[Entry] = []
     for c in result.candidates:
         if BAND_RANK[c.band] > BAND_RANK[min_confidence]:
             omitted["below_confidence"] += 1
             continue
-        if rules.reason(c.srcip) is not None:  # the scoring engine, asked again
+        try:
+            addr = parse_address(c.srcip)  # rebuilt from the integer: input text is never echoed
+        except ValueError:
+            omitted["invalid"] += 1
+            continue
+        if rules.reason(str(addr)) is not None:  # the scoring engine, asked again
             omitted["excluded"] += 1
             continue
-        net = ipaddress.ip_network(c.srcip, strict=False)
+        net = ipaddress.ip_network(f"{addr}/{addr.max_prefixlen}")
         if str(net) in seen_ips:
             omitted["duplicate"] += 1
             continue
@@ -212,6 +245,7 @@ def build_export(
     aggregated = 0
     if aggregate == "/24" and fmt != "csv":  # csv keeps per-address evidence
         entries, aggregated = _aggregate(entries)
+    entries = [e for e in entries if _gate(e, omitted)]  # the last check before any text
 
     base: dict[str, Any] = {
         "format": fmt,
@@ -246,7 +280,7 @@ def build_export(
         f"window: {w.get('start')} to {w.get('end')} (FAZ-local, timezone {w.get('timezone')})",
         f"confidence: {min_confidence} and above; entries: {len(entries)}; omitted: "
         f"{omitted['below_confidence']} below confidence, {omitted['excluded']} excluded, "
-        f"{omitted['duplicate']} duplicate",
+        f"{omitted['duplicate']} duplicate, {omitted['invalid']} invalid",
     ]
     if result.partial:
         header.append(

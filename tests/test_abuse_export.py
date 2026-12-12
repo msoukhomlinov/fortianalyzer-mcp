@@ -158,7 +158,9 @@ def test_an_address_in_any_exclusion_list_is_dropped_and_counted(setting: str) -
     for fmt in ex.FORMATS:
         out = render([candidate("9.9.9.9"), candidate("8.8.4.4")], rules, fmt=fmt)
         assert "9.9.9.9" not in out["export_text"] and "8.8.4.4" in out["export_text"]
-        assert out["omitted"] == {"below_confidence": 0, "excluded": 1, "duplicate": 0}
+        assert out["omitted"] == {
+            "below_confidence": 0, "excluded": 1, "duplicate": 0, "invalid": 0,
+        }  # fmt: skip
 
 
 def test_the_caller_exclude_list_is_part_of_the_same_engine() -> None:
