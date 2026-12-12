@@ -1077,7 +1077,11 @@ def run_http() -> None:
                 await self.app(scope, receive, send)
                 return
 
-            audit.bind_caller(scope.get("headers", []), settings.FAZ_AUDIT_IDENTITY_HEADER)
+            audit.bind_caller(
+                scope.get("headers", []),
+                settings.FAZ_AUDIT_IDENTITY_HEADER,
+                settings.FAZ_AUDIT_TRUST_IDENTITY_HEADER,
+            )
 
             # No token => unauthenticated mode. run_http() only reaches here when
             # the operator explicitly set MCP_ALLOW_NO_AUTH=true (otherwise it
@@ -1116,6 +1120,7 @@ def run_http() -> None:
                 await response(scope, receive, send)
                 return
 
+            audit.bind_principal(auth_value)  # accepted by this server: not a claim
             await self.app(scope, receive, send)
 
     # Health check endpoint

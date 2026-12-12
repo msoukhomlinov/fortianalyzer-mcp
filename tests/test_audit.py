@@ -117,6 +117,7 @@ def test_defaults_are_off() -> None:
         ({"FAZ_AUDIT_LOG": "stdout", "MCP_SERVER_MODE": "stdio"}, "stdio protocol"),
         ({"FAZ_AUDIT_LOG": "/tmp"}, "is a directory"),
         ({"FAZ_AUDIT_IDENTITY_HEADER": "bad header"}, "header name"),
+        ({"FAZ_AUDIT_TRUST_IDENTITY_HEADER": True}, "needs FAZ_AUDIT_IDENTITY_HEADER"),
     ],
 )
 def test_settings_are_validated(kwargs: dict[str, Any], message: str) -> None:
@@ -240,7 +241,10 @@ async def test_record_shape_and_response_join(log: Path) -> None:
     assert rec["server_version"] == __version__ and rec["mode"] == "full"
     assert rec["tool"] == "fortianalyzer_get_thing" and rec["effect"] == "read"
     assert rec["adom"] == "acme" and rec["outcome"] == "ok" and rec["code"] is None
-    assert rec["caller"] == {"identity": "unknown"} and rec["transport"] == "unknown"
+    assert (
+        rec["caller"] == {"principal": "none", "claimed_identity": None, "identity_trust": "none"}
+        and rec["transport"] == "unknown"
+    )
     assert rec["queries_used"] == 0  # a measured zero is kept, not treated as missing
     assert rec["result_bytes"] > 0 and rec["cap_applied"] is False
     assert isinstance(rec["duration_ms"], int) and rec["duration_ms"] >= 0
@@ -271,21 +275,111 @@ async def test_a_sync_tool_is_audited_too(log: Path) -> None:
     assert out["audit_id"] == rec["audit_id"] and rec["tool"] == "fortianalyzer_guide"
 
 
-async def test_identity_is_what_the_transport_delivered(log: Path) -> None:
+async def caller_of(log: Path, headers: list[tuple[bytes, bytes]], trust: bool = False) -> Any:
     server = build(log)
 
     @server.tool(annotations=READ_ONLY)
     async def get_thing() -> dict[str, Any]:
         return {"status": "success"}
 
-    audit.bind_caller([(b"x-user", b"alice\x00\n@msp"), (b"other", b"z")], "X-User")
+    audit.bind_caller(headers, "X-User", trust)
     await get_thing()
-    audit.bind_caller([(b"other", b"z")], "X-User")
-    await get_thing()
-    audit.bind_caller([(b"x-user", b"nope")], "")  # no header configured: nothing is read
-    await get_thing()
-    ids = [r["caller"]["identity"] for r in records(log)]
-    assert ids == ["alice??@msp", "unknown", "unknown"]
+    return records(log)[-1]["caller"]
+
+
+async def test_a_header_identity_is_claimed_and_unverified_by_default(log: Path) -> None:
+    caller = await caller_of(log, [(b"x-user", b"alice@msp"), (b"other", b"z")])
+    assert caller == {
+        "principal": "none",
+        "claimed_identity": "alice@msp",
+        "identity_trust": "unverified",
+    }
+
+
+async def test_the_operator_can_assert_a_gateway_sets_the_header(log: Path) -> None:
+    caller = await caller_of(log, [(b"x-user", b"alice@msp")], trust=True)
+    assert caller["identity_trust"] == "gateway" and caller["claimed_identity"] == "alice@msp"
+
+
+async def test_no_header_is_no_claim_and_an_unconfigured_header_is_never_read(log: Path) -> None:
+    caller = await caller_of(log, [(b"other", b"z")])
+    assert caller["claimed_identity"] is None and caller["identity_trust"] == "none"
+    audit.bind_caller([(b"x-user", b"nope")], "")
+    assert audit.CALLER.get() is None
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        b'alice\nX\n{"audit_id":"forged","outcome":"ok"}',
+        b'x","identity_trust":"gateway","principal":"token:forged',
+        b"nul\x00byte\r\n\x1b[31m",
+        b"A" * 5000,
+        "caf\u00e9 \u202e evil".encode(),
+    ],
+)
+async def test_a_claimed_identity_cannot_forge_or_split_a_line(log: Path, payload: bytes) -> None:
+    caller = await caller_of(log, [(b"x-user", payload)])
+    assert len(caller["claimed_identity"]) <= 128 and caller["identity_trust"] == "unverified"
+    assert caller["principal"] == "none"  # a claim cannot reach the server-derived field
+    raw = log.read_text()
+    assert len(raw.splitlines()) == 1
+    assert json.loads(raw)["audit_id"] != "forged" and json.loads(raw)["phase"] == "final"
+    assert all(" " <= c <= "~" for c in caller["claimed_identity"])
+
+
+def test_the_principal_is_a_fingerprint_never_the_credential() -> None:
+    audit.bind_caller([], "")
+    assert audit.PRINCIPAL.get() == "none"
+    audit.bind_principal(b"Bearer tok_SENTINEL_0123")
+    principal = audit.PRINCIPAL.get()
+    assert principal.startswith("token:") and len(principal) == len("token:") + 12
+    assert "SENTINEL" not in principal and "tok_" not in principal
+    audit.bind_principal(b"Bearer other")
+    assert audit.PRINCIPAL.get() != principal
+
+
+def run_auth_middleware(
+    monkeypatch: pytest.MonkeyPatch, token: str | None, auth: bytes | None
+) -> Any:
+    """What the HTTP middleware leaves for the app behind it, for one request."""
+    import uvicorn
+
+    import fortianalyzer_mcp.server as server
+
+    monkeypatch.setattr(server.settings, "MCP_AUTH_TOKEN", token)
+    monkeypatch.setattr(server.settings, "MCP_ALLOW_NO_AUTH", True)
+    monkeypatch.setattr(server.settings, "FAZ_AUDIT_IDENTITY_HEADER", "X-User")
+    captured: dict[str, Any] = {}
+    monkeypatch.setattr(uvicorn, "run", lambda app, **kw: captured.update(app=app))
+    server.run_http()
+    cls = captured["app"].user_middleware[0].cls
+    seen: list[Any] = []
+
+    async def inner(scope: Any, receive: Any, send: Any) -> None:
+        seen.append((audit.CALLER.get(), audit.PRINCIPAL.get()))
+
+    async def send(_message: Any) -> None:
+        return None
+
+    async def receive() -> dict[str, Any]:
+        return {"type": "http.disconnect"}
+
+    headers = [(b"x-user", b"mallory")] + ([(b"authorization", auth)] if auth else [])
+    scope = {"type": "http", "path": "/mcp", "headers": headers}
+    asyncio.run(cls(inner)(scope, receive, send))
+    return seen
+
+
+def test_the_middleware_derives_a_principal_only_from_an_accepted_token(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    ((claim, principal),) = run_auth_middleware(monkeypatch, "secret-token", b"Bearer secret-token")
+    assert claim == ("mallory", "unverified") and principal.startswith("token:")
+    assert "secret-token" not in principal
+    assert run_auth_middleware(monkeypatch, "secret-token", b"Bearer wrong") == []  # refused
+    ((claim, principal),) = run_auth_middleware(monkeypatch, None, None)
+    assert principal == "none" and claim == ("mallory", "unverified")  # no auth: nothing verified
 
 
 async def test_one_record_per_outermost_call(log: Path) -> None:

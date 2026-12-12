@@ -263,6 +263,7 @@ LOG_LEVEL=INFO  # DEBUG for troubleshooting
 # FAZ_AUDIT_LOG_MAX_BYTES=10485760
 # FAZ_AUDIT_LOG_BACKUPS=5
 # FAZ_AUDIT_IDENTITY_HEADER=
+# FAZ_AUDIT_TRUST_IDENTITY_HEADER=false
 # FAZ_AUDIT_REQUIRED_FOR_WRITES=false
 
 # Write policy (see "Write policy" below): destructive tools are denied by default
@@ -1175,7 +1176,7 @@ Every tool is served as `fortianalyzer_<name>` (since 2.21.0, breaking). `faz_se
 
 ### Audit log
 
-`FAZ_AUDIT_LOG` (unset = off, and every output is unchanged) takes `stderr`, `stdout` (HTTP only) or a file path and writes one JSON line per tool call in every mode, covering tools, skills and fan-outs once per outermost call: `audit_id`, UTC time, tool, skill or operation, mode, effect, ADOM, outcome and stable error code, write-policy decision (allow, gate, deny; preview or apply), duration, result size, and a strict-allowlist argument summary (names, booleans, budget numbers, string lengths). It never logs results, filters, string values, tokens, credentials or error text. With it on, every response carries a top-level `audit_id` that matches one line of the log. Files rotate at `FAZ_AUDIT_LOG_MAX_BYTES` (10 MiB) keeping `FAZ_AUDIT_LOG_BACKUPS` (5); `FAZ_AUDIT_IDENTITY_HEADER` records a gateway's caller header; a failing sink never breaks a read, and with `FAZ_AUDIT_REQUIRED_FOR_WRITES=true` a write whose intent record cannot be written is refused (`AUDIT_UNAVAILABLE`). ADOM names are recorded in the clear (the audit trail needs the tenant): keep the file confidential. Fields, privacy rules and retention: `docs/audit.md`.
+`FAZ_AUDIT_LOG` (unset = off, and every output is unchanged) takes `stderr`, `stdout` (HTTP only) or a file path and writes one JSON line per tool call in every mode, covering tools, skills and fan-outs once per outermost call: `audit_id`, UTC time, tool, skill or operation, mode, effect, ADOM, outcome and stable error code, write-policy decision (allow, gate, deny; preview or apply), duration, result size, and a strict-allowlist argument summary (names, booleans, budget numbers, string lengths). It never logs results, filters, string values, tokens, credentials or error text. With it on, every response carries a top-level `audit_id` that matches one line of the log. Files rotate at `FAZ_AUDIT_LOG_MAX_BYTES` (10 MiB) keeping `FAZ_AUDIT_LOG_BACKUPS` (5); each record carries a server-derived `principal` (a fingerprint of the accepted bearer token, or `none`) and a header-derived `claimed_identity` from `FAZ_AUDIT_IDENTITY_HEADER` that is `unverified` unless `FAZ_AUDIT_TRUST_IDENTITY_HEADER=true` asserts a gateway sets it; a failing sink never breaks a read, and with `FAZ_AUDIT_REQUIRED_FOR_WRITES=true` a write whose intent record cannot be written is refused (`AUDIT_UNAVAILABLE`). ADOM names are recorded in the clear (the audit trail needs the tenant): keep the file confidential. Fields, privacy rules and retention: `docs/audit.md`.
 
 **Migrating to 2.20.0 (breaking).** The default `FAZ_TOOL_MODE` is now `dispatch` (5 tools) instead of `full` (75). To keep the previous behaviour set `FAZ_TOOL_MODE=full`. The skills layer (`FAZ_SKILLS_ENABLED`) works only in `full` mode. Since #21 the skills layer also works in `dispatch` and `dynamic` (as catalogue operations).
 

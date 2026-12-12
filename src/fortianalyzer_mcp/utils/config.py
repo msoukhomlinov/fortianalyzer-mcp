@@ -842,6 +842,12 @@ class Settings(BaseSettings):
         description="HTTP header a gateway sets to the caller's identity; recorded in the "
         "audit line as sent. Unset: the identity is 'unknown'.",
     )
+    FAZ_AUDIT_TRUST_IDENTITY_HEADER: bool = Field(
+        default=False,
+        description="Record the identity header as trust 'gateway' instead of 'unverified'. "
+        "Asserts that a gateway in front strips any client-supplied copy of the header and "
+        "sets it itself. Needs FAZ_AUDIT_IDENTITY_HEADER.",
+    )
     FAZ_AUDIT_REQUIRED_FOR_WRITES: bool = Field(
         default=False,
         description="Refuse a write (AUDIT_UNAVAILABLE) whose intent record cannot be written "
@@ -872,6 +878,8 @@ class Settings(BaseSettings):
     def _check_audit_required(self) -> "Settings":
         if self.FAZ_AUDIT_REQUIRED_FOR_WRITES and not self.FAZ_AUDIT_LOG:
             raise ValueError("FAZ_AUDIT_REQUIRED_FOR_WRITES needs FAZ_AUDIT_LOG to be set")
+        if self.FAZ_AUDIT_TRUST_IDENTITY_HEADER and not self.FAZ_AUDIT_IDENTITY_HEADER:
+            raise ValueError("FAZ_AUDIT_TRUST_IDENTITY_HEADER needs FAZ_AUDIT_IDENTITY_HEADER")
         if self.FAZ_AUDIT_LOG == "stdout" and self.MCP_SERVER_MODE == "stdio":
             raise ValueError("FAZ_AUDIT_LOG=stdout would corrupt the stdio protocol: use stderr")
         return self

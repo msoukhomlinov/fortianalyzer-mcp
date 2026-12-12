@@ -22,6 +22,7 @@ Imports nothing heavy at top level: ``write_policy`` imports this module.
 
 import asyncio
 import atexit
+import hashlib
 import inspect
 import json
 import logging
@@ -53,7 +54,9 @@ WARN_INTERVAL = 60.0
 #: One mutable record per outermost call, shared by every task the call starts.
 CALL: ContextVar[dict[str, Any] | None] = ContextVar("faz_audit_call", default=None)
 #: Identity of the caller as the transport delivered it (set by the HTTP middleware).
-CALLER: ContextVar[str | None] = ContextVar("faz_audit_caller", default=None)
+CALLER: ContextVar[tuple[str, str] | None] = ContextVar("faz_audit_caller", default=None)
+#: ``none`` (no authentication) or ``token:<fingerprint>``, derived by the server.
+PRINCIPAL: ContextVar[str] = ContextVar("faz_audit_principal", default="none")
 
 _STATE: dict[str, Any] = {"writer": None, "required": False, "transport": "unknown"}
 
@@ -237,17 +240,36 @@ def flush() -> None:
         writer.flush()
 
 
-def bind_caller(headers: Any, header: str) -> None:
-    """Record the caller's identity from the configured gateway header (HTTP middleware)."""
+def bind_caller(headers: Any, header: str, trust: bool = False) -> None:
+    """Record what the HTTP request says about its caller (HTTP middleware).
+
+    The identity header is client-settable: it is kept as ``claimed_identity`` and is
+    ``gateway`` trust only when the operator asserts a gateway sets it
+    (``FAZ_AUDIT_TRUST_IDENTITY_HEADER``). The value is reduced to printable ASCII and
+    128 characters, so it cannot split or forge a line. The principal starts as ``none``.
+    """
+    PRINCIPAL.set("none")
+    CALLER.set(None)
     if not header:
         return
     wanted = header.lower().encode()
     for key, value in headers:
         if key.lower() == wanted:
             text = value.decode("latin-1")[:128]
-            CALLER.set("".join(c if " " <= c <= "~" else "?" for c in text).strip() or None)
+            claimed = "".join(c if " " <= c <= "~" else "?" for c in text).strip()
+            if claimed:
+                CALLER.set((claimed, "gateway" if trust else "unverified"))
             return
-    CALLER.set(None)
+
+
+def bind_principal(credential: bytes) -> None:
+    """After the server itself accepted a credential: a non-reversible fingerprint of it.
+
+    Server-derived, so it cannot be claimed. The credential is never stored; one shared
+    token means one fingerprint for all its holders, and a weak token is guessable from it.
+    """
+    digest = hashlib.sha256(b"faz-audit-principal:" + credential).hexdigest()
+    PRINCIPAL.set(f"token:{digest[:12]}")
 
 
 # -- the record ---------------------------------------------------------------
@@ -374,7 +396,11 @@ def build(
         "skill_id": call["skill_id"],
         "operation": call["operation"],
         "effect": call["effect"],
-        "caller": {"identity": call["identity"] or "unknown"},
+        "caller": {
+            "principal": call["principal"],
+            "claimed_identity": call["identity"][0] if call["identity"] else None,
+            "identity_trust": call["identity"][1] if call["identity"] else "none",
+        },
         "adom": call["adom"],
         "fanout": call["fanout"],
         "args": call["args"],
@@ -445,6 +471,7 @@ def _begin(name: str, effect: str, sig: inspect.Signature, fa: tuple, fk: dict) 
         "fanout": None,
         "intent": False,
         "identity": CALLER.get(),
+        "principal": PRINCIPAL.get(),
     }
 
 
