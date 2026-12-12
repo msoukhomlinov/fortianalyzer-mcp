@@ -276,3 +276,22 @@ async def test_both_own_range_names_are_additive(monkeypatch: pytest.MonkeyPatch
     out = await enrich(["9.9.9.9", "8.8.8.8", "1.1.1.1"], providers=[fake], adom="a")
     assert [row["classification"] for row in out["rows"]] == ["own_range", "own_range", "public"]
     assert fake.seen == [ip_address("1.1.1.1")]
+
+
+async def test_mapped_ipv6_does_not_inherit_ipv4_results() -> None:
+    fake = FakeTransport()
+    out = await enrich(["1.1.1.1", "::ffff:1.1.1.1"], providers=[fake], adom="test")
+    public, mapped = out["rows"]
+    assert public["results"] and not mapped["results"]
+    assert (
+        ip_address(mapped["ip"]) == IPv6Address("::ffff:1.1.1.1")
+        and mapped["classification"] == "private"
+    )
+    assert fake.seen == [IPv4Address("1.1.1.1")]
+
+
+async def test_general_enable_flag_is_not_an_online_opt_in(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("FAZ_ENRICH_ENABLED", "true")
+    fake = FakeTransport(name="enabled", kind="online_keyless")
+    out = await enrich(["1.1.1.1"], providers=[fake], adom="test")
+    assert not fake.seen and out["disabled"] == {"enabled": "disabled"}

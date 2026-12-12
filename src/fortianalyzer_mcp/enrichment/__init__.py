@@ -61,12 +61,14 @@ def _classify(raw: str, excluded: tuple[Any, ...]) -> tuple[IP | None, str]:
         ip = parse_address(raw)
     except ValueError:
         return None, "invalid"
+    # Keep mapped input distinct from a separate public IPv4 row in the same batch.
+    if isinstance(ip, IPv4Address) and ":" in raw:
+        return IPv6Address(raw.strip(" ")), "private"
     if (
         not ip.is_global
         or ip.is_multicast
         or ip.is_reserved
         or (isinstance(ip, IPv6Address) and ip not in _UNICAST)
-        or (isinstance(ip, IPv4Address) and ":" in raw)  # mapped IPv6 normalises to IPv4
         or any(ip in block for block in _SPECIAL)
     ):
         return ip, "private"
@@ -120,10 +122,11 @@ def _disabled(provider: Provider) -> str | None:
     if not get_settings().FAZ_ENRICH_ENABLED:
         return "disabled"
     if provider.kind != "offline":
-        if provider.name == "enabled" or provider.kind not in ("online_keyless", "online_keyed"):
+        if provider.kind not in ("online_keyless", "online_keyed"):
             return "disabled"
         flag = f"FAZ_ENRICH_{provider.name.upper()}"
-        if os.getenv(flag, "").lower() != "true":
+        # Global and offline settings are never an online opt-in.
+        if flag in type(get_settings()).model_fields or os.getenv(flag, "").lower() != "true":
             return "disabled"
         if provider.kind == "online_keyed" and not os.getenv(flag + "_KEY", "").strip():
             return "not_configured"
@@ -285,7 +288,7 @@ async def enrich(
                 "ip": str(ip) if ip is not None else None,
                 "classification": kind,
                 "not_enriched_reason": kind if kind != "public" else missing,
-                "results": results[ip] if ip in results else {},
+                "results": results[ip] if kind == "public" and ip is not None else {},
             }
         )
     return out
