@@ -1730,3 +1730,100 @@ class CompareWindowsResult(BaseModel):
     queries_max: int
     partial: bool
     warnings: list[str] = Field(default_factory=list)
+
+
+# --------------------------------------------------------------------- #
+# posture_health (analysis)                                             #
+# --------------------------------------------------------------------- #
+
+PostureStatus = Literal["pass", "warn", "fail", "unknown"]
+
+
+class PostureHealthParams(BaseModel):
+    """Parameters for the ``posture_health`` skill (one ADOM per call)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    adom: str | None = Field(
+        default=None, description="One ADOM; fan-out over several ADOMs is not part of this skill"
+    )
+    devices: list[str] | None = Field(
+        default=None,
+        min_length=1,
+        max_length=200,
+        description="Scope: device names or serials in the ADOM (default: every device)",
+    )
+    window: str | None = Field(
+        default=None,
+        description="Log window for the gap check: a preset such as '24-hour' or "
+        "'start|end' (FAZ-local). Default: 24-hour.",
+    )
+    logtypes: list[str] = Field(
+        default_factory=lambda: ["traffic"],
+        min_length=1,
+        max_length=4,
+        description="Log types the gap check counts, per device (one search per bucket each)",
+    )
+    coverage_bucket_hours: float | None = Field(
+        default=None, gt=0, le=24, description="Gap-check bucket (default 4; coarsened to fit)"
+    )
+    query_budget: int = Field(
+        default=30, ge=10, le=100, description="Most FAZ calls for the whole check"
+    )
+    timeout: int = Field(default=60, ge=5, le=300, description="Seconds allowed per FAZ call")
+
+    @field_validator("logtypes")
+    @classmethod
+    def _logtypes_known(cls, value: list[str]) -> list[str]:
+        from fortianalyzer_mcp.utils.validation import VALID_LOG_TYPES
+
+        bad = sorted(v for v in value if v not in VALID_LOG_TYPES)
+        if bad:
+            raise ValueError(f"unknown log type(s) {bad}; valid: {sorted(VALID_LOG_TYPES)}")
+        return list(dict.fromkeys(value))
+
+
+class PostureCheck(BaseModel):
+    """One check. ``evidence`` holds the rows behind a non-pass status (``evidence_total``
+    before any trim for the result cap); ``examined`` is how many were looked at."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: str
+    title: str
+    status: PostureStatus
+    reason: str | None = Field(description="Why the status is unknown, or what drove it")
+    threshold: dict[str, Any] = Field(description="The settings this check used")
+    query: str = Field(description="What was asked of FortiAnalyzer")
+    exactness: Literal["exact", "appliance_reported", "bucket_resolution", "unavailable"]
+    examined: int | None
+    evidence: list[dict[str, Any]]
+    evidence_total: int
+    evidence_trimmed: int = 0
+    enabled: bool = True
+
+
+class PostureHealthResult(BaseModel):
+    """Output of ``posture_health``.
+
+    ``overall`` is the worst status of the enabled checks, ordered fail, warn, unknown,
+    pass: unknown outranks pass, so nothing unmeasured reads as healthy.
+    ``overall_known`` is the worst status among checks that were measured (unknown left
+    out; unknown when none was). ``thresholds`` echoes every setting used.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    adom: str
+    window: dict[str, Any]
+    scope: dict[str, Any]
+    thresholds: dict[str, Any]
+    overall: PostureStatus
+    overall_known: PostureStatus
+    counts: dict[str, int]
+    checks: list[PostureCheck]
+    summary: list[str]
+    queries_used: int
+    queries_max: int
+    partial: bool
+    warnings: list[str] = Field(default_factory=list)

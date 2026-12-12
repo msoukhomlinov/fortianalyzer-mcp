@@ -100,5 +100,27 @@
       "section": "Never claim",
       "must_contain": ["blocks_drop_claim", "queries_used/queries_max"]
     }
+  ],
+  "posture-check": [
+    {
+      "question": "What does a device that stopped logging look like in the result?",
+      "section": "Reading the statuses",
+      "must_contain": ["no_logs_in_window", "log_gaps", "never_logged"]
+    },
+    {
+      "question": "Can overall be pass while a check is unknown?",
+      "section": "Reading the statuses",
+      "must_contain": ["unknown outranks pass", "overall_known"]
+    },
+    {
+      "question": "Which settings set the thresholds and which turns the firmware check off?",
+      "section": "Running it",
+      "must_contain": ["FAZ_POSTURE_MIN_FOS", "empty: firmware check off", "thresholds"]
+    },
+    {
+      "question": "What may I not claim when a check is unknown or the result is partial?",
+      "section": "Never claim",
+      "must_contain": ["`unknown` is not `pass`", "evidence_trimmed"]
+    }
   ]
 }

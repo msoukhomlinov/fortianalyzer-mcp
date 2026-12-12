@@ -153,6 +153,18 @@ NON_IDENTIFIER_STRINGS = {
     "caveats",
     "coverage",
     "scope",
+    # posture_health labels: check titles and queries are fixed text the skill defines;
+    # threshold(s) and window are dicts of the operator's own settings and window bounds
+    # (the annotation admits str as dict key). Device names and serials ride in evidence
+    # rows keyed devname / sn, which masking types by name; the scope echoes counts only.
+    "title",
+    "query",
+    "threshold",
+    "thresholds",
+    "window",
+    "overall",
+    "overall_known",
+    "exactness",
     "counts_total",  # status name -> integer
     "rows_trimmed",  # status name -> integer
     # windows and counters

@@ -7,7 +7,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Annotated, Literal
 
-from pydantic import Field, ValidationError, field_validator
+from pydantic import Field, ValidationError, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 from fortianalyzer_mcp.utils.responses import TRUNCATION_MARK, redact
@@ -241,6 +241,62 @@ class Settings(BaseSettings):
         description="Register the fortianalyzer_skill dispatcher tool (beta). "
         "Off by default; no behavior change unless enabled.",
     )
+
+    # posture_health skill thresholds. Policy, not fact: the operator sets them.
+    FAZ_POSTURE_MIN_FOS: str = Field(
+        default="",
+        description="Minimum FortiOS version for the posture_health firmware check, e.g. "
+        "7.4.4 (major.minor[.patch], optional v and build suffix). Empty (default) turns "
+        "the check off; it then reports unknown, never pass.",
+    )
+    FAZ_POSTURE_LOG_WARN_HOURS: int = Field(
+        default=6,
+        ge=1,
+        le=8760,
+        description="posture_health: a device whose newest log is older than this is warn.",
+    )
+    FAZ_POSTURE_LOG_FAIL_HOURS: int = Field(
+        default=24,
+        ge=1,
+        le=8760,
+        description="posture_health: a device whose newest log is older than this is fail "
+        "(it has stopped logging). Must exceed FAZ_POSTURE_LOG_WARN_HOURS.",
+    )
+    FAZ_POSTURE_MAX_VERSION_SPREAD: int = Field(
+        default=2,
+        ge=1,
+        le=50,
+        description="posture_health: most distinct FortiOS major.minor releases across the "
+        "fleet before the version-spread check warns.",
+    )
+    FAZ_POSTURE_LICENSE_WARN_DAYS: int = Field(
+        default=30,
+        ge=0,
+        le=3650,
+        description="posture_health: an IOC licence expiring within this many days is warn "
+        "(an expired one is fail).",
+    )
+
+    @field_validator("FAZ_POSTURE_MIN_FOS")
+    @classmethod
+    def _check_posture_min_fos(cls, value: str) -> str:
+        from fortianalyzer_mcp.utils.fos_version import parse_fos_version
+
+        value = value.strip()
+        if value and parse_fos_version(value) is None:
+            raise ValueError(
+                f"FAZ_POSTURE_MIN_FOS {value!r} is not a FortiOS version: use major.minor[.patch], "
+                "for example 7.4.4"
+            )
+        return value
+
+    @model_validator(mode="after")
+    def _check_posture_hours(self) -> "Settings":
+        if self.FAZ_POSTURE_LOG_WARN_HOURS >= self.FAZ_POSTURE_LOG_FAIL_HOURS:
+            raise ValueError(
+                "FAZ_POSTURE_LOG_WARN_HOURS must be less than FAZ_POSTURE_LOG_FAIL_HOURS"
+            )
+        return self
 
     # Write policy (see fortianalyzer_mcp.write_policy)
     FAZ_READ_ONLY: bool = Field(
