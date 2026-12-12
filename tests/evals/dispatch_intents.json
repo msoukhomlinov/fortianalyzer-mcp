@@ -342,6 +342,12 @@
   ]
  },
  {
+  "intent": "enrich IPs with offline country, ASN and blocklist membership",
+  "expected": [
+   "fortianalyzer_skill_enrich_ips"
+  ]
+ },
+ {
   "intent": "enrich these indicators with threat intelligence verdicts",
   "expected": [
    "fortianalyzer_skill_threat_intel"

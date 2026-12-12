@@ -29,6 +29,7 @@ Skills (fortianalyzer_guide skill=<name>, optional section=<heading>; no argumen
 - compare-before-after: pick windows, read significance and coverage for a before/after check.
 - posture-check: run posture_health or posture_security, read per-check status, evidence and unknowns.
 - abuse-sources: rank public source IPs as block-list candidates; read confidence, exclusions.
+- enrich-ips: country, ASN, lists and stored SOAR verdicts.
 - vpn-health: IPsec flaps, dial-up failures, SSL-VPN use.
 - auth-anomalies: VPN/admin brute force, new country.
 

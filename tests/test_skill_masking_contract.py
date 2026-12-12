@@ -202,6 +202,14 @@ NON_IDENTIFIER_STRINGS = {
     "by_vpn_type",  # vpn type -> counts
     "counts_total",  # status name -> integer
     "rows_trimmed",  # status name -> integer
+    # enrich_ips: registered source names, attribution and fixed status codes.
+    # results contains only provider fields allowed by the enrichment gate.
+    "attribution",
+    "disabled",
+    "not_enriched_reason",
+    "providers_used",
+    "quota_state",
+    "results",
     # Handoff copies typed keys inside each section. Questions and steps use fixed wording.
     "what_happened",
     "actions_taken",

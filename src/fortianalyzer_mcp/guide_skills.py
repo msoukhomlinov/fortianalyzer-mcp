@@ -503,6 +503,34 @@ unless the operator set FAZ_EXPORT_UNMASKED. Nothing is applied. Exclusion lists
 files: FAZ_ABUSE_OWN_RANGES=@/path.
 """,
     ),
+    "enrich-ips": Skill(
+        "Classify addresses and inspect local country, ASN and list evidence with stored SOAR verdicts.",
+        "Check IP reputation, ASN, country or blocklist membership without a live third-party lookup.",
+        """\
+## Running it
+
+Use `fortianalyzer_skill_enrich_ips` through `fortianalyzer_read` or
+`fortianalyzer_skill` with skill `enrich_ips`. Pass `ips` (1–100 strings, including
+masked tokens) and one `adom`. With masking on, use current tokens and keep
+FAZ_MASKING_ACCEPT_V1_TOKENS=false. Legacy tokens look like real IPs.
+Omit `providers` for all enabled local sources.
+Select from `dbip_country`, `dbip_asn`, `drop`, `asn_drop`, `feodo`, `tor`,
+`maxmind_country`, `maxmind_asn` and `ipinfo`. Use an empty list to skip all.
+Set `include_faz_verdicts=false` for local processing only. Private, own-range
+and invalid inputs never leave the process. Only public addresses outside
+configured exclusions go to the selected ADOM's stored SOAR reader by default.
+No live third-party query is made.
+
+## Reading evidence
+
+Rows follow input order. Read `classification` and `not_enriched_reason` first.
+Under `results`, country is an estimate, ASN identifies a network and a list hit
+means membership on `list_date`. Check `stale` and `disabled` before relying on
+a miss. Prefer logged FortiGuard country when available. Keep source attribution.
+The separate `faz` section reads stored SOAR evidence of unknown age. An unavailable
+IOC reader gives no hit count. Reputation is evidence, not a verdict.
+""",
+    ),
     "vpn-health": Skill(
         "Find flapping or down IPsec tunnels and failing dial-up users from one ADOM's VPN event logs; read status, coverage and what is unverified.",
         "Which tunnels flap, which are down, which dial-up users fail, did stability change after a change, is SSL-VPN still in use. Read-only.",

@@ -155,6 +155,18 @@
       "must_contain": ["discovery.bounded", "`/24` is refused"]
     }
   ],
+  "enrich-ips": [
+    {
+      "question": "How can I check masked public IPs entirely offline?",
+      "section": "Running it",
+      "must_contain": ["include_faz_verdicts=false", "masked tokens", "enrich_ips"]
+    },
+    {
+      "question": "Does blocklist membership prove malicious activity?",
+      "section": "Reading evidence",
+      "must_contain": ["stale", "list_date", "evidence, not a verdict"]
+    }
+  ],
   "vpn-health": [
     {
       "question": "Is a device with a log gap a stable tunnel, and what does a bounded sample report?",

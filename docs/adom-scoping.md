@@ -122,6 +122,7 @@ Every skill takes one `adom` (default `DEFAULT_ADOM`). `run_skill` checks it bef
 | `asset_lookup` | `adom` parameter, default `DEFAULT_ADOM` | `run_skill` pre-check, then tool and client layers | none |
 | `identity_lookup` | `adom` parameter, default `DEFAULT_ADOM` | `run_skill` pre-check, then tool and client layers | none |
 | `alert_rules` | `adom` parameter, default `DEFAULT_ADOM` | `run_skill` pre-check, then tool and client layers | none |
+| `enrich_ips` | `adom` parameter, default `DEFAULT_ADOM` | `run_skill` pre-check, ADOM-partitioned provider cache, SOAR tool and client checks | none |
 | `threat_intel` | `adom` parameter, default `DEFAULT_ADOM` | `run_skill` pre-check, then tool and client layers | none |
 | `identity_profile` | `adom` parameter, default `DEFAULT_ADOM` | `run_skill` pre-check, then tool and client layers | none |
 | `app_usage` | `adom` parameter, default `DEFAULT_ADOM` | `run_skill` pre-check, then tool and client layers | none |

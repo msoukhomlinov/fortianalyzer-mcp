@@ -909,6 +909,7 @@ This is **Waves 1–3** of the skills roadmap — **22 skills**. Wave 3 adds beh
 | `asset_lookup` | data access | no | UEBA endpoint profiles with attributed CVE records and per-severity counts |
 | `identity_lookup` | data access | no | Verbatim UEBA end-user records (`extended` detail adds contact fields) |
 | `alert_rules` | data access | no | Detection-rule catalogue: basic + correlation handlers as class-labelled records |
+| `enrich_ips` | enrichment | no | Classify 1–100 IPs, read local provider evidence and optionally retrieve stored SOAR verdicts. See guide `enrich-ips`. |
 | `threat_intel` | enrichment | no | Stored SOAR reputation for explicit indicators or those linked to an alert/incident, with a normalized multi-source verdict breakdown (FortiGuard + VirusTotal) and the threat landscape |
 | `identity_profile` | enrichment | no | A user's UEBA record + their endpoints + recent auth-failure/VPN activity |
 | `app_usage` | enrichment | no | Top applications / websites / cloud apps (shadow-IT signal) + DLP events |

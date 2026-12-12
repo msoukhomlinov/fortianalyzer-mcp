@@ -15,6 +15,7 @@ from fortianalyzer_mcp.skills import (
     abuse_candidates,
     auth_anomalies,
     compare,
+    enrich_ips,
     handlers,
     posture,
     posture_security,
@@ -139,6 +140,14 @@ SKILLS: dict[str, SkillSpec] = {
             params_model=AlertRulesParams,
             output_model=AlertRulesResult,
             handler=handlers.run_alert_rules,
+        ),
+        SkillSpec(
+            id="enrich_ips",
+            tier="enrichment",
+            description="Classify up to 100 IPs and return local country, ASN and list evidence alongside stored SOAR verdicts. Only public non-owned addresses are looked up.",
+            params_model=enrich_ips.EnrichParams,
+            output_model=enrich_ips.EnrichResult,
+            handler=enrich_ips.run_enrich_ips,
         ),
         SkillSpec(
             id="threat_intel",
