@@ -554,6 +554,92 @@ class Settings(BaseSettings):
             raise ValueError(f"{name}: a pattern is longer than 100 characters")
         return list(dict.fromkeys(i.lower() for i in items))
 
+    # auth_anomalies skill (#38). Policy, not fact: the operator sets them.
+    FAZ_AUTH_WINDOW_HOURS: int = Field(
+        default=24,
+        ge=1,
+        le=720,
+        description="auth_anomalies: window length in hours when the call names none.",
+    )
+    FAZ_AUTH_BASELINE_HOURS: int = Field(
+        default=720,
+        ge=24,
+        le=4320,
+        description="auth_anomalies: length of the history before the window that decides "
+        "whether a login country is new (default 30 days).",
+    )
+    FAZ_AUTH_MIN_FAILURES: int = Field(
+        default=10,
+        ge=2,
+        le=100000,
+        description="auth_anomalies: failures from one source or against one user below this "
+        "are listed but never called a spray or brute force.",
+    )
+    FAZ_AUTH_SPRAY_MIN_USERS: int = Field(
+        default=5,
+        ge=2,
+        le=1000,
+        description="auth_anomalies: distinct usernames from one source at which failures "
+        "(at least FAZ_AUTH_MIN_FAILURES) are a spray rather than a brute force.",
+    )
+    FAZ_AUTH_HALF_OPEN_MIN: int = Field(
+        default=20,
+        ge=2,
+        le=100000,
+        description="auth_anomalies: IKE failures with no user from one source at or above "
+        "which the source is reported as half-open IKE (scan or DoS style).",
+    )
+    FAZ_AUTH_SUCCESS_WINDOW_MINUTES: int = Field(
+        default=60,
+        ge=1,
+        le=1440,
+        description="auth_anomalies: failures from a source count towards a success-after-"
+        "failures finding when they fall this many minutes before the success.",
+    )
+    FAZ_AUTH_BASELINE_MIN_LOGINS: int = Field(
+        default=3,
+        ge=1,
+        le=10000,
+        description="auth_anomalies: successful logins with a country a user needs in the "
+        "baseline before a new country can be called; fewer is insufficient_baseline.",
+    )
+    FAZ_AUTH_MAX_EVENT_ROWS: int = Field(
+        default=5000,
+        ge=1000,
+        le=50000,
+        description="auth_anomalies: most event rows read per read (1000 per page). Over it "
+        "the read is incomplete and says so.",
+    )
+    FAZ_AUTH_MGMT_RANGES: Annotated[list[str], NoDecode] = Field(
+        default_factory=list,
+        description="auth_anomalies: addresses or CIDRs FortiGate admin logins are expected "
+        "from (comma-separated, at most 100). Empty: the admin check is skipped.",
+    )
+
+    @field_validator("FAZ_AUTH_MGMT_RANGES", mode="before")
+    @classmethod
+    def _split_auth_ranges(cls, v: object) -> object:
+        if isinstance(v, str):
+            return [p.strip() for p in v.split(",") if p.strip()]
+        return v
+
+    @field_validator("FAZ_AUTH_MGMT_RANGES")
+    @classmethod
+    def _check_auth_ranges(cls, items: list[str]) -> list[str]:
+        import ipaddress
+
+        if len(items) > 100:
+            raise ValueError("FAZ_AUTH_MGMT_RANGES lists more than 100 entries")
+        out: list[str] = []
+        for item in items:
+            try:
+                out.append(str(ipaddress.ip_network(item, strict=False)))
+            except ValueError as exc:
+                raise ValueError(
+                    f"FAZ_AUTH_MGMT_RANGES: {item!r} is not an IP address or CIDR"
+                ) from exc
+        return list(dict.fromkeys(out))
+
     @field_validator("FAZ_POSTURE_MIN_FOS")
     @classmethod
     def _check_posture_min_fos(cls, value: str) -> str:

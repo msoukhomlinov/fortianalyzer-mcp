@@ -82,3 +82,26 @@ Dial-up, site-to-site and ADVPN cannot be told apart by a verified field. The sk
   matching) with a fixture row that reproduces the measured event.
 - A field that marks an ADVPN shortcut or IKE version replaces the pattern settings for that purpose.
 - Issue #44 closes only when rows 1 to 13 are recorded for 7.2, 7.4 and 7.6 and the tests use measured rows.
+
+## Issue #38 (`auth_anomalies`): further fields and values, all UNVERIFIED
+
+`auth_anomalies` reads the same VPN events plus admin login events (`subtype==system`, `action==login`) and reuses the
+`vpn_health` classification. It measures nothing new; each row below is a question the same probe must answer. Absent
+fields degrade the affected check to `unknown` (`srccountry`, `ui`) and are never guessed.
+
+| Field or value | Used for | Status |
+|---|---|---|
+| `logid`, `subtype` | not used for classification | **UNVERIFIED** and deliberately not used (logids differ by version and IKE version) |
+| `action` (`ssl-login-fail`, `negotiate`, `tunnel-up`, `tunnel-down`) | failure and success events, and the `tunnel-down` events concurrent sessions need | `ssl-login-fail` and phase 1 `negotiate` with `status==failure` come from `_FAILED_LOGIN_CLAUSE`; the rest **UNVERIFIED** |
+| `status` | failure vs success | `failure` measured for phase 1 negotiate; other spellings **UNVERIFIED** |
+| `reason`, `msg` | XAuth, EAP and IKE authentication failure wording | **UNVERIFIED**; the skill matches on wording, so a different phrase falls to `unknown`, not to a failure |
+| `user`, `xauthuser`, `remip`, `srcip` | username and source address | names known to masking; which one an IKEv1 XAuth, IKEv2 EAP and SSL-VPN event carries is **UNVERIFIED** |
+| `tunneltype` | `ssl-web` vs `ssl-tunnel` vs IPsec | **UNVERIFIED**; an SSL event naming neither is `ssl-unspecified` |
+| `srccountry` | new-country check | **UNVERIFIED** on VPN events; when `get_log_fields` does not list it, or no event carries it, `new_country` is `unknown` |
+| `ui` | admin login source (the address inside `ui`, e.g. `https(203.0.113.5)`) when `srcip` is absent | **UNVERIFIED** format |
+| admin login `action==login` with `status` `success`, `failed`, `locked_out` | admin check | only `failed` and `locked_out` come from `identity_profile`; `success` **UNVERIFIED** |
+| IKEv1 vs IKEv2 | field and wording differences | not measured; the probe must record both |
+| half-open IKE | an IPsec failure with no user from one source | an inference from the absence of a user field; **UNVERIFIED** that an unauthenticated exchange logs no user |
+
+Measured rows replace the fixture rows in `tests/estate.py` (`auth_rows()`); issue #38's remaining acceptance depends on
+this probe being run on a real appliance.

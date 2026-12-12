@@ -30,6 +30,7 @@ Skills (fortianalyzer_guide skill=<name>, optional section=<heading>; no argumen
 - posture-check: run posture_health or posture_security, read per-check status, evidence and unknowns.
 - abuse-sources: rank public source IPs as block-list candidates; read confidence, exclusions.
 - vpn-health: IPsec flaps, dial-up failures, SSL-VPN use.
+- auth-anomalies: VPN/admin brute force, new country.
 
 Routing: raw log rows -> fortianalyzer_query_logs; top-N and counts -> fortianalyzer_query_logs group_by/sample_by/count_only; per-policy breakdowns -> fortianalyzer_analyze_policy_traffic; FortiView columns -> fortianalyzer_get_fortiview_data; IPS events with PCAP -> fortianalyzer_search_ips_logs; unsure which field exists -> fortianalyzer_get_log_fields(name_filter=...). Prefer `filters` (structured) over the raw `filter` string; they are mutually exclusive. Prefer the wrappers that hide a two-step run/fetch: fortianalyzer_get_fortiview_data, fortianalyzer_run_and_wait_report, fortianalyzer_run_and_wait_ioc_rescan.
 Check `is_exact` before quoting a sample_by number. fortianalyzer_list_adoms and fortianalyzer_list_devices have no curated default: pass `fields`. Errors carry `status`; branch on it first.

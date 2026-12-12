@@ -527,4 +527,57 @@ phase, DPD and rekey wording that no lab has confirmed (docs/probes/
 masked with masking on; tunnel names are not and no enrichment provider is called.
 """,
     ),
+    "auth-anomalies": Skill(
+        "Find brute force, password spray, success-after-spray, new-country logins and admin logins from odd ranges in one ADOM, per VPN type (IPsec dial-up first, SSL-VPN, admin).",
+        "Who is guessing VPN or admin passwords, did a spray succeed, did a user log in from a new country, admin logins from outside the management ranges. Read-only.",
+        """\
+## Running it
+
+Run `auth_anomalies` (dispatch: `fortianalyzer_skill_auth_anomalies` through
+`fortianalyzer_read`; full mode: `fortianalyzer_skill` with skill `auth_anomalies`). One
+ADOM per call (`adom`), `device` optional. `window` ("start|end") or `last_hours`
+(default FAZ_AUTH_WINDOW_HOURS, 24), not both. `baseline` ("start|end", must end at or
+before the window start) is the history for new-country; default the FAZ_AUTH_BASELINE_HOURS
+before the window. `vpn_type` keeps one type (ipsec-dialup, ssl-web, ssl-tunnel,
+ssl-unspecified, admin, unknown) after classification; checks that do not apply to it are
+`skipped`. `management_ranges` adds to FAZ_AUTH_MGMT_RANGES for the admin check; with
+neither it is `skipped`. `top_n` lists the worst rows per check (totals cover every row).
+`query_budget` (default 60) is enforced and reported as `queries_used/queries_max`.
+
+## Reading a check
+
+`checks` are failed_login_sources, spray_then_success, user_failures, half_open_ike,
+new_country, concurrent_sessions and admin_non_management, each with `status` (pass, warn,
+fail, unknown, skipped, info), `exactness`, `coverage`, `threshold`, `query`, `window` and
+`evidence` rows that each name `vpn_type`. Site-to-site and ADVPN events belong to
+`vpn_health` and are counted under `scope.excluded_events`. A source with fewer failures
+than FAZ_AUTH_MIN_FAILURES is `below_threshold`, never a spray or brute force; `spray` also
+needs FAZ_AUTH_SPRAY_MIN_USERS distinct usernames (`users` lists at most 5). A success from
+a source with enough failures in the lookback is ONE `spray_then_success` row: failures,
+users, first and last time, the success, and `tied_failures` when the order within one second
+is not known. `overall` is the worst counting check (fail, warn, unknown, pass); info and
+skipped never count and are never clean.
+
+## Never read a gap as clean
+
+A `pass` needs a complete read AND covered devices. A read is incomplete (`reads[].incomplete`)
+on a failed page, the row cap, a total that differs from the rows read, a row with no readable
+time or no exact total; a device with a log gap is `coverage_limited`. Then no "no failures"
+claim is made: the check is `unknown`, or a hit stands as a `lower bound`. An empty read is
+`unknown`, not pass. A user with fewer than FAZ_AUTH_BASELINE_MIN_LOGINS baseline logins is
+`insufficient_baseline`, and so is every user when any in-scope device was not covered in the
+baseline (their history may be there). A login with no `srccountry` or username is counted in
+`unassessed_events`; any such login makes new_country `unknown`. A new country alone is `info`
+only when nothing is unassessable; `warn` with failures from the same source.
+
+## Feeding abuse_candidates
+
+`abuse_feed.sources` lists failed-login addresses as `abuse_candidates` signals. `eligible`
+is true only for a public, non-excluded address over the threshold; private, CGNAT and
+other non-public sources never are (decided on the plaintext address before masking).
+Pass the eligible `srcip` values as `sources` to `abuse_candidates`: they still go through
+its exclusions and its denied-traffic threshold. Usernames are masked with masking on and
+never sent to any provider. `unverified` lists fields and wording no lab has confirmed.
+""",
+    ),
 }

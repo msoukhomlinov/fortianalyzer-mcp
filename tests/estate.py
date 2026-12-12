@@ -25,6 +25,15 @@ VPN field names (``vpntunnel``, ``tunneltype``, ``xauthuser``, ``remip``, ``reas
 ``ssl-login-fail``) are NOT confirmed against a real appliance:
 ``docs/probes/2026-12-vpn-event-fields-PLAN.md``.
 
+Authentication scenario (``auth_rows``, ADOM ``globex``, device FGT-GLX-01, issue #38): an XAuth password
+spray (12 failures, 6 users, one source) followed by a success; half-open IKE (no user); EAP failures
+against one user; SSL-VPN web and tunnel failures; failures below any threshold; admin logins from a
+management and a non-management range; dial-up users with country history (``frank``, ``victim1``,
+``hank``), one with none (``gina``) and one logging in from two sources at once (``ivy``). The
+``srccountry`` field on VPN events and the ``ui``/``status`` values of admin logins are unconfirmed
+(same probe plan, section for #38). Every address is documentation space, which the skills treat as
+non-public; tests that need a public source rewrite them.
+
 Field names come from ``src/fortianalyzer_mcp/query/fields.py`` and existing
 tests. Not confirmed against a real appliance: ``itime`` as an epoch int on every
 row, the ``sessions`` FortiView column (from conftest's MOCK_FORTIVIEW_RESULTS)
@@ -142,6 +151,136 @@ def vpn_rows() -> list[dict[str, Any]]:
     return rows
 
 
+def _auth(t: str, action: str, **kw: Any) -> dict[str, Any]:
+    fields = {"subtype": "vpn", "action": action, "tunneltype": "ipsec", "vpntunnel": "dialup-ra"}
+    return _row(epoch(f"2024-03-01 {t}"), "globex", "FGT-GLX-01", "event", **{**fields, **kw})
+
+
+def _fail(t: str, src: str, user: str | None, reason: str, **kw: Any) -> dict[str, Any]:
+    extra = {"xauthuser": user, "user": user} if user else {}
+    return _auth(t, "negotiate", status="failed", reason=reason, remip=src, **extra, **kw)
+
+
+def _login(
+    t: str, src: str, user: str, country: str, day_tunnel: str = "dialup-ra"
+) -> dict[str, Any]:
+    return _auth(
+        t,
+        "tunnel-up",
+        xauthuser=user,
+        user=user,
+        remip=src,
+        srccountry=country,
+        vpntunnel=day_tunnel,
+    )
+
+
+def auth_rows() -> list[dict[str, Any]]:
+    """The authentication scenario (see the module docstring); additive, on ADOM globex only."""
+    rows: list[dict[str, Any]] = []
+    sprayer = "198.51.100.90"
+    for i, u in enumerate(["u1", "u2", "u3", "u4", "u5", "u6"] * 2):  # 12 failures, 6 users
+        rows.append(_fail(f"13:{i:02d}:00", sprayer, u, "xauth authentication failed"))
+    rows.append(_login("13:20:00", sprayer, "victim1", "Russian Federation"))
+    for i in range(25):  # half-open IKE: failures with no user
+        rows.append(
+            _auth(
+                f"14:{i:02d}:00",
+                "negotiate",
+                status="negotiate_error",
+                remip="198.51.100.91",
+                reason="no proposal chosen",
+                msg="progress IPsec phase 1",
+            )
+        )
+    for i in range(12):  # EAP failures against one user
+        rows.append(_fail(f"15:{i:02d}:00", "198.51.100.92", "erin", "EAP authentication failed"))
+    for i in range(11):  # SSL-VPN web failures
+        rows.append(
+            _auth(
+                f"16:{i:02d}:00",
+                "ssl-login-fail",
+                tunneltype="ssl-web",
+                vpntunnel=None,
+                user="sam",
+                remip="198.51.100.93",
+                reason="sslvpn_login_permission_denied",
+            )
+        )
+    for i in range(3):  # SSL-VPN tunnel failures, below any threshold
+        rows.append(
+            _auth(
+                f"16:3{i}:00",
+                "ssl-login-fail",
+                tunneltype="ssl-tunnel",
+                vpntunnel=None,
+                user="tina",
+                remip="198.51.100.94",
+                reason="sslvpn_login_unknown_user",
+            )
+        )
+    for i in range(3):  # IKE failures below the threshold
+        rows.append(_fail(f"17:0{i}:00", "198.51.100.95", "uma", "xauth authentication failed"))
+    # country history: three logins each in BEFORE, then AFTER
+    for u in ("frank", "victim1", "hank"):
+        for i in range(3):
+            rows.append(_login(f"0{i + 1}:00:00", "198.51.100.110", u, "Australia"))
+    rows.append(_login("15:00:00", "198.51.100.100", "frank", "Brazil"))  # new country
+    rows.append(_login("15:30:00", "198.51.100.111", "hank", "Australia"))  # not new
+    rows.append(_login("16:00:00", "198.51.100.112", "gina", "Japan"))  # no history at all
+    # one user, two sources at once
+    rows += [
+        _login("18:00:00", "198.51.100.101", "ivy", "Australia"),
+        _login("18:10:00", "198.51.100.102", "ivy", "Australia"),
+    ]
+    for src in ("198.51.100.101", "198.51.100.102"):
+        rows.append(_auth("19:00:00", "tunnel-down", xauthuser="ivy", user="ivy", remip=src))
+    # admin logins (subtype system, action login)
+    adm = {"subtype": "system", "action": "login", "logid": "0100032001"}
+    rows.append(
+        _row(
+            epoch("2024-03-01 20:00:00"),
+            "globex",
+            "FGT-GLX-01",
+            "event",
+            **adm,
+            status="success",
+            user="admin",
+            srcip="192.0.2.50",
+            ui="https(192.0.2.50)",
+        )
+    )
+    rows.append(
+        _row(
+            epoch("2024-03-01 20:05:00"),
+            "globex",
+            "FGT-GLX-01",
+            "event",
+            **adm,
+            status="success",
+            user="admin",
+            srcip="198.51.100.99",
+            ui="https(198.51.100.99)",
+        )
+    )
+    for i in range(4):
+        rows.append(
+            _row(
+                epoch(f"2024-03-01 20:1{i}:00"),
+                "globex",
+                "FGT-GLX-01",
+                "event",
+                **adm,
+                status="failed",
+                user="root",
+                srcip="198.51.100.98",
+                ui="ssh(198.51.100.98)",
+                reason="name_invalid",
+            )
+        )
+    return rows
+
+
 def build_rows() -> list[dict[str, Any]]:
     rows: list[dict[str, Any]] = []
     start, end = epoch(BEFORE["start"]), epoch(AFTER["end"])
@@ -215,6 +354,7 @@ def build_rows() -> list[dict[str, Any]]:
         )
     )
     rows += vpn_rows()
+    rows += auth_rows()
     return sorted(rows, key=lambda r: r["itime"])
 
 

@@ -1945,6 +1945,14 @@ class AbuseCandidatesParams(BaseModel):
         description="Extra addresses or CIDRs to leave out for this call (validated). "
         "They are reported as excluded, reason caller_exclude.",
     )
+    sources: list[str] = Field(
+        default_factory=list,
+        max_length=50,
+        description="Public source addresses to examine as well as the discovered ones, for "
+        "example auth_anomalies abuse_feed.sources[].srcip where eligible is true. They still "
+        "pass the exclusions and the FAZ_ABUSE_MIN_DENIED test: a source with too few denied "
+        "sessions is counted under below_threshold, not ranked.",
+    )
 
 
 AbuseBand = Literal["high", "medium", "low"]
@@ -2242,6 +2250,135 @@ class VpnHealthResult(BaseModel):
     coverage: dict[str, Any]
     exact_totals: list[dict[str, Any]]
     unattributed_events: int
+    unverified: list[str]
+    summary: list[str]
+    queries_used: int
+    queries_max: int
+    partial: bool
+    warnings: list[str] = Field(default_factory=list)
+
+
+# --------------------------------------------------------------------- #
+# auth_anomalies (#38)                                                  #
+# --------------------------------------------------------------------- #
+
+AuthVpnType = Literal[
+    "ipsec-dialup", "ssl-web", "ssl-tunnel", "ssl-unspecified", "admin", "unknown"
+]
+AuthStatus = Literal["pass", "warn", "fail", "unknown", "skipped", "info"]
+AuthExactness = Literal["exact", "lower_bound", "unavailable"]
+
+
+class AuthAnomaliesParams(BaseModel):
+    """Parameters for the ``auth_anomalies`` skill (one ADOM per call, read-only)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    adom: str | None = Field(default=None, description="One ADOM")
+    device: str | None = Field(
+        default=None, description="Scope: one device (name or serial); applied to every query"
+    )
+    window: str | None = Field(
+        default=None, description="Explicit 'start|end' (FAZ-local). Not with last_hours."
+    )
+    last_hours: float | None = Field(
+        default=None,
+        gt=0,
+        le=720,
+        description="Relative window: the last N elapsed hours. Not with window. Default: "
+        "FAZ_AUTH_WINDOW_HOURS.",
+    )
+    vpn_type: AuthVpnType | None = Field(
+        default=None,
+        description="Report only this type, applied after each event is classified (no event "
+        "field is verified to select a type). admin needs no VPN read.",
+    )
+    top_n: int = Field(
+        default=10, ge=1, le=50, description="Most evidence rows listed per check, worst first."
+    )
+    baseline: str | None = Field(
+        default=None,
+        description="Explicit 'start|end' (FAZ-local) of the history that decides whether a "
+        "login country is new. Must end at or before the window start. Default: the "
+        "FAZ_AUTH_BASELINE_HOURS before the window.",
+    )
+    management_ranges: list[str] = Field(
+        default_factory=list,
+        max_length=50,
+        description="Addresses or CIDRs admin logins are expected from, added to "
+        "FAZ_AUTH_MGMT_RANGES for this call. With neither, the admin check is skipped.",
+    )
+    coverage_bucket_hours: float | None = Field(
+        default=None,
+        gt=0,
+        le=24,
+        description="Log coverage bucket (default 4; coarsened to fit the budget). A gap "
+        "shorter than one bucket is not seen.",
+    )
+    query_budget: int = Field(
+        default=60,
+        ge=12,
+        le=300,
+        description="Most FAZ calls for the whole run: field check, event pages, exact totals "
+        "and log coverage. Spent calls are reported; what did not fit is partial.",
+    )
+    timeout: int = Field(default=60, ge=5, le=300, description="Seconds allowed per FAZ call")
+
+
+class AuthCheck(BaseModel):
+    """One detection. ``evidence`` rows each carry ``vpn_type``; ``skipped`` is not run on
+    purpose, ``info`` is advisory and never counts towards ``overall``."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: str
+    title: str
+    status: AuthStatus
+    reason: str | None = None
+    threshold: dict[str, Any]
+    query: str
+    window: str
+    exactness: AuthExactness
+    coverage: Literal["covered", "coverage_limited", "unmeasured", "not_applicable"]
+    examined: int | None = None
+    evidence: list[dict[str, Any]] = Field(default_factory=list)
+    evidence_total: int = 0
+    evidence_trimmed: int = 0
+    unassessed_events: int | None = Field(
+        default=None,
+        description="new_country only: successful logins that could not be assessed (no "
+        "username, no srccountry, too little baseline or uncovered baseline logging). Any "
+        "such login keeps the check from passing.",
+    )
+
+
+class AuthAnomaliesResult(BaseModel):
+    """Output of ``auth_anomalies``.
+
+    ``overall`` is the worst status of the checks that count (fail, warn, unknown, pass);
+    ``skipped`` and ``info`` do not count. ``overall_known`` leaves unknown out. Unknown is
+    never pass: a pass needs an exact, covered, complete read. ``abuse_feed`` carries the
+    failed-login source addresses in the ``abuse_candidates`` signal format.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    adom: str
+    window: dict[str, Any]
+    baseline: dict[str, Any]
+    scope: dict[str, Any]
+    thresholds: dict[str, Any]
+    definitions: dict[str, str]
+    rollup_rule: str
+    overall: AuthStatus
+    overall_known: AuthStatus
+    checks_measured: int
+    counts: dict[str, int]
+    by_vpn_type: dict[str, dict[str, int]]
+    checks: list[AuthCheck]
+    abuse_feed: dict[str, Any]
+    reads: list[dict[str, Any]]
+    not_available: list[dict[str, str]]
     unverified: list[str]
     summary: list[str]
     queries_used: int

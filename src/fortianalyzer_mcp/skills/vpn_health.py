@@ -179,6 +179,11 @@ class Ev:
     user: str | None
     remip: str | None
     ssl_fail: bool = False
+    action: str = ""
+    status: str = ""
+    ttype: str = ""
+    country: str | None = None  # srccountry when the row carries one (unverified on VPN events)
+    text: str = ""  # lower-cased msg, reason and action
 
     @property
     def problem(self) -> bool:
@@ -240,6 +245,11 @@ def classify(row: dict[str, Any], t: float, settings: Any) -> Ev:
         user=user,
         remip=_text(row.get("remip")) or None,
         ssl_fail=action in SSL_FAIL_ACTIONS,
+        action=action,
+        status=status,
+        ttype=ttype,
+        country=_text(row.get("srccountry")) or None,
+        text=text[:200],
     )
 
 
@@ -322,6 +332,39 @@ def _utc_epoch(text: str, tz: Any) -> float:
     return (_instant(naive, tz) if tz else naive.replace(tzinfo=UTC)).timestamp()
 
 
+async def read_pages(
+    fetch: Fetch, adom: str, device: str | None, win: Window, filters: list[FilterCondition],
+    fields: list[str], cap: int, timeout: int,
+) -> tuple[list[dict[str, Any]], int, str | None, bool]:  # fmt: skip
+    """Event rows in pages: ``(rows, pages, error, more)``; ``more`` is True when the cap or
+    an error stopped the read before the appliance ran out of rows."""
+    from fortianalyzer_mcp.tools import log_tools
+
+    rows: list[dict[str, Any]] = []
+    offset = pages = 0
+    error: str | None = None
+    more = True
+    while more and len(rows) < cap:
+        res, err = await fetch(
+            log_tools.query_logs,
+            adom=adom, logtype="event", device=device, time_range=win.time_range,
+            filters=filters, fields=fields, limit=min(PAGE, cap - len(rows)),
+            offset=offset, timeout=timeout,
+        )  # fmt: skip
+        if res is None:
+            error = _why(err)
+            break
+        page = res.get("logs") or []
+        rows += page
+        pages += 1
+        more = bool(res.get("has_more"))
+        offset += len(page)
+        if more and not page:  # more rows promised, none delivered: not a complete read
+            error = "empty page while the appliance reported more rows"
+            break
+    return rows, pages, error, more
+
+
 async def read_window(
     fetch: Fetch, adom: str, device: str | None, win: Window, tz: Any, settings: Any,
     role: str, verified: set[str] | None, timeout: int,
@@ -330,28 +373,16 @@ async def read_window(
 
     data = WinData(win, _utc_epoch(win.start, tz), _utc_epoch(win.end, tz))
     vpn = FilterCondition(field="subtype", op="eq", value="vpn")
-    cap = int(settings.FAZ_VPN_MAX_EVENT_ROWS)
-    rows: list[dict[str, Any]] = []
-    offset = 0
-    more = True
-    while more and len(rows) < cap:
-        res, err = await fetch(
-            log_tools.query_logs,
-            adom=adom, logtype="event", device=device, time_range=win.time_range,
-            filters=[vpn], fields=list(VPN_FIELDS), limit=min(PAGE, cap - len(rows)),
-            offset=offset, timeout=timeout,
-        )  # fmt: skip
-        if res is None:
-            data.error = _why(err)
-            break
-        page = res.get("logs") or []
-        rows += page
-        data.pages += 1
-        more = bool(res.get("has_more"))
-        offset += len(page)
-        if more and not page:  # more rows promised, none delivered: not a complete read
-            data.error = "empty page while the appliance reported more rows"
-            break
+    rows, data.pages, data.error, more = await read_pages(
+        fetch,
+        adom,
+        device,
+        win,
+        [vpn],
+        list(VPN_FIELDS),
+        int(settings.FAZ_VPN_MAX_EVENT_ROWS),
+        timeout,
+    )
     data.complete = data.error is None and not more
     data.rows_read = len(rows)
     for r in rows:
@@ -406,6 +437,31 @@ async def read_window(
     return data
 
 
+async def field_check(
+    fetch: Fetch, adom: str, wanted: tuple[str, ...]
+) -> tuple[set[str] | None, list[str]]:
+    """``(verified field names or None, unverified notes)`` from one ``get_log_fields`` call."""
+    from fortianalyzer_mcp.tools import log_tools
+
+    fields, ferr = await fetch(log_tools.get_log_fields, adom=adom, logtype="event")
+    total_fields = None if fields is None else fields.get("total_field_count")
+    if (
+        fields is None
+        or isinstance(total_fields, bool)
+        or not isinstance(total_fields, int)
+        or total_fields <= 0
+    ):
+        return None, [
+            f"all VPN fields: event field list unreadable ({_why(ferr) if fields is None else 'no field count'})"
+        ]
+    verified = _field_names(fields.get("fields"))
+    return verified, [
+        f"{f}: not among this appliance's event log fields"
+        for f in wanted
+        if f not in verified and f not in ("itime_t", "eventtime")
+    ]
+
+
 def cross_check(d: WinData) -> list[str]:
     """Where an exact appliance total disagrees with the rows read."""
     raw = {
@@ -424,6 +480,38 @@ def cross_check(d: WinData) -> list[str]:
 # --------------------------------------------------------------------- #
 # coverage                                                              #
 # --------------------------------------------------------------------- #
+
+
+async def measure_coverage(
+    client: Any, adom: str, wins: dict[str, Window], devices: list[str], cov_each: int,
+    bucket_hours: float, tz: Any, timeout: int, warnings: list[str],
+) -> tuple[dict[str, CoverageReport], dict[str, str], set[str], int]:  # fmt: skip
+    """Traffic-log coverage per window for the named devices, within ``cov_each`` calls a
+    window: ``(reports, failures, devices_beyond_budget, queries_used)``."""
+    reports: dict[str, CoverageReport] = {}
+    failures: dict[str, str] = {}
+    skipped: set[str] = set()
+    named = [d for d in devices if d != "unknown"]  # "unknown": the row had no devname
+    if named:
+        searches = cov_each - 1  # one call of the window's allowance is its logstats lookup
+        limit_devs = max(1, searches // 2)
+        skipped = set(named[limit_devs:])
+        asked = named[:limit_devs]
+
+        async def cover(role: str) -> None:
+            try:
+                reports[role] = await log_coverage(
+                    adom, {"start": wins[role].start, "end": wins[role].end}, asked,
+                    client=client, bucket_hours=bucket_hours, query_budget=searches, faz_tz=tz,
+                    timeout=timeout,
+                )  # fmt: skip
+            except Exception as exc:  # noqa: BLE001 - unmeasured coverage is reported, not raised
+                failures[role] = redact(f"{type(exc).__name__}: {exc}")
+                warnings.append(f"coverage for the {role} window not measured: {failures[role]}")
+
+        await asyncio.gather(*(cover(r) for r in wins))
+    used = sum(r.query_budget_used for r in reports.values()) + len(reports) + len(failures)
+    return reports, failures, skipped, used
 
 
 def device_coverage(
@@ -891,26 +979,7 @@ async def run_vpn_health(params: VpnHealthParams) -> VpnHealthResult:
     fetch = Fetch(budget, params.timeout, log_tools.LOGSEARCH_CONCURRENCY_LIMIT)
 
     # Fields the filter layer does not know are used as a filter only when verified here.
-    verified: set[str] | None = None
-    unverified: list[str] = []
-    fields, ferr = await fetch(log_tools.get_log_fields, adom=adom, logtype="event")
-    total_fields = None if fields is None else fields.get("total_field_count")
-    if (
-        fields is None
-        or isinstance(total_fields, bool)
-        or not isinstance(total_fields, int)
-        or total_fields <= 0
-    ):
-        unverified.append(
-            f"all VPN fields: event field list unreadable ({_why(ferr) if fields is None else 'no field count'})"
-        )
-    else:
-        verified = _field_names(fields.get("fields"))
-        unverified += [
-            f"{f}: not among this appliance's event log fields"
-            for f in VPN_FIELDS
-            if f not in verified and f not in ("itime_t", "eventtime")
-        ]
+    verified, unverified = await field_check(fetch, adom, VPN_FIELDS)
     unverified.append(
         "action values (tunnel-up, tunnel-down, ssl-login-fail), status values, and the phase, DPD "
         "and rekey wording are unconfirmed: docs/probes/2026-12-vpn-event-fields-PLAN.md"
@@ -933,29 +1002,10 @@ async def run_vpn_health(params: VpnHealthParams) -> VpnHealthResult:
 
     # Coverage for every device that logged a VPN event in either window.
     devices = sorted({e.dev for d in data.values() for e in d.events})
-    reports: dict[str, CoverageReport] = {}
-    failures: dict[str, str] = {}
-    skipped: set[str] = set()
-    named = [d for d in devices if d != "unknown"]  # "unknown": the row had no devname
-    if named:
-        searches = cov_each - 1  # one call of the window's allowance is its logstats lookup
-        limit_devs = max(1, searches // 2)
-        skipped = set(named[limit_devs:])
-        asked = named[:limit_devs]
-
-        async def cover(role: str) -> None:
-            try:
-                reports[role] = await log_coverage(
-                    adom, {"start": wins[role].start, "end": wins[role].end}, asked,
-                    client=client, bucket_hours=params.coverage_bucket_hours or 4, query_budget=searches, faz_tz=tz,
-                    timeout=params.timeout,
-                )  # fmt: skip
-            except Exception as exc:  # noqa: BLE001 - unmeasured coverage is reported, not raised
-                failures[role] = redact(f"{type(exc).__name__}: {exc}")
-                warnings.append(f"coverage for the {role} window not measured: {failures[role]}")
-
-        await asyncio.gather(*(cover(r) for r in wins))
-    cov_used = sum(r.query_budget_used for r in reports.values()) + len(reports) + len(failures)
+    reports, failures, skipped, cov_used = await measure_coverage(
+        client, adom, wins, devices, cov_each, params.coverage_bucket_hours or 4, tz,
+        params.timeout, warnings,
+    )  # fmt: skip
 
     cov_map: dict[str, dict[str, tuple[str, str | None]]] = {
         role: {

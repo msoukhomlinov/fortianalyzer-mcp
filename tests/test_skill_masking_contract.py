@@ -195,6 +195,11 @@ NON_IDENTIFIER_STRINGS = {
     "windows",
     "split",
     "before",  # dict of counts and fixed labels
+    # auth_anomalies: containers whose entries are masked by their own names (`user`, `srcip`,
+    # `devname`, `remip`); the container names themselves hold counts and fixed labels.
+    "abuse_feed",  # addresses ride under `srcip`; no username is in it
+    "baseline",  # window bounds and a source label
+    "by_vpn_type",  # vpn type -> counts
     "counts_total",  # status name -> integer
     "rows_trimmed",  # status name -> integer
     # windows and counters
