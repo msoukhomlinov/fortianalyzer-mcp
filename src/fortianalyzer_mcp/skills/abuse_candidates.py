@@ -1,7 +1,7 @@
 """``abuse_candidates``: which public sources are good block-list candidates? Read-only.
 
 A ranked, evidence-backed list of public source addresses from one ADOM's logs. Nothing is
-written to any device; exporting a list is #30.
+written to any device. ``export`` renders the final candidates as text (``abuse_export``, #30).
 
 Pipeline, in order:
 
@@ -274,6 +274,20 @@ class ExclusionRules:
             if hit is not None:
                 return "cdn", f"{hit.reason}: {hit.list_name or p.name}"
         return None
+
+
+def build_rules(s: Any, caller: Nets) -> ExclusionRules:
+    """The one rule set, for scoring and for export."""
+    return ExclusionRules(
+        caller,
+        Nets(s.FAZ_ABUSE_ALLOWLIST),
+        Nets(s.FAZ_ABUSE_OWN_RANGES),
+        Nets(s.FAZ_ABUSE_CUSTOMER_RANGES),
+        Nets(s.FAZ_ABUSE_PARTNER_RANGES),
+        Nets(s.FAZ_ABUSE_CDN_RANGES),
+        abuse_providers.exclusion_providers(),
+        set(),
+    )
 
 
 # --------------------------------------------------------------------- #
@@ -908,16 +922,7 @@ async def run_abuse_candidates(params: AbuseCandidatesParams) -> AbuseCandidates
     discovery["seeded_sources"] = len(seeds)
 
     # --- 3. exclusions, before any scoring and any per-candidate query ---------------
-    rules = ExclusionRules(
-        caller,
-        Nets(s.FAZ_ABUSE_ALLOWLIST),
-        Nets(s.FAZ_ABUSE_OWN_RANGES),
-        Nets(s.FAZ_ABUSE_CUSTOMER_RANGES),
-        Nets(s.FAZ_ABUSE_PARTNER_RANGES),
-        Nets(s.FAZ_ABUSE_CDN_RANGES),
-        abuse_providers.exclusion_providers(),
-        set(),
-    )
+    rules = build_rules(s, caller)
     excluded: list[AbuseExcluded] = []
     survivors: list[tuple[str, int]] = []
     for ip, hits in sorted(found, key=lambda t: (t[0] not in seeds, -t[1], t[0])):
@@ -1130,13 +1135,33 @@ async def run_abuse_candidates(params: AbuseCandidatesParams) -> AbuseCandidates
         queries_max=params.query_budget,
         partial=False,
     )
-    _finalise(result, s.FAZ_MAX_RESULT_BYTES, warnings)
+    # An export is never cut to fit: with one requested nothing is trimmed here, and a result
+    # over FAZ_MAX_RESULT_BYTES is refused whole by the result cap (RESULT_TOO_LARGE).
+    _finalise(result, 0 if params.export != "none" else s.FAZ_MAX_RESULT_BYTES, warnings)
+    if params.export != "none":
+        from fortianalyzer_mcp.skills.abuse_export import build_export
+
+        masking = "off"
+        if s.MASKING_ENABLED:
+            masking = "unmasked_by_setting" if s.FAZ_EXPORT_UNMASKED else "masked"
+        result.export = build_export(
+            result,
+            rules,
+            fmt=params.export,
+            min_confidence=params.export_min_confidence,
+            max_entries=params.export_max_entries,
+            aggregate=params.export_aggregate,
+            prefix=s.FAZ_EXPORT_NAME_PREFIX,
+            masking=masking,
+            now=_utcnow(),
+        )
     return result
 
 
 __all__ = [
     "DENIED_ACTIONS",
     "WEIGHTS",
+    "build_rules",
     "classify_address",
     "run_abuse_candidates",
 ]

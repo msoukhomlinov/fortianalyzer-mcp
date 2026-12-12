@@ -1948,10 +1948,21 @@ class AbuseCandidatesParams(BaseModel):
     sources: list[str] = Field(
         default_factory=list,
         max_length=50,
-        description="Public source addresses to examine as well as the discovered ones, for "
-        "example auth_anomalies abuse_feed.sources[].srcip where eligible is true. They still "
-        "pass the exclusions and the FAZ_ABUSE_MIN_DENIED test: a source with too few denied "
-        "sessions is counted under below_threshold, not ranked.",
+        description="Extra public source addresses to examine, e.g. auth_anomalies "
+        "abuse_feed.sources[].srcip. They take the same exclusions and FAZ_ABUSE_MIN_DENIED test.",
+    )
+    export: Literal["none", "list", "feed", "fortios_cli", "csv"] = Field(
+        default="none",
+        description="Also render candidates as review-only text (nothing is applied).",
+    )
+    export_min_confidence: Literal["high", "medium", "low"] = Field(
+        default="high", description="Export this band or better."
+    )
+    export_max_entries: int = Field(
+        default=50, ge=1, le=500, description="More entries is refused, never truncated."
+    )
+    export_aggregate: Literal["none", "/24"] = Field(
+        default="none", description="/24: only when all 256 addresses are candidates."
     )
 
 
@@ -2047,6 +2058,11 @@ class AbuseCandidatesResult(BaseModel):
     queries_used: int
     queries_max: int
     partial: bool
+    export: dict[str, Any] | None = Field(
+        default=None,
+        description="Set when export is not none: format, status (ready, empty or refused), "
+        "entries, omitted counts, export_header and export_text. Text only; nothing was applied.",
+    )
     warnings: list[str] = Field(default_factory=list)
 
 

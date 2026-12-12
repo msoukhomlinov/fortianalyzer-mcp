@@ -468,8 +468,13 @@ masked `srcip` token can be sent back and is unmasked.
 
 ## Feeding a block list
 
-This skill writes nothing. Export to a block list is #30 (not built): it will take these
-candidates (high and medium, evidence attached) and leave the decision to a person.
+This skill writes nothing. `export` (list, feed, fortios_cli, csv) adds `result.export.export_text`
+for a person to review: default `export_min_confidence` high, `export_max_entries` 50 (more
+is refused, never cut), `export_aggregate` `/24` only when all 256 addresses are
+candidates. Excluded and non-public addresses never appear. Read `export.export_header`: a
+`partial` run says so, and with masking on the text holds tokens and cannot be applied
+unless the operator set FAZ_EXPORT_UNMASKED. Nothing is applied. Exclusion lists may name
+files: FAZ_ABUSE_OWN_RANGES=@/path.
 """,
     ),
     "vpn-health": Skill(
