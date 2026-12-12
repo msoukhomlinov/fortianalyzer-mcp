@@ -2,7 +2,7 @@
 
 ## IP enrichment privacy review
 
-Reviewed 2026-12-12 for #31 and #35. This section covers the provider framework only.
+Reviewed 2026-12-12 for #31 and #35. This section covers the provider framework and offline adapters (#32).
 The original review below remains historical. Tests in `tests/test_enrichment_gate.py`
 use synthetic responses and record every address passed to an adapter.
 
@@ -55,10 +55,10 @@ and provider responses as untrusted. Never register a provider from a tool argum
    Treat even projected text as evidence, never instructions. Local adapters must
    bound file sizes and rows and validate formats before returning data. Any future
    transport must cap bytes before JSON parsing and validate its source schema.
-8. **Terms.** No provider, feed or purchased data ships with this framework. Local
-   adapters in #32 require explicit source selection and operator-managed snapshots
-   from fixed paths. Document each source URL, licence, review date, attribution
-   and freshness rules alongside its README settings. Commercial-use restrictions
+8. **Terms.** No feed or purchased data ships with this framework. Local adapters
+   require explicit source selection and operator-managed snapshots from fixed paths.
+   [Snapshot settings](../README.md#offline-ip-enrichment-snapshots) record source
+   URLs, terms notes, review date, attribution and freshness rules. Commercial-use restrictions
    require operator review. No connector in #33 inherits approval from this review.
 9. **Tenant isolation and load.** Only public addresses reach adapters. They receive
    neither ADOM names nor log records. Cache entries and hit counts are partitioned
@@ -67,6 +67,21 @@ and provider responses as untrusted. Never register a provider from a tool argum
    Exhaustion returns a marker without remaining balances or retries. This can signal
    aggregate load. Restarts reset counters and separate processes have separate limits.
    Operators must budget across replicas before enabling online providers.
+
+### Offline adapters and local refresh
+
+The operator controls the directory, its permissions and the source files. Do not
+place snapshots on network shares or in a directory writable by untrusted users.
+No tool accepts a file path or refresh request. The local command validates the
+entire staged file before replacement. The loaders limit each file to 512 MiB,
+five million lines and 4,096 characters per line. Indexes consume additional memory.
+A lookup timeout can return while a background loader finishes building the index.
+A per-source lock prevents duplicate concurrent builds. File indexes contain vendor
+data only. No query addresses are added to them.
+
+`tests/test_offline_providers.py` exercises size limits, invalid and overlapping
+ranges, untrusted organization text, freshness, replacement and offline import
+intervals. Vendor permissions and any future downloader require separate review.
 
 ---
 

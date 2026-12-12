@@ -237,6 +237,14 @@ LOG_LEVEL=INFO  # DEBUG for troubleshooting
 # FAZ_POSTURE_TREND_FAIL_PCT=200
 # FAZ_POSTURE_SECURITY_WINDOW_HOURS=24
 
+# Offline IP enrichment. Install operator-provided snapshots in FAZ_ENRICH_DATA_DIR first.
+# FAZ_ENRICH_DBIP=false
+# FAZ_ENRICH_DROP=false
+# FAZ_ENRICH_FEODO=false
+# FAZ_ENRICH_TOR=false
+# FAZ_ENRICH_MAXMIND=false
+# FAZ_ENRICH_IPINFO=false
+
 # abuse_candidates (ranges are comma-separated addresses or CIDRs, at most 500 each; "@/path" reads a file)
 # FAZ_ABUSE_WINDOW_HOURS=168
 # FAZ_ABUSE_MIN_DENIED=50
@@ -1039,6 +1047,29 @@ fortianalyzer_skill(skill="hunt", params={"indicator": {"value": "203.0.113.7", 
 fortianalyzer_skill(skill="hunt", params={"entity": "epid:1001"})                                  // percentile-calibrated behaviour profile
 fortianalyzer_skill(skill="hunt", params={"filter": "srcip==10.0.0.5 and dstport==4444", "ttp": "C2 beacon"})  // hypothesis hunt
 ```
+
+### Offline IP enrichment snapshots
+
+The enrichment gate classifies private, special-purpose and excluded addresses before any provider lookup. Every file source is **off by default**. To use one, set `FAZ_ENRICH_DATA_DIR` to a trusted local directory outside the repository, install the snapshots listed below and enable the corresponding setting. `FAZ_ENRICH_ENABLED=false` disables all providers. The package contains no vendor datasets and never downloads updates.
+
+The source links and review notes below come from the [project review of 2026-12-12](https://github.com/msoukhomlinov/fortianalyzer-mcp/issues/43). Recheck current terms, commercial permissions and attribution obligations before enabling a source or sharing results. Vendor approval and automated refresh are still open in [#32](https://github.com/msoukhomlinov/fortianalyzer-mcp/issues/32).
+
+| Setting | Provider and input file | Source and attribution |
+|---|---|---|
+| `FAZ_ENRICH_DBIP` | `dbip_country.csv` takes `first_ip,last_ip,country_code`. `dbip_asn.csv` takes `first_ip,last_ip,asn,organization`. Both bounds are inclusive. | [IP Geolocation by DB-IP](https://db-ip.com) · [Lite datasets](https://db-ip.com/db/lite.php) · CC BY 4.0 in the project review. |
+| `FAZ_ENRICH_DROP` | `drop.txt` combines DROP and DROPv6 CIDRs, one per line. An optional semicolon starts a trailing comment. `asn_drop.txt` takes one ASN per line and also requires enabled `dbip_asn`. | [Spamhaus DROP](https://www.spamhaus.org/blocklists/do-not-route-or-peer/) · confirm attribution under the [terms](https://www.spamhaus.org/drop/terms/). |
+| `FAZ_ENRICH_FEODO` | `feodo.txt` takes one IP per line. | [Feodo Tracker by abuse.ch](https://abuse.ch/terms-of-use/) · CC0 in the project review. |
+| `FAZ_ENRICH_TOR` | `tor.txt` takes one exit IP per line. | [Tor Project exit list](https://check.torproject.org/torbulkexitlist) · terms unverified. |
+| `FAZ_ENRICH_MAXMIND` | `maxmind_country.csv` takes `network,country_code` after joining locations locally. `maxmind_asn.csv` takes `network,asn,organization`. | This product includes GeoLite2 data created by [MaxMind](https://www.maxmind.com) when supplied by the operator. Review [GeoLite2 terms](https://www.maxmind.com/en/geolite/eula) before use or disclosure. |
+| `FAZ_ENRICH_IPINFO` | `ipinfo.csv` takes `network,asn,organization,country_code`. | [IPinfo Lite](https://ipinfo.io/lite) · resolve the conflict between CC BY-SA 4.0 and the [commercial-use terms](https://ipinfo.io/terms-of-service) with the vendor first. |
+
+Use the filename stem as the provider name. Prepare UTF-8 files in these exact formats, with no headers, compressed archives or MMDB files. CSV quoting handles commas in organization names. Each file is limited to 512 MiB and 5 million lines, with one record per line of at most 4,096 characters. Use uppercase two-letter country codes, decimal ASNs (optional `AS` prefix), and non-overlapping IPv4 or IPv6 ranges. Lines starting with `#` or `;` are comments. A missing file disables that provider with `missing_file`. Malformed rows fail the entire lookup for that provider. Other providers remain available.
+
+Preserve each publication date as the file's UTC modification time. With the destination directory and opt-in configured, stage a **local file** with `python -m fortianalyzer_mcp.enrichment.providers refresh drop /data/incoming/drop.txt`. Substitute the provider name and local path for other sources. The command validates the complete snapshot before replacing the previous file atomically. DROP and ASN-DROP each require an hour since the installed file's last metadata change. The operator remains responsible for download intervals. A concurrent refresh of the same file is refused. If a process is killed during import, check no import is running before removing the matching `.filename.refreshing` file.
+
+The next call detects the replacement. A first lookup builds a sorted interval index in memory, which may take longer than `FAZ_ENRICH_TIMEOUT` on large files. Results report `source`, `list_date` and `stale` after seven days for lists or 35 days for geography and ASN. For MaxMind, put the first superseding release date (`YYYY-MM-DD`) in `maxmind_country.newer` or `maxmind_asn.newer`. The result flags `deletion_due` after 30 days. Without a marker the server cannot determine the deadline. The operator manages updates and deletion.
+
+Missing facts mean unknown. For example, a missing ASN mapping leaves `member` absent from `asn_drop`. A list match is evidence to investigate. A country code estimates an address location and cannot identify an actor.
 
 ### How an analyst uses skills
 

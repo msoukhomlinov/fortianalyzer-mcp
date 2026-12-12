@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Local IP enrichment framework and [privacy review](docs/SECURITY_REVIEW.md#ip-enrichment-privacy-review) (#31, #35). Only canonical public IPs outside operator and customer ranges reach a provider. The framework isolates tenants in memory, bounds output and defaults to zero online lookups.
+- Opt-in [offline IP enrichment snapshots](README.md#offline-ip-enrichment-snapshots) (#32). Operators can install local country, ASN and membership files atomically. Results include source, snapshot date and freshness. No third-party data or download client ships with the adapters.
 
 ## [2.23.0] - 2026-12-12
 

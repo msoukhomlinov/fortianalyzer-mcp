@@ -416,6 +416,14 @@ class Settings(BaseSettings):
             )
         return self
 
+    # Local snapshot providers are explicit opt-ins even when the enrichment gate is on.
+    FAZ_ENRICH_DBIP: bool = False
+    FAZ_ENRICH_DROP: bool = False
+    FAZ_ENRICH_FEODO: bool = False
+    FAZ_ENRICH_TOR: bool = False
+    FAZ_ENRICH_MAXMIND: bool = False
+    FAZ_ENRICH_IPINFO: bool = False
+
     # abuse_candidates skill (#29). Policy, not fact: the operator sets them.
     FAZ_ABUSE_WINDOW_HOURS: int = Field(
         default=168,
