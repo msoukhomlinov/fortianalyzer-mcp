@@ -35,12 +35,12 @@ connect out).
 
 ## Run on Python 3.12 and 3.13 before merging
 
-`requires-python` is `>=3.12` and CI is disabled, so nothing else catches a difference between interpreters (#62: 3.13 dedents docstrings at compile time, 3.12 does not, which changed the served `tools/list` bytes). Run the whole suite on both, with scratch environments outside the repo:
+`requires-python` is `>=3.12` and CI is disabled, so nothing else catches a difference between interpreters (#62: 3.13 dedents docstrings at compile time, 3.12 does not, which changed the served `tools/list` bytes). Run the offline suite on both, with scratch environments outside the repo:
 
 ```
 export FORTIANALYZER_HOST=ci-dummy.local
-UV_PROJECT_ENVIRONMENT=/tmp/venv312 uv run --python 3.12 --all-extras pytest -q -p no:cacheprovider --no-cov
-UV_PROJECT_ENVIRONMENT=/tmp/venv313 uv run --python 3.13 --all-extras pytest -q -p no:cacheprovider --no-cov
+UV_PROJECT_ENVIRONMENT=/tmp/venv312 uv run --python 3.12 --all-extras pytest --ignore=tests/integration -m 'not integration' -q -p no:cacheprovider --no-cov
+UV_PROJECT_ENVIRONMENT=/tmp/venv313 uv run --python 3.13 --all-extras pytest --ignore=tests/integration -m 'not integration' -q -p no:cacheprovider --no-cov
 ```
 
 `tests/test_surface_budget.py` also compares the served surface of each profile with `tests/conformance/surface-digest.json` (bytes and sha256, one entry per interpreter, tolerance zero: the entries must be equal). After an intended surface edit, regenerate the entry for each version from the digest the failure message prints. An interpreter with no entry fails with a message to add one.

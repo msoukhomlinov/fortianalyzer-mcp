@@ -274,6 +274,17 @@ class Settings(BaseSettings):
         "Off by default: these identify the reporting estate, not people, and masking "
         "them costs the model its sense of which appliance saw what.",
     )
+    FAZ_MAX_ACTIVE_LOG_SEARCHES: int = Field(
+        default=4, ge=1, le=64, description="Concurrent LogView searches across all callers."
+    )
+    FAZ_MAX_ALL_DEVICES_SEARCH_HOURS: int = Field(
+        default=744,
+        ge=1,
+        description="Maximum LogView window for omitted devices and All_* groups.",
+    )
+    FAZ_MAX_LOG_SEARCH_HOURS: int = Field(
+        default=2184, ge=1, description="Maximum LogView window for a single device."
+    )
     FAZ_MAX_RESULT_BYTES: int = Field(
         default=524_288,
         ge=0,

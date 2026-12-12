@@ -203,3 +203,14 @@ async def test_device_is_forwarded_to_every_count(estate_faz) -> None:
     starts = [c[1] for c in estate_faz.calls if c[0] == "logsearch_start"]
     assert len(starts) == 2 and all("FGT-ACME-01" in str(s["device"]) for s in starts)
     assert res["counts"][0]["total"] < _truth(estate_faz.rows, "action", "accept")
+
+
+async def test_window_refused_once_before_candidate_counts(monkeypatch):
+    monkeypatch.setattr(log_tools.settings, "FAZ_MAX_ALL_DEVICES_SEARCH_HOURS", 1)
+    result = await log_tools.query_logs(
+        time_range="2026-01-01|2026-01-02",
+        filters=[_in("action", ["accept", "deny"])],
+        count_each=True,
+    )
+    assert result["error"] == "invalid_count_matrix"
+    assert "FAZ_MAX_ALL_DEVICES_SEARCH_HOURS" in result["message"]

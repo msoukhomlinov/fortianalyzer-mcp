@@ -412,3 +412,51 @@ class TestTimeoutClamp:
         # Clamped to ~1s, not the requested 10_000s.
         assert elapsed < 5
         assert fake.cancels == [fake.starts[0]]
+
+
+@pytest.mark.parametrize("device", [None, " All_FortiGate ", "All_FortiMail", "*"])
+async def test_group_window_refused_before_search(monkeypatch, device):
+    client = _NormalFake([])
+    monkeypatch.setattr(log_tools, "get_faz_client", lambda: client)
+    monkeypatch.setattr(log_tools.settings, "FAZ_MAX_ALL_DEVICES_SEARCH_HOURS", 24)
+    result = await log_tools.query_logs(
+        logtype="traffic", device=device, time_range="2026-01-01|2026-01-02 00:00:01"
+    )
+    assert result["error"] == "validation_error"
+    assert "24 hours (FAZ_MAX_ALL_DEVICES_SEARCH_HOURS)" in result["message"]
+    assert not client.starts
+
+
+@pytest.mark.parametrize("device", ["HQ", "FG100FTK19001333"])
+def test_specific_device_window_is_inclusive(monkeypatch, device):
+    monkeypatch.setattr(log_tools.settings, "FAZ_MAX_LOG_SEARCH_HOURS", 1)
+    device_filter = log_tools.build_device_filter(device)
+    log_tools.check_search_window(device_filter, _WINDOW)
+    with pytest.raises(log_tools.ValidationError, match="FAZ_MAX_LOG_SEARCH_HOURS"):
+        log_tools.check_search_window(device_filter, {**_WINDOW, "end": "2024-01-01 01:00:01"})
+
+
+async def test_shutdown_cancels_only_live_tids_before_disconnect(monkeypatch):
+    from fortianalyzer_mcp import server
+
+    polling = asyncio.Event()
+
+    class Client(_BaseFake):
+        async def logsearch_fetch(self, **kwargs):
+            polling.set()
+            await asyncio.Event().wait()
+
+        async def disconnect(self):
+            assert self.cancels == [701]
+
+    client = Client()
+    monkeypatch.setattr(server, "faz_client", client)
+    monkeypatch.setattr(log_tools, "_LOGSEARCH_SEMAPHORE", asyncio.Semaphore(1))
+    active = asyncio.create_task(_run(client))
+    await asyncio.wait_for(polling.wait(), timeout=2)
+    queued = asyncio.create_task(_run(client))
+    await asyncio.sleep(0)
+    await server._stop_faz_client(asyncio.create_task(asyncio.sleep(0)))
+    assert active.cancelled() and queued.cancelled()
+    assert client.starts == [701]
+    assert not log_tools._SEARCH_TASKS

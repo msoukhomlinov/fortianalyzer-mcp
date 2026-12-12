@@ -999,6 +999,9 @@ async def _stop_faz_client(connect_task: "asyncio.Task[None]") -> None:
         await connect_task
     logger.info("Closing FortiAnalyzer connection")
     if faz_client:
+        from fortianalyzer_mcp.tools.log_tools import cancel_active_searches
+
+        await cancel_active_searches(faz_client)
         await faz_client.disconnect()
 
 

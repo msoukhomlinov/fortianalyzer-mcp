@@ -27,6 +27,7 @@ from fortianalyzer_mcp.tool_annotations import READ_ONLY
 from fortianalyzer_mcp.tools.log_tools import (
     _clamp_limit,
     _run_logsearch_page,
+    check_search_window,
 )
 from fortianalyzer_mcp.utils.log_clock import resolve_time_window, window_ahead_warning
 from fortianalyzer_mcp.utils.responses import error_response
@@ -534,7 +535,7 @@ async def analyze_policy_traffic(
         policy_ids = validate_policy_ids(policy_ids or [])
         # Once for the call: each policy builds the filter again, and a blank
         # device refused there reads as every policy failing on its own.
-        _build_device_filter(device)
+        device_filter = _build_device_filter(device)
 
         # Validate dimensions before any appliance work: a typo should cost
         # nothing. Derived dimensions bypass the field registry, which only
@@ -598,6 +599,7 @@ async def analyze_policy_traffic(
             resolved = await resolve_time_window(
                 _get_client(), adom_value, time_range, device, faz_tz_for_custom=False
             )
+            check_search_window(device_filter, resolved.time_range)
         except ValueError as e:
             return error_response(
                 error="invalid_time_range",

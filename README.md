@@ -276,6 +276,11 @@ LOG_LEVEL=INFO  # DEBUG for troubleshooting
 
 # Hard cap on one tool result, bytes, after masking (default 524288; 0 = no cap)
 # FAZ_MAX_RESULT_BYTES=524288
+# LogView limits apply to tools and skills. Omitted device and All_* use the
+# group limit. One extra day accommodates clock changes on 30/90-day presets.
+# FAZ_MAX_ALL_DEVICES_SEARCH_HOURS=744
+# FAZ_MAX_LOG_SEARCH_HOURS=2184
+# FAZ_MAX_ACTIVE_LOG_SEARCHES=4
 
 # Audit log, off by default (see "Audit log"): stderr, stdout (HTTP only) or a file path
 # FAZ_AUDIT_LOG=
@@ -1203,7 +1208,7 @@ Customer data from many ADOMs then enters one model context. That is an explicit
 |---|---|
 | `FAZ_ALLOW_ALL_ADOMS` (default `false`) | Let `adoms="*"` run over every ADOM the appliance lists when no `FAZ_ALLOWED_ADOMS` is set. With an allowlist, `"*"` expands to the permitted ADOMs only and this setting is not consulted. |
 | `FAZ_FANOUT_MAX_ADOMS` (default `25`, 1 to 200) | ADOMs per call. An explicit list over it is refused; an `"*"` expansion runs the first ones and names the rest under `adoms_skipped`. |
-| `FAZ_FANOUT_ADOM_CONCURRENCY` (default `2`, 1 to 8) | ADOMs running at once. Every log search still takes one of the process-wide logsearch slots (4). |
+| `FAZ_FANOUT_ADOM_CONCURRENCY` (default `2`, 1 to 8) | ADOMs running at once. Every log search still takes one of the process-wide logsearch slots (default 4). |
 | `FAZ_FANOUT_ADOM_TIMEOUT` (default `300`, 10 to 3600) | Seconds per ADOM before it becomes a gap marker; its searches are cancelled. |
 | `FAZ_FANOUT_QUERY_BUDGET` (default `150`, 10 to 2000) | FortiAnalyzer calls for the whole fan-out, split evenly across the ADOMs; an ADOM that does not fit is skipped and reported, never dropped silently. |
 
@@ -1212,6 +1217,10 @@ A fan-out multiplies the load on the appliance by the number of ADOMs; the defau
 ## Tool Modes
 
 Every tool is served as `fortianalyzer_<name>` (since 2.21.0, breaking). `faz_search` is now `fortianalyzer_search`, `find_fortianalyzer_tool` is `fortianalyzer_find_tool`; `docs/tool-rename-map.md` lists all old and new names.
+
+### Log search limits
+
+LogView searches from tools and skills share `FAZ_MAX_ACTIVE_LOG_SEARCHES` slots (default 4, range 1–64). Omit the device or select an `All_*` group to search up to `FAZ_MAX_ALL_DEVICES_SEARCH_HOURS` (744 hours). A single device uses `FAZ_MAX_LOG_SEARCH_HOURS` (2184 hours). Both limits are positive integers measured in appliance wall-clock hours. The defaults accommodate 30-day and 90-day windows across daylight saving changes. Shorten a refused window or adjust the appropriate setting and restart. Policy analysis checks the whole window before slicing it. On shutdown the server cancels queued pages and gives active pages up to two seconds to cancel their appliance tasks before disconnecting.
 
 ### Result size cap
 
