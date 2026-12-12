@@ -737,7 +737,8 @@ def test_warn_must_be_below_fail() -> None:
 def test_the_skill_is_a_read_with_one_adom_and_a_bounded_budget() -> None:
     spec = SKILLS["posture_security"]
     assert spec.effect == "read" and spec.tier == "analysis"
-    assert not {"adoms", "adom_list"} & set(spec.params_model.model_fields)
+    # fan-out (#22) is `adoms`, handled by skills/fanout.py; there is no other list parameter
+    assert "adom_list" not in spec.params_model.model_fields
     assert spec.params_model.model_fields["query_budget"].default == 60
 
 

@@ -1142,6 +1142,22 @@ Names are matched exactly and case-sensitively, as the FortiAnalyzer API does: `
 
 **Migrating to 2.19.0 (breaking).** `fortianalyzer_delete_device`, `fortianalyzer_delete_devices_bulk`, `fortianalyzer_update_api_ratelimit` and `fortianalyzer_cancel_log_search` were open before and are denied now. To keep the old behaviour set `FAZ_WRITE_POLICY=destructive:allow`; to allow one tool, `FAZ_WRITE_POLICY=fortianalyzer_delete_device:allow`; for read-only analysts `FAZ_READ_ONLY=true`. Unattended callers (cron, workflow engines) should use `allow` or `deny` only, never `gate`.
 
+## Multi-ADOM fan-out
+
+`adoms` (a list of ADOM names, or `"*"`) on `posture_health`, `posture_security`, `compare_windows`, `vpn_health`, `auth_anomalies`, `abuse_candidates`, `hunt` and `network_context` runs the skill once per ADOM in one bounded call and keeps each ADOM's result in its own section (`by_adom`); every row carries its `adom`. It is not a new tool. Other skills refuse `adoms`; so does `adom` together with `adoms`, and the ADOM-specific parameters (`device`, `devices`, `policyid`, `entity`, `export`). A failed, timed-out or omitted ADOM is a gap marker, the call stays a success and is `partial`, and the estate status is never clean when anything is missing. A named ADOM the operator policy does not permit refuses the whole call before any request. Design, per-skill table, roll-up rules, budget split and the privacy note: `docs/fanout.md`.
+
+Customer data from many ADOMs then enters one model context. That is an explicit operator choice, and this server is for the MSSP itself, not for its customers; `"*"` is refused unless you set an allowlist or `FAZ_ALLOW_ALL_ADOMS=true`.
+
+| Variable | Meaning |
+|---|---|
+| `FAZ_ALLOW_ALL_ADOMS` (default `false`) | Let `adoms="*"` run over every ADOM the appliance lists when no `FAZ_ALLOWED_ADOMS` is set. With an allowlist, `"*"` expands to the permitted ADOMs only and this setting is not consulted. |
+| `FAZ_FANOUT_MAX_ADOMS` (default `25`, 1 to 200) | ADOMs per call. An explicit list over it is refused; an `"*"` expansion runs the first ones and names the rest under `adoms_skipped`. |
+| `FAZ_FANOUT_ADOM_CONCURRENCY` (default `2`, 1 to 8) | ADOMs running at once. Every log search still takes one of the process-wide logsearch slots (4). |
+| `FAZ_FANOUT_ADOM_TIMEOUT` (default `300`, 10 to 3600) | Seconds per ADOM before it becomes a gap marker; its searches are cancelled. |
+| `FAZ_FANOUT_QUERY_BUDGET` (default `150`, 10 to 2000) | FortiAnalyzer calls for the whole fan-out, split evenly across the ADOMs; an ADOM that does not fit is skipped and reported, never dropped silently. |
+
+A fan-out multiplies the load on the appliance by the number of ADOMs; the defaults are conservative. Open follow-ups: an audit record per fan-out (#11; a hook exists and the result reports `audit: unavailable`), per-ADOM masking keys (one key per process today, so the same address in two customers masks to the same token), cross-ADOM breadth for `abuse_candidates`.
+
 ## Tool Modes
 
 Every tool is served as `fortianalyzer_<name>` (since 2.21.0, breaking). `faz_search` is now `fortianalyzer_search`, `find_fortianalyzer_tool` is `fortianalyzer_find_tool`; `docs/tool-rename-map.md` lists all old and new names.

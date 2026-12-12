@@ -634,5 +634,17 @@
   "expected": [
    "fortianalyzer_skill_abuse_candidates"
   ]
+ },
+ {
+  "intent": "check the health of every customer ADOM in one call",
+  "expected": [
+   "fortianalyzer_skill_posture_health"
+  ]
+ },
+ {
+  "intent": "run the VPN health check across all customer ADOMs and keep each customer apart",
+  "expected": [
+   "fortianalyzer_skill_vpn_health"
+  ]
  }
 ]

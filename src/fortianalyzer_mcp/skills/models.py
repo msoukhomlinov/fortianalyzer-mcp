@@ -18,6 +18,9 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 #: changes; additive fields do not bump it.
 SCHEMA_VERSION = 1
 
+#: The ``adoms`` parameter of every skill that supports fan-out (skills/fanout.py).
+ADOMS_DESC = "ADOM names (or '*') to run once each, one section per ADOM. Not with adom."
+
 
 # --------------------------------------------------------------------- #
 # Shared blocks                                                         #
@@ -747,6 +750,10 @@ class NetworkContextParams(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     adom: str | None = None
+    adoms: list[str] | Literal["*"] | None = Field(
+        default=None,
+        description=ADOMS_DESC,
+    )
     time_range: str = Field(
         default="24-hour",
         description='Preset ("1-hour".."30-day") or custom "start|end"',
@@ -1033,6 +1040,10 @@ class HuntParams(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     adom: str | None = None
+    adoms: list[str] | Literal["*"] | None = Field(
+        default=None,
+        description=ADOMS_DESC,
+    )
     indicator: IndicatorSubject | None = Field(
         default=None, description="An IOC to sweep the estate for (hunt half)"
     )
@@ -1584,6 +1595,10 @@ class CompareWindowsParams(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     adom: str | None = None
+    adoms: list[str] | Literal["*"] | None = Field(
+        default=None,
+        description=ADOMS_DESC,
+    )
     windows: CompareWindowsSpec
     device: str | None = Field(default=None, description="Scope: one device (name or serial)")
     policyid: list[int] | None = Field(
@@ -1744,8 +1759,10 @@ class PostureHealthParams(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    adom: str | None = Field(
-        default=None, description="One ADOM; fan-out over several ADOMs is not part of this skill"
+    adom: str | None = Field(default=None, description="One ADOM")
+    adoms: list[str] | Literal["*"] | None = Field(
+        default=None,
+        description=ADOMS_DESC,
     )
     devices: list[str] | None = Field(
         default=None,
@@ -1838,6 +1855,10 @@ class PostureSecurityParams(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     adom: str | None = Field(default=None, description="One ADOM")
+    adoms: list[str] | Literal["*"] | None = Field(
+        default=None,
+        description=ADOMS_DESC,
+    )
     device: str | None = Field(
         default=None, description="Scope: one device (name or serial); applied to every check"
     )
@@ -1906,6 +1927,10 @@ class AbuseCandidatesParams(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     adom: str | None = Field(default=None, description="One ADOM")
+    adoms: list[str] | Literal["*"] | None = Field(
+        default=None,
+        description=ADOMS_DESC,
+    )
     device: str | None = Field(
         default=None, description="Scope: one device (name or serial); applied to every query"
     )
@@ -1927,29 +1952,26 @@ class AbuseCandidatesParams(BaseModel):
     )
     group: Literal["ip", "/24"] = Field(
         default="ip",
-        description="'ip' (default). '/24' is refused: no measured FortiAnalyzer filter "
-        "selects a subnet, so a /24 could not be counted exactly.",
+        description="'ip' (default). '/24' is refused: no measured filter selects a subnet.",
     )
     query_budget: int = Field(
         default=200,
         ge=24,
         le=600,
-        description="Most FAZ calls for the whole run: coverage, discovery, the denied "
-        "counts and each candidate's signals (about 4 plus one per persistence sub-window "
-        "each). Spent calls are reported; signals that did not fit are listed unavailable.",
+        description="Most FAZ calls for the whole run (coverage, discovery, denied counts, "
+        "each candidate's signals). Signals that did not fit are listed unavailable.",
     )
     timeout: int = Field(default=60, ge=5, le=300, description="Seconds allowed per FAZ call")
     exclude: list[str] = Field(
         default_factory=list,
         max_length=100,
-        description="Extra addresses or CIDRs to leave out for this call (validated). "
-        "They are reported as excluded, reason caller_exclude.",
+        description="Addresses or CIDRs to leave out (reported as excluded, caller_exclude).",
     )
     sources: list[str] = Field(
         default_factory=list,
         max_length=50,
-        description="Extra public source addresses to examine, e.g. auth_anomalies "
-        "abuse_feed.sources[].srcip. They take the same exclusions and FAZ_ABUSE_MIN_DENIED test.",
+        description="Extra public sources to examine, e.g. auth_anomalies abuse_feed srcip. "
+        "Same exclusions and FAZ_ABUSE_MIN_DENIED test.",
     )
     export: Literal["none", "list", "feed", "fortios_cli", "csv"] = Field(
         default="none",
@@ -2083,6 +2105,10 @@ class VpnHealthParams(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     adom: str | None = Field(default=None, description="One ADOM")
+    adoms: list[str] | Literal["*"] | None = Field(
+        default=None,
+        description=ADOMS_DESC,
+    )
     device: str | None = Field(
         default=None, description="Scope: one device (name or serial); applied to every query"
     )
@@ -2291,6 +2317,10 @@ class AuthAnomaliesParams(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     adom: str | None = Field(default=None, description="One ADOM")
+    adoms: list[str] | Literal["*"] | None = Field(
+        default=None,
+        description=ADOMS_DESC,
+    )
     device: str | None = Field(
         default=None, description="Scope: one device (name or serial); applied to every query"
     )

@@ -297,6 +297,16 @@ def note_refusal(exc: AdomNotAllowed) -> None:
         holder["refusal"] = exc
 
 
+def detach_call() -> None:
+    """Start a fresh record for the calling task.
+
+    A fan-out runs one skill per ADOM as separate tasks. Each must keep its own record,
+    else one ADOM's refusal would replace the result of every other ADOM (and of the
+    fan-out). Call it first thing inside the task: the task owns a copy of the context.
+    """
+    _CALL.set(None)
+
+
 def refusal(exc: AdomNotAllowed, operation: str, **extra: Any) -> dict[str, Any]:
     from fortianalyzer_mcp.utils.responses import error_response
 

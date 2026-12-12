@@ -198,3 +198,19 @@ def install_result_cap(mcp: Any, max_bytes: int | None = None) -> None:
         return register
 
     mcp.tool = patched_tool
+
+
+#: Bytes one skill may use when it runs as one ADOM of a fan-out (set per ADOM task).
+SKILL_CAP_SHARE: ContextVar[int | None] = ContextVar("faz_skill_cap_share", default=None)
+
+
+def skill_cap(configured: int) -> int:
+    """The cap a skill trims itself to: ``FAZ_MAX_RESULT_BYTES``, or its share inside a fan-out.
+
+    0 (cap disabled) stays 0. The share only ever lowers the cap, so one ADOM's result
+    cannot be larger than the single-ADOM call would have allowed.
+    """
+    share = SKILL_CAP_SHARE.get()
+    if share is None or configured <= 0:
+        return configured
+    return min(configured, share)

@@ -49,6 +49,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from fortianalyzer_mcp.query.filters import FilterCondition
+from fortianalyzer_mcp.result_cap import skill_cap
 from fortianalyzer_mcp.skills.compare import Budget, Fetch, _windows, count_significance
 from fortianalyzer_mcp.skills.handlers import SkillParamError
 from fortianalyzer_mcp.skills.models import (
@@ -1173,5 +1174,5 @@ async def run_vpn_health(params: VpnHealthParams) -> VpnHealthResult:
         queries_max=params.query_budget,
         partial=False,
     )
-    _finalise(result, base, s.FAZ_MAX_RESULT_BYTES)
+    _finalise(result, base, skill_cap(s.FAZ_MAX_RESULT_BYTES))
     return result

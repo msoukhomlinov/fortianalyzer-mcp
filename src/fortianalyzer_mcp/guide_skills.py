@@ -185,6 +185,19 @@ An operator may limit which ADOMs this server touches. A call naming another ADO
 use the ADOM the operator permits. `fortianalyzer_list_adoms` shows only permitted ADOMs and
 counts the rest in `adoms_hidden_by_policy`. Task and capture-file tools are refused while a
 policy is set because they name no ADOM.
+
+## Several ADOMs in one call
+
+`adoms` (a list of names, or `"*"`; not with `adom`) runs posture_health, posture_security,
+compare_windows, vpn_health, auth_anomalies, abuse_candidates, hunt or network_context once
+per ADOM; other skills refuse it. `by_adom` keeps one section per ADOM and every row carries
+`adom`: never merge rows across ADOMs. `estate` rolls up only `adoms_contributed`. A failed,
+timed-out or omitted ADOM is a gap marker (`status` gap, `error_code`) and `adoms_skipped`
+names what the ADOM cap or the shared query budget left out: any of them makes the call
+`partial` and the estate status at best `unknown`, never clean. A named ADOM the operator
+does not permit refuses the whole call (ADOM_NOT_ALLOWED). `"*"` is refused unless the
+operator set an allowlist or FAZ_ALLOW_ALL_ADOMS, and covers permitted ADOMs only.
+`device`, `devices`, `policyid`, `entity` and `export` are refused with `adoms`.
 """,
     ),
     "find-log-evidence": Skill(
@@ -374,7 +387,7 @@ The `compare_windows` skill does the whole comparison (guide skill compare-befor
 
 Run the `posture_health` skill (dispatch: `fortianalyzer_skill_posture_health`
 through `fortianalyzer_read`; full mode: `fortianalyzer_skill` with skill
-`posture_health`). One ADOM per call (`adom`); repeat per customer ADOM. Optional:
+`posture_health`). One ADOM per call (`adom`), or several with `adoms` (section Several ADOMs in one call). Optional:
 `devices` (names or serials), `window` (preset or "start|end", used by the gap
 check only), `logtypes` (default traffic; one search per bucket each),
 `query_budget` (default 30). Read-only. Thresholds come from settings and are

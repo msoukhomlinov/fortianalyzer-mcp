@@ -29,6 +29,7 @@ import asyncio
 from datetime import UTC, datetime
 from typing import Any
 
+from fortianalyzer_mcp.result_cap import skill_cap
 from fortianalyzer_mcp.skills.compare import Budget, Fetch
 from fortianalyzer_mcp.skills.handlers import SkillParamError
 from fortianalyzer_mcp.skills.models import (
@@ -681,5 +682,5 @@ async def run_posture_health(params: PostureHealthParams) -> PostureHealthResult
         partial=partial,
         warnings=warnings,
     )
-    _finalise(result, settings.FAZ_MAX_RESULT_BYTES)
+    _finalise(result, skill_cap(settings.FAZ_MAX_RESULT_BYTES))
     return result

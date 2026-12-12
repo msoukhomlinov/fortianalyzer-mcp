@@ -49,6 +49,7 @@ from typing import Any
 
 from fortianalyzer_mcp.query.filters import FilterCondition
 from fortianalyzer_mcp.query.matrix import MATRIX_MAX_VALUES, run_count_matrix
+from fortianalyzer_mcp.result_cap import skill_cap
 from fortianalyzer_mcp.skills import abuse_providers
 from fortianalyzer_mcp.skills.compare import Budget, Fetch, Meas
 from fortianalyzer_mcp.skills.handlers import SkillParamError
@@ -1143,7 +1144,7 @@ async def run_abuse_candidates(params: AbuseCandidatesParams) -> AbuseCandidates
     )
     # An export is never cut to fit: with one requested nothing is trimmed here, and a result
     # over FAZ_MAX_RESULT_BYTES is refused whole by the result cap (RESULT_TOO_LARGE).
-    _finalise(result, 0 if params.export != "none" else s.FAZ_MAX_RESULT_BYTES, warnings)
+    _finalise(result, 0 if params.export != "none" else skill_cap(s.FAZ_MAX_RESULT_BYTES), warnings)
     if params.export != "none":
         from fortianalyzer_mcp.skills.abuse_export import build_export
 

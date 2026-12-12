@@ -40,6 +40,7 @@ from zoneinfo import ZoneInfo
 
 from fortianalyzer_mcp.query.filters import FilterCondition
 from fortianalyzer_mcp.query.groups import VIEW_FILTER_FIELDS, VIEW_SORT_DEFAULTS
+from fortianalyzer_mcp.result_cap import skill_cap
 from fortianalyzer_mcp.skills.handlers import SkillParamError, _call
 from fortianalyzer_mcp.skills.models import (
     CompareEntityMetric,
@@ -1039,7 +1040,7 @@ async def run_compare_windows(params: CompareWindowsParams) -> CompareWindowsRes
         warnings=warnings,
     )
     # Trim first: the summary reads the rows that remain and the final partial flag.
-    _finalise(result, wb, wa, get_settings().FAZ_MAX_RESULT_BYTES)
+    _finalise(result, wb, wa, skill_cap(get_settings().FAZ_MAX_RESULT_BYTES))
     return result
 
 

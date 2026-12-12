@@ -616,7 +616,8 @@ def test_the_skill_is_a_read_and_one_adom() -> None:
     spec = SKILLS["posture_health"]
     assert spec.effect == "read" and spec.tier == "analysis"
     assert "adom" in spec.params_model.model_fields
-    assert not {"adoms", "adom_list"} & set(spec.params_model.model_fields)
+    # fan-out (#22) is `adoms`, handled by skills/fanout.py; there is no other list parameter
+    assert "adom_list" not in spec.params_model.model_fields
 
 
 async def test_the_skill_issues_no_write(faz) -> None:

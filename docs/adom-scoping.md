@@ -145,4 +145,4 @@ Every skill takes one `adom` (default `DEFAULT_ADOM`). `run_skill` checks it bef
 - Task and capture tools are refused outright while a policy is active, because FortiAnalyzer gives them no ADOM to check. Leave the policy unset to use them.
 - Within a permitted ADOM, devices and logs are whatever FortiAnalyzer serves for that ADOM; the server does not second-guess the appliance's own ADOM membership.
 - The policy is a guard on this server, not on the API token. A token that can see every ADOM can still be used elsewhere.
-- Fan-out across ADOMs (#22) must take its ADOM list from `adom_scope` (`filter_rows`, `verdict`) and run each ADOM through `run_skill`.
+- Fan-out across ADOMs (#22, `docs/fanout.md`) takes its ADOM list from `adom_scope` (`filter_rows`, `verdict`) and runs each ADOM through `run_skill`, so every ADOM passes the same three layers. A denied name in an explicit `adoms` list refuses the whole call before any request; `"*"` needs an allowlist or `FAZ_ALLOW_ALL_ADOMS=true`.

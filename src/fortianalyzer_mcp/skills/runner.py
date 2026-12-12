@@ -85,6 +85,11 @@ async def run_skill(
     anything runs, and a refusal the client raises from inside the skill replaces
     the skill's own result, so a skill never reports success on partial data.
     """
+    if isinstance(params, dict) and params.get("adoms") is not None:
+        # several ADOMs: each runs through this function with its own ``adom``
+        from fortianalyzer_mcp.skills.fanout import run_fanout
+
+        return await run_fanout(skill, params, operation)
     if not adom_scope.active():
         return await _run_skill(skill, params, operation)
     with adom_scope.scope_call() as holder:

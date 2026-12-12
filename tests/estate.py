@@ -582,3 +582,35 @@ class EstateFaz:
 
     async def report_get_state(self, *_a: Any, **_kw: Any) -> dict[str, Any]:
         return MOCK_REPORT_STATE
+
+
+# -- a third ADOM, for the multi-ADOM tests (#22) ---------------------------------
+# Additive: ``DEVICES``, ``ADOMS`` and ``ROWS`` above are untouched, so every existing test
+# still sees two ADOMs. ``Estate3Faz`` serves ``initech`` as well once its devices are put in
+# ``DEVICES`` (the ``estate3_faz`` fixture in tests/test_fanout.py does that per test).
+
+EXTRA_ADOM = "initech"
+EXTRA_DEVICES: list[dict[str, Any]] = [
+    {"name": "FGT-INI-01", "sn": "FGT60F0000000004", "ip": "203.0.113.1", "conn_status": 1},
+]
+
+
+def extra_rows() -> list[dict[str, Any]]:
+    """Traffic for ``initech``: the same client, CDN and scanner pattern as the other ADOMs."""
+    rows: list[dict[str, Any]] = []
+    for t in range(epoch(BEFORE["start"]), epoch(AFTER["end"]), 1800):
+        rows.append(_traffic(t, EXTRA_ADOM, "FGT-INI-01", CLIENTS[0], CDN, "accept", app="HTTPS"))
+        rows.append(
+            _traffic(t + 10, EXTRA_ADOM, "FGT-INI-01", SCANNER, "192.0.2.20", "deny", policyid=0)
+        )
+    return rows
+
+
+class Estate3Faz(EstateFaz):
+    """``EstateFaz`` that also lists ``initech`` (see the note above)."""
+
+    def __init__(self, rows: list[dict[str, Any]] | None = None) -> None:
+        super().__init__([*(ROWS if rows is None else rows), *extra_rows()])
+
+    async def list_adoms(self, **_kw: Any) -> list[dict[str, Any]]:
+        return [*ADOMS, {"name": EXTRA_ADOM, "oid": 102, "state": 1}]
