@@ -79,6 +79,7 @@ addopts = [
 ]
 markers = [
     "integration: marks tests as integration tests (requires real FortiAnalyzer)",
+    "allow_network: opts one test out of the offline no-network guard",
 ]
 
 [tool.mypy]

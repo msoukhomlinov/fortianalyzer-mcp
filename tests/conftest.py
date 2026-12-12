@@ -9,6 +9,8 @@ import os
 # on the shared server in full mode. The product default is dispatch (2.20.0),
 # so say so here; tests of the default itself use a fresh interpreter.
 os.environ.setdefault("FAZ_TOOL_MODE", "full")
+# Settings needs a host to load; the offline suite runs without an env file.
+os.environ.setdefault("FORTIANALYZER_HOST", "ci-dummy.local")
 
 from collections.abc import Generator
 from typing import Any
@@ -677,3 +679,77 @@ def _tool_bodies_run(write_policy: Any) -> None:
     ``tests/test_write_policy.py``, which sets its own.
     """
     write_policy(rules="*:allow")
+
+
+# =============================================================================
+# Offline fixture kit (see docs/testing.md)
+# =============================================================================
+
+
+@pytest.fixture
+def estate_faz(monkeypatch: pytest.MonkeyPatch) -> Any:
+    """A fake FortiAnalyzer over the synthetic estate (tests/estate.py), patched
+    in wherever a tool or skill module imported ``get_faz_client``."""
+    import sys
+
+    from tests.estate import EstateFaz
+
+    fake = EstateFaz()
+    for name, module in list(sys.modules.items()):
+        if name.startswith("fortianalyzer_mcp") and hasattr(module, "get_faz_client"):
+            monkeypatch.setattr(module, "get_faz_client", lambda: fake)
+    return fake
+
+
+@pytest.fixture(autouse=True)
+def _no_network(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Fail any test that resolves or connects to a non-loopback address.
+
+    A test that really needs the network is marked ``@pytest.mark.allow_network``
+    (``integration`` tests are exempt too). Subprocesses are not covered.
+    """
+    if request.node.get_closest_marker("allow_network") or request.node.get_closest_marker(
+        "integration"
+    ):
+        return
+    import ipaddress
+    import socket
+
+    def local(host: Any) -> bool:
+        if host in ("localhost", "", None):
+            return True
+        try:
+            return ipaddress.ip_address(
+                host.decode() if isinstance(host, bytes) else host
+            ).is_loopback
+        except ValueError:
+            return False
+
+    def refuse(what: str, target: Any) -> None:
+        raise RuntimeError(
+            f"offline tests must not use the network: {what} {target!r}. Use the estate_faz or "
+            "wire fixture, or mark the test @pytest.mark.allow_network."
+        )
+
+    def guarded(real: Any, what: str) -> Any:
+        def inner(self: socket.socket, address: Any) -> Any:
+            if self.family in (socket.AF_INET, socket.AF_INET6) and not local(address[0]):
+                refuse(what, address)
+            return real(self, address)
+
+        return inner
+
+    real_getaddrinfo = socket.getaddrinfo
+
+    def getaddrinfo(host: Any, *args: Any, **kwargs: Any) -> Any:
+        if not local(host):
+            refuse("socket.getaddrinfo() DNS lookup of", host)
+        return real_getaddrinfo(host, *args, **kwargs)
+
+    monkeypatch.setattr(
+        socket.socket, "connect", guarded(socket.socket.connect, "socket.connect() to")
+    )
+    monkeypatch.setattr(
+        socket.socket, "connect_ex", guarded(socket.socket.connect_ex, "socket.connect_ex() to")
+    )
+    monkeypatch.setattr(socket, "getaddrinfo", getaddrinfo)

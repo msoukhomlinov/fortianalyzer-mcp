@@ -1,0 +1,32 @@
+# Offline testing kit
+
+The suite runs with no appliance, no env file and no network. Pieces, in order of use:
+
+- `tests/estate.py` and the `estate_faz` fixture: a deterministic synthetic estate
+  (ADOMs `acme` and `globex`, a before and an after window, a config-change event, a
+  scanner, a CDN-like address, a logging gap on FGT-ACME-02, IPS and AV rows) and
+  `EstateFaz`, a fake client that answers log search, FortiView (top-sources,
+  top-destinations, top-applications, policy-line), logfiles state, logstats, device,
+  ADOM and report calls. `field==value` filters and `start|end` windows are honoured;
+  every call is kept in `estate_faz.calls`. Documentation address space only. Use it
+  for comparison, coverage and enrichment tests instead of ad hoc dicts.
+- `wire` fixture (`tests/appliance_wire.py`): HTTP-level answers under the real pyFMG,
+  for login, bad-reply and session behaviour.
+- `FakeFaz` in `tests/test_log_pagination.py`: tid lifetime, poll progress and paging
+  quirks of the real log search. `EstateFaz` does not model these.
+- `mock_client` and the `MOCK_*` constants in `tests/conftest.py`: pyFMG-level mocks.
+- `write_policy` fixture: the write policy a test sees.
+
+Field names are taken from `src/fortianalyzer_mcp/query/fields.py` and existing tests;
+the ones not confirmed on a real appliance are listed in the `tests/estate.py` docstring.
+Refresh from the integration suite (scrubbed) when FortiAnalyzer versions change.
+
+## No-network guard
+
+An autouse fixture in `tests/conftest.py` makes `socket.connect`, `connect_ex` and
+`getaddrinfo` fail the test with a clear message for any non-loopback address.
+Blocking DNS matters: an enrichment client that looks up a hostname (rDNS, a DNS-based
+reputation list, an API host) would otherwise leak the query before any connection.
+Opt out with `@pytest.mark.allow_network`; `integration` tests are exempt. It covers
+the test process only, not subprocesses (the tests that spawn the server do not
+connect out).

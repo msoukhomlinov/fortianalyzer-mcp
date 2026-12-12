@@ -1,0 +1,363 @@
+"""The offline fixture kit: a synthetic estate and a fake FortiAnalyzer over it.
+
+Everything here is deterministic and uses documentation address space only
+(192.0.2.0/24, 198.51.100.0/24, 203.0.113.0/24). ``EstateFaz`` is a duck-typed
+stand-in for ``FortiAnalyzerClient`` (the ``estate_faz`` fixture in conftest.py
+patches it in everywhere ``get_faz_client`` is imported). For HTTP-level
+behaviour (pyFMG, login, bad replies) use ``tests/appliance_wire.py``'s ``wire``.
+
+Scenario (all times UTC, ``itime`` is epoch seconds):
+
+- ADOMs ``acme`` (FGT-ACME-01, FGT-ACME-02) and ``globex`` (FGT-GLX-01).
+- Two windows: ``BEFORE`` 2024-03-01 00:00-12:00, ``AFTER`` 12:00-24:00.
+- A config-change event on FGT-ACME-01 at 12:00 (policy 10 replaced by 11).
+- A scanner (198.51.100.66) denied by policy 0 in both windows, more in AFTER.
+- A CDN-like address (203.0.113.80) accepted on https in both windows.
+- A logging gap: FGT-ACME-02 sends nothing 14:00-18:00 (inside AFTER).
+- IPS (``attack``) and AV (``virus``) rows in AFTER only.
+
+Field names come from ``src/fortianalyzer_mcp/query/fields.py`` and existing
+tests. Not confirmed against a real appliance: ``itime`` as an epoch int on every
+row, the ``sessions`` FortiView column (from conftest's MOCK_FORTIVIEW_RESULTS)
+and the shape of ``logstats`` (the conftest shape is used).
+"""
+
+from __future__ import annotations
+
+import calendar
+import time
+from typing import Any
+from zoneinfo import ZoneInfo
+
+from tests.conftest import MOCK_REPORT_STATE, MOCK_REPORT_TEMPLATES
+
+BEFORE = {"start": "2024-03-01 00:00:00", "end": "2024-03-01 12:00:00"}
+AFTER = {"start": "2024-03-01 12:00:00", "end": "2024-03-02 00:00:00"}
+#: The ``start|end`` string form the tools accept.
+BEFORE_RANGE = "|".join(BEFORE.values())
+AFTER_RANGE = "|".join(AFTER.values())
+
+SCANNER = "198.51.100.66"
+CDN = "203.0.113.80"
+CLIENTS = ("192.0.2.10", "192.0.2.11", "192.0.2.12")
+
+DEVICES: dict[str, list[dict[str, Any]]] = {
+    "acme": [
+        {"name": "FGT-ACME-01", "sn": "FGT60F0000000001", "ip": "192.0.2.1", "conn_status": 1},
+        {"name": "FGT-ACME-02", "sn": "FGT60F0000000002", "ip": "192.0.2.2", "conn_status": 1},
+    ],
+    "globex": [
+        {"name": "FGT-GLX-01", "sn": "FGT60F0000000003", "ip": "198.51.100.1", "conn_status": 1},
+    ],
+}
+ADOMS = [{"name": n, "oid": 100 + i, "state": 1} for i, n in enumerate(DEVICES)]
+
+
+def epoch(value: str) -> int:
+    return calendar.timegm(time.strptime(value, "%Y-%m-%d %H:%M:%S"))
+
+
+GAP = (epoch("2024-03-01 14:00:00"), epoch("2024-03-01 18:00:00"))
+
+
+def _row(t: int, adom: str, dev: str, logtype: str, **fields: Any) -> dict[str, Any]:
+    return {"itime": t, "devname": dev, "adom": adom, "logtype": logtype, **fields}
+
+
+def _traffic(
+    t: int, adom: str, dev: str, src: str, dst: str, action: str, **kw: Any
+) -> dict[str, Any]:
+    kw.setdefault("policyid", 10 if t < epoch(AFTER["start"]) else 11)
+    return _row(t, adom, dev, "traffic", srcip=src, dstip=dst, action=action, **kw)
+
+
+def build_rows() -> list[dict[str, Any]]:
+    rows: list[dict[str, Any]] = []
+    start, end = epoch(BEFORE["start"]), epoch(AFTER["end"])
+    for adom, devices in DEVICES.items():
+        for dev in (d["name"] for d in devices):
+            for t in range(start, end, 1800):
+                if dev == "FGT-ACME-02" and GAP[0] <= t < GAP[1]:
+                    continue
+                after = t >= epoch(AFTER["start"])
+                for i, src in enumerate(CLIENTS):
+                    rows.append(
+                        _traffic(t + i, adom, dev, src, CDN, "accept", app="HTTPS", dstport=443)
+                    )
+                for k in range(3 if after else 1):
+                    rows.append(
+                        _traffic(
+                            t + 10 + k,
+                            adom,
+                            dev,
+                            SCANNER,
+                            f"192.0.2.{20 + k}",
+                            "deny",
+                            policyid=0,
+                            app="SSH",
+                            dstport=22,
+                        )
+                    )
+    t = epoch(AFTER["start"]) + 60
+    dev = "FGT-ACME-01"
+    rows.append(
+        _row(
+            t,
+            "acme",
+            dev,
+            "attack",
+            srcip=SCANNER,
+            dstip="192.0.2.20",
+            action="dropped",
+            attack="SSH.Brute.Force",
+            severity="high",
+            policyid=11,
+        )
+    )
+    rows.append(
+        _row(
+            t + 5,
+            "acme",
+            dev,
+            "virus",
+            srcip=CDN,
+            dstip=CLIENTS[0],
+            action="blocked",
+            virus="EICAR_TEST_FILE",
+            severity="critical",
+            policyid=11,
+        )
+    )
+    rows.append(
+        _row(
+            epoch(AFTER["start"]),
+            "acme",
+            dev,
+            "event",
+            logid="0100044546",
+            subtype="system",
+            level="information",
+            user="admin",
+            action="Edit",
+            cfgpath="firewall.policy",
+            logdesc="Attribute configured",
+        )
+    )
+    return sorted(rows, key=lambda r: r["itime"])
+
+
+ROWS = build_rows()
+
+_VIEW_COLUMN = {
+    "top-sources": "srcip",
+    "top-destinations": "dstip",
+    "top-applications": "app",
+    "policy-line": "policyid",
+}
+
+
+def _matches(row: dict[str, Any], expr: str | None) -> bool:
+    """``field==value`` and ``field!=value`` joined by `` and ``; anything else raises."""
+    for clause in (expr or "").split(" and "):
+        clause = clause.strip()
+        if not clause:
+            continue
+        for op in ("!=", "=="):
+            if op in clause:
+                field, value = (s.strip().strip("'\"") for s in clause.split(op, 1))
+                if (str(row.get(field)) == value) != (op == "=="):
+                    return False
+                break
+        else:
+            raise ValueError(f"EstateFaz filter not supported: {clause!r}")
+    return True
+
+
+def _device_names(device: Any) -> set[str]:
+    """Device names from a filter: plain strings or dicts keyed ``devname``, ``name`` or
+    ``devid`` (a serial resolves to its name; ``name[vdom]`` drops the vdom)."""
+    serials = {d["sn"]: d["name"] for ds in DEVICES.values() for d in ds}
+    names = set()
+    for d in device or []:
+        raw = d if isinstance(d, str) else d.get("devname") or d.get("name") or d.get("devid")
+        raw = str(raw).split("[")[0]
+        names.add(serials.get(raw, raw))
+    return names
+
+
+class EstateFaz:
+    """Serves the estate through the client methods the tools call.
+
+    Every call is recorded in ``calls`` as ``(method, kwargs)``. A search is one
+    start plus one fetch that is already at 100 percent; for tid expiry, poll
+    progress and paging quirks use ``tests/test_log_pagination.py``'s ``FakeFaz``.
+    """
+
+    is_connected = True
+    is_reachable = True
+
+    def __init__(self, rows: list[dict[str, Any]] | None = None) -> None:
+        self.rows = ROWS if rows is None else rows
+        self.calls: list[tuple[str, dict[str, Any]]] = []
+        self._tasks: dict[int, Any] = {}
+
+    def _task(self, method: str, tid: int, *, pop: bool = False) -> Any:
+        if tid not in self._tasks:
+            raise ValueError(f"EstateFaz.{method}: unknown tid {tid}")
+        return self._tasks.pop(tid) if pop else self._tasks[tid]
+
+    def _log(self, name: str, **kw: Any) -> None:
+        self.calls.append((name, kw))
+
+    async def ensure_connected(self) -> None:
+        return None
+
+    async def get_system_timezone(self) -> ZoneInfo:
+        return ZoneInfo("UTC")
+
+    async def list_adoms(self, **_kw: Any) -> list[dict[str, Any]]:
+        return ADOMS
+
+    async def list_devices(self, adom: str = "root", **_kw: Any) -> list[dict[str, Any]]:
+        if adom not in DEVICES:
+            raise ValueError(f"EstateFaz.list_devices: unknown ADOM {adom!r}")
+        return DEVICES[adom]
+
+    def select(
+        self,
+        adom: str,
+        logtype: str | None,
+        device: Any,
+        time_range: dict[str, str] | None,
+        filter: str | None,
+        *,
+        method: str = "select",
+    ) -> list[dict[str, Any]]:
+        """Rows in the window. A missing window or unknown ADOM raises; a device
+        filter naming no known device matches nothing, so a scoping assertion
+        cannot pass vacuously."""
+        if not time_range or "start" not in time_range or "end" not in time_range:
+            raise ValueError(f"EstateFaz.{method} needs time_range with start and end")
+        if adom not in DEVICES:
+            raise ValueError(f"EstateFaz.{method}: unknown ADOM {adom!r}")
+        names = _device_names(device)
+        everything = not names or any(n.startswith("All_") for n in names)
+        known = {d["name"] for d in DEVICES[adom]}
+        lo, hi = epoch(time_range["start"]), epoch(time_range["end"])
+        return [
+            r
+            for r in self.rows
+            if r["adom"] == adom
+            and (logtype is None or r["logtype"] == logtype)
+            and (everything or (r["devname"] in names and r["devname"] in known))
+            and lo <= r["itime"] < hi
+            and _matches(r, filter)
+        ]
+
+    async def logsearch_start(
+        self,
+        adom: str,
+        logtype: str,
+        device: Any,
+        time_range: dict[str, str],
+        filter: str | None = None,
+        **kw: Any,
+    ) -> dict[str, int]:
+        self._log(
+            "logsearch_start",
+            adom=adom,
+            logtype=logtype,
+            device=device,
+            time_range=time_range,
+            filter=filter,
+            **kw,
+        )
+        rows = sorted(
+            self.select(adom, logtype, device, time_range, filter, method="logsearch_start"),
+            key=lambda r: r["itime"],
+            reverse=kw.get("time_order", "desc") == "desc",
+        )
+        tid = 1000 + len(self._tasks)
+        self._tasks[tid] = rows
+        return {"tid": tid}
+
+    async def logsearch_fetch(
+        self, adom: str, tid: int, limit: int = 50, offset: int = 0
+    ) -> dict[str, Any]:
+        self._log("logsearch_fetch", adom=adom, tid=tid, limit=limit, offset=offset)
+        rows = self._task("logsearch_fetch", tid)
+        page = rows[offset : offset + limit]
+        return {
+            "percentage": 100,
+            "return-lines": len(page),
+            "total-count": len(rows),
+            "data": page,
+            "tid": tid,
+            "status": {"code": 0, "message": "succeeded"},
+        }
+
+    async def logsearch_cancel(self, adom: str, tid: int) -> dict[str, Any]:
+        self._log("logsearch_cancel", adom=adom, tid=tid)
+        self._tasks.pop(tid, None)
+        return {"status": {"code": 0, "message": "ok"}}
+
+    async def fortiview_run(
+        self,
+        adom: str,
+        view_name: str,
+        device: Any = None,
+        time_range: dict[str, str] | None = None,
+        filter: str | None = None,
+        **kw: Any,
+    ) -> dict[str, int]:
+        self._log(
+            "fortiview_run",
+            adom=adom,
+            view_name=view_name,
+            device=device,
+            time_range=time_range,
+            filter=filter,
+            **kw,
+        )
+        if view_name not in _VIEW_COLUMN:
+            raise ValueError(f"EstateFaz.fortiview_run: unsupported view {view_name!r}")
+        column = _VIEW_COLUMN[view_name]
+        totals: dict[Any, int] = {}
+        for r in self.select(adom, "traffic", device, time_range, filter, method="fortiview_run"):
+            totals[r[column]] = totals.get(r[column], 0) + 1
+        ranked = sorted(totals.items(), key=lambda kv: -kv[1])
+        tid = 5000 + len(self._tasks)
+        self._tasks[tid] = [{column: k, "sessions": n} for k, n in ranked][: kw.get("limit", 100)]
+        return {"tid": tid}
+
+    async def fortiview_fetch(self, adom: str, view_name: str, tid: int) -> dict[str, Any]:
+        self._log("fortiview_fetch", adom=adom, view_name=view_name, tid=tid)
+        return {"percentage": 100, "data": self._task("fortiview_fetch", tid, pop=True)}
+
+    async def get_logfiles_state(self, adom: str, **_kw: Any) -> dict[str, Any]:
+        """Newest log time per device: the coverage signal for a gap check."""
+        newest = {d["name"]: 0 for d in await self.list_devices(adom)}
+        for r in self.rows:
+            if r["adom"] == adom:
+                newest[r["devname"]] = max(newest[r["devname"]], r["itime"])
+        return {"data": [{"devname": n, "etime": t} for n, t in newest.items()]}
+
+    async def get_logstats(self, adom: str, device: Any = None) -> dict[str, Any]:
+        wanted = _device_names(device)
+        out = []
+        for d in await self.list_devices(adom):
+            if wanted and not any(n.startswith("All_") for n in wanted) and d["name"] not in wanted:
+                continue
+            times = [
+                r["itime"] for r in self.rows if r["adom"] == adom and r["devname"] == d["name"]
+            ]
+            out.append(
+                {"devid": d["sn"], "devname": d["name"], "last_log_time": max(times, default=0)}
+            )
+        return {"data": out}
+
+    async def report_list_templates(self, *_a: Any, **_kw: Any) -> dict[str, Any]:
+        return MOCK_REPORT_TEMPLATES
+
+    async def report_get_state(self, *_a: Any, **_kw: Any) -> dict[str, Any]:
+        return MOCK_REPORT_STATE
