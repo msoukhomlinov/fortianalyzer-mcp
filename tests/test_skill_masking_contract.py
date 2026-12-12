@@ -183,6 +183,18 @@ NON_IDENTIFIER_STRINGS = {
     "scoring",
     "excluded_counts",
     "below_threshold",
+    # vpn_health: fixed vocabularies, counts and the caller's own window bounds. Users ride
+    # under `user`, peers under `remip` and devices under `devname`, which masking types by
+    # name. `vpntunnel` is an operator label for the two sites a tunnel joins: deliberately
+    # left clear by the masking layer (see masking/fields.py) and never sent to any provider.
+    "vpntunnel",
+    "type_basis",  # fixed phrases; a tunneltype enum value, truncated, never an entity
+    "last_event_time",  # UTC timestamp
+    "definitions",
+    "unverified",
+    "windows",
+    "split",
+    "before",  # dict of counts and fixed labels
     "counts_total",  # status name -> integer
     "rows_trimmed",  # status name -> integer
     # windows and counters

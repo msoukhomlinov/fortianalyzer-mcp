@@ -15,6 +15,15 @@ Scenario (all times UTC, ``itime`` is epoch seconds):
 - A CDN-like address (203.0.113.80) accepted on https in both windows.
 - A logging gap: FGT-ACME-02 sends nothing 14:00-18:00 (inside AFTER).
 - IPS (``attack``) and AV (``virus``) rows in AFTER only.
+- VPN event rows (``logtype=event``, ``subtype=vpn``; see ``vpn_rows``): on FGT-ACME-01 a
+  flapping site-to-site tunnel, a tunnel that goes down with phase 1 errors, a healthy one,
+  an ADVPN shortcut, dial-up users with a failure spike in AFTER and an SSL-VPN login; on
+  FGT-ACME-02 a flap-looking tunnel inside its logging gap (no finding may come from it).
+
+VPN field names (``vpntunnel``, ``tunneltype``, ``xauthuser``, ``remip``, ``reason``) and the
+``action``/``status`` values (``tunnel-up``, ``tunnel-down``, ``negotiate``, ``negotiate_error``,
+``ssl-login-fail``) are NOT confirmed against a real appliance:
+``docs/probes/2026-12-vpn-event-fields-PLAN.md``.
 
 Field names come from ``src/fortianalyzer_mcp/query/fields.py`` and existing
 tests. Not confirmed against a real appliance: ``itime`` as an epoch int on every
@@ -69,6 +78,68 @@ def _traffic(
 ) -> dict[str, Any]:
     kw.setdefault("policyid", 10 if t < epoch(AFTER["start"]) else 11)
     return _row(t, adom, dev, "traffic", srcip=src, dstip=dst, action=action, **kw)
+
+
+def _vpn(t: str, dev: str, tunnel: str | None, action: str, **kw: Any) -> dict[str, Any]:
+    fields = {"subtype": "vpn", "action": action, "tunneltype": "ipsec", "vpntunnel": tunnel}
+    return _row(epoch(f"2024-03-01 {t}"), "acme", dev, "event", **{**fields, **kw})
+
+
+def vpn_rows() -> list[dict[str, Any]]:
+    """The VPN scenario, additive to the rest of the estate."""
+    d1, d2 = "FGT-ACME-01", "FGT-ACME-02"
+    rows = [
+        # a site-to-site tunnel: one short outage BEFORE, then flapping AFTER (8 transitions)
+        _vpn("01:00:00", d1, "to-branch1", "tunnel-up", remip="198.51.100.21"),
+        _vpn("06:00:00", d1, "to-branch1", "tunnel-down", remip="198.51.100.21"),
+        _vpn("06:10:00", d1, "to-branch1", "tunnel-up", remip="198.51.100.21"),
+        # a tunnel that goes down in AFTER and keeps failing phase 1 until the window ends
+        _vpn("12:30:00", d1, "to-branch2", "tunnel-up", remip="198.51.100.22"),
+        _vpn("19:59:00", d1, "to-branch2", "dpd-failure", reason="dpd timeout", remip="198.51.100.22"),
+        _vpn("20:00:00", d1, "to-branch2", "tunnel-down", remip="198.51.100.22"),
+        # a healthy one
+        _vpn("00:30:00", d1, "to-dc", "tunnel-up", remip="198.51.100.23"),
+        _vpn("12:15:00", d1, "to-dc", "tunnel-up", remip="198.51.100.23"),
+        # an ADVPN shortcut (named only by FAZ_VPN_ADVPN_TUNNEL_PATTERNS)
+        _vpn("15:00:00", d1, "spoke_shortcut_1", "tunnel-up", remip="198.51.100.31"),
+        _vpn("15:30:00", d1, "spoke_shortcut_1", "tunnel-down", remip="198.51.100.31"),
+        _vpn("15:31:00", d1, "spoke_shortcut_1", "tunnel-up", remip="198.51.100.31"),
+        # dial-up: BEFORE three sessions and one failure, AFTER two sessions and a failure spike
+        *(
+            _vpn(f"0{i}:00:00", d1, "dialup-ra", "tunnel-up", xauthuser=u, user=u, remip="198.51.100.50")
+            for i, u in ((2, "alice"), (3, "bob"), (4, "carol"))
+        ),
+        _vpn("05:00:00", d1, "dialup-ra", "negotiate", status="failed", xauthuser="alice",
+             reason="xauth authentication failed", remip="198.51.100.50"),
+        _vpn("13:00:00", d1, "dialup-ra", "tunnel-up", xauthuser="alice", user="alice", remip="198.51.100.50"),
+        _vpn("13:05:00", d1, "dialup-ra", "tunnel-up", xauthuser="bob", user="bob", remip="198.51.100.51"),
+        # SSL-VPN, legacy
+        _vpn("16:00:00", d1, None, "tunnel-up", tunneltype="ssl-tunnel", user="dave", remip="198.51.100.60"),
+        _vpn("16:05:00", d1, None, "ssl-login-fail", tunneltype="ssl-web", user="eve", remip="198.51.100.61"),
+    ]  # fmt: skip
+    for i in range(40):  # the spike: 30 failures for mallory, 10 for bob
+        user = "mallory" if i < 30 else "bob"
+        rows.append(
+            _vpn(
+                f"14:{i // 2:02d}:{30 * (i % 2):02d}", d1, "dialup-ra", "negotiate",
+                status="failed", xauthuser=user, reason="xauth authentication failed",
+                remip="198.51.100.77",
+            )
+        )  # fmt: skip
+    for i in range(8):  # alternating down/up every few minutes
+        t = f"13:{i * 5:02d}:00"
+        rows.append(_vpn(t, d1, "to-branch1", "tunnel-down" if i % 2 == 0 else "tunnel-up",
+                         remip="198.51.100.21"))  # fmt: skip
+    for i in range(4):  # phase 1 errors while the tunnel stays down
+        rows.append(_vpn(f"20:{5 + i:02d}:00", d1, "to-branch2", "negotiate", status="negotiate_error",
+                         reason="no proposal chosen", msg="progress IPsec phase 1",
+                         remip="198.51.100.22"))  # fmt: skip
+    # FGT-ACME-02 logs nothing 14:00-18:00: eight transitions here must not read as a flap
+    rows.append(_vpn("02:00:00", d2, "to-branch3", "tunnel-up", remip="198.51.100.24"))
+    for i in range(8):
+        rows.append(_vpn(f"13:{i * 5:02d}:00", d2, "to-branch3",
+                         "tunnel-down" if i % 2 == 0 else "tunnel-up", remip="198.51.100.24"))  # fmt: skip
+    return rows
 
 
 def build_rows() -> list[dict[str, Any]]:
@@ -143,6 +214,7 @@ def build_rows() -> list[dict[str, Any]]:
             logdesc="Attribute configured",
         )
     )
+    rows += vpn_rows()
     return sorted(rows, key=lambda r: r["itime"])
 
 

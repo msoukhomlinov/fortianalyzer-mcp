@@ -11,7 +11,14 @@ from typing import Any
 
 from pydantic import BaseModel
 
-from fortianalyzer_mcp.skills import abuse_candidates, compare, handlers, posture, posture_security
+from fortianalyzer_mcp.skills import (
+    abuse_candidates,
+    compare,
+    handlers,
+    posture,
+    posture_security,
+    vpn_health,
+)
 from fortianalyzer_mcp.skills.models import (
     AbuseCandidatesParams,
     AbuseCandidatesResult,
@@ -53,6 +60,8 @@ from fortianalyzer_mcp.skills.models import (
     ThreatIntelResult,
     TriageParams,
     TriageResult,
+    VpnHealthParams,
+    VpnHealthResult,
 )
 
 
@@ -296,6 +305,20 @@ SKILLS: dict[str, SkillSpec] = {
             params_model=AbuseCandidatesParams,
             output_model=AbuseCandidatesResult,
             handler=abuse_candidates.run_abuse_candidates,
+        ),
+        SkillSpec(
+            id="vpn_health",
+            tier="analysis",
+            description="Which VPN tunnels are flapping or down and which dial-up users are "
+            "failing: per device and tunnel, up/down transitions, flap count, last state, "
+            "longest down period, phase 1/2, DPD and rekey failures; site-to-site vs dial-up "
+            "split, ADVPN shortcuts separate, dial-up users, sessions and failure rate, and "
+            "legacy SSL-VPN still-in-use. Optional before/after stability deltas. A device "
+            "with a log gap is coverage_limited and gets no flap finding. Every row names "
+            "its VPN type; missing fields are unknown. Read-only; default budget 60 FAZ calls.",
+            params_model=VpnHealthParams,
+            output_model=VpnHealthResult,
+            handler=vpn_health.run_vpn_health,
         ),
     )
 }

@@ -54,6 +54,8 @@ budget bump in the same PR. Lower the budget whenever the surface shrinks.
 
 `abuse_candidates` (#29) adds no tool and no schema. The one cost is a new guide skill `abuse-sources`: its index line in the server instructions is +96 bytes in every mode (`dynamic` 5,090 -> 5,186, `dispatch` 5,866 -> 5,962, `full` 150,288 -> 150,384). `dynamic` and `dispatch` had 60 and 84 bytes of headroom, so their budgets are raised by 100 bytes each to 5,250 and 6,050 (the same step as #25 and #26); `full` stays at 150,500. The skill body is served on request and is not part of the handshake.
 
+`vpn_health` (#44) adds no tool and no schema. The one cost is a new guide skill `vpn-health`: its index line (`- vpn-health: IPsec flaps, dial-up failures, SSL-VPN use.`) is +59 bytes in every mode (`dynamic` 5,186 -> 5,245, `dispatch` 5,962 -> 6,021, `full` 150,384 -> 150,443). That fits inside the existing headroom (5,250, 6,050 and 150,500), so no budget changes; the line was shortened from a first draft that exceeded `dynamic` by 28 bytes rather than raising the budget. The skill body is served on request and is not part of the handshake.
+
 ## Findings
 
 Audit verdict: PASS for all three profiles, 0 violations. Nothing was weakened to pass. `tests/test_surface_budget.py` enforces the budgets
