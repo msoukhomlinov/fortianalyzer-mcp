@@ -453,6 +453,26 @@ class Settings(BaseSettings):
         description="abuse_candidates: score from which a candidate is medium. Must be "
         "below FAZ_ABUSE_BAND_HIGH.",
     )
+    FAZ_ENRICH_ENABLED: bool = Field(
+        default=True,
+        description="Allow offline IP enrichment. Online sources need a separate opt-in.",
+    )
+    FAZ_ENRICH_DATA_DIR: str = Field(
+        default="", description="Directory of operator-provided offline enrichment files."
+    )
+    FAZ_ENRICH_TIMEOUT: float = Field(
+        default=10, gt=0, le=60, description="Seconds per enrichment provider batch."
+    )
+    FAZ_ENRICH_PER_MINUTE: int = Field(
+        default=10,
+        ge=1,
+        le=10000,
+        description="Per-provider token bucket for online lookups, charged per address.",
+    )
+    FAZ_ENRICH_DAILY_QUOTA: int = Field(
+        default=100, ge=1, description="Online lookups per provider per UTC day."
+    )
+
     FAZ_ABUSE_OWN_RANGES: Annotated[list[str], NoDecode] = Field(
         default_factory=list,
         description="abuse_candidates: the MSSP's own public addresses or CIDRs, never "

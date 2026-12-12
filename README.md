@@ -298,6 +298,13 @@ LOG_LEVEL=INFO  # DEBUG for troubleshooting
 # FAZ_ALLOWED_ADOMS=root,customer_a
 # FAZ_DENIED_ADOMS=customer_b
 
+# IP enrichment. Offline only unless an online adapter is separately enabled.
+# FAZ_ENRICH_ENABLED=true
+# FAZ_ENRICH_DATA_DIR=
+# FAZ_ENRICH_TIMEOUT=10
+# FAZ_ENRICH_PER_MINUTE=10
+# FAZ_ENRICH_DAILY_QUOTA=100
+
 # Multi-ADOM fan-out (see "Multi-ADOM fan-out" below)
 # FAZ_ALLOW_ALL_ADOMS=false
 # FAZ_FANOUT_MAX_ADOMS=25
