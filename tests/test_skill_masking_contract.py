@@ -208,6 +208,7 @@ NON_IDENTIFIER_STRINGS = {
     "actions_taken",
     "open_questions",
     "next_steps",
+    "geo_drift",  # logged countries, public ASN numbers and provider metadata
     # windows and counters
     "time_range",
     "timestamp",

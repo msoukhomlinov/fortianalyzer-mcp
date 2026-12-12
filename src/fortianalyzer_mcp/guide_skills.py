@@ -330,7 +330,10 @@ repeated or skipped hour is refused.
   `new` and `vanished` are exact zeros. `unverified_new` / `unverified_vanished`
   mean the lookup was impossible (`backfill`: `unmeasured_filter`,
   `budget_exhausted`): treat them as unknown.
-- `exactness` is `exact` only when the appliance counted it; nothing here is a sample.
+- `exactness` is `exact` only when the appliance counted it; opt-in
+  `metrics=["geo_drift"]` keeps bounded WAN samples separate. Read `basis`,
+  `gaps` and `attribution`. ASN changes apply only to mapped top-N IPs. Both
+  `min_count` and `min_share_pct` must be met. Countries estimate location.
 - Over the result cap the least significant entity rows are dropped: `counts` then
   describes the rows returned, `counts_total` all rows, `rows_trimmed` what was cut.
 

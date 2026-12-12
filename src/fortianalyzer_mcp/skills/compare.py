@@ -1,10 +1,8 @@
 """``compare_windows``: did the traffic, threats and alerts change between two windows?
 
-Everything is asked of FortiAnalyzer itself: ``count_only`` log searches, FortiView
-rankings (``group_by``) and the alert and incident count endpoints. No row is exported or
-diffed client-side, and no metric comes from a ``sample_by`` scan, so no number here is a
-sample. A count is exact only when the appliance said so (``total_is_known`` /
-``is_exact``); otherwise it is labelled ``lower_bound``.
+FortiAnalyzer returns counts, FortiView rankings and alert and incident statistics.
+Exact counts require explicit appliance confirmation. The optional geo drift metric
+also compares bounded accepted WAN samples and uses local files for ASN lookups.
 
 Design points a reader should not have to rediscover:
 
@@ -683,6 +681,11 @@ async def run_compare_windows(params: CompareWindowsParams) -> CompareWindowsRes
     from fortianalyzer_mcp.utils.validation import get_default_adom, validate_adom
 
     metrics = list(dict.fromkeys(params.metrics or DEFAULT_METRICS))
+    geo = "geo_drift" in metrics
+    if geo:
+        metrics = list(
+            dict.fromkeys([*metrics, "top_countries", "top_destinations", "top_sources"])
+        )
     actions = list(dict.fromkeys(a.strip() for a in params.actions if a.strip()))
     if not actions:
         raise SkillParamError("actions has no usable action name")
@@ -994,6 +997,60 @@ async def run_compare_windows(params: CompareWindowsParams) -> CompareWindowsRes
                 f"looked up ({', '.join(sorted(reasons))}); they are marked unverified."
             )
 
+    drift_result = None
+    if geo and cov == "covered" and not blocked:
+        from fortianalyzer_mcp.skills.geo_drift import drift
+
+        samples: list[list[dict[str, Any]]] = []
+        receipt: dict[str, Any] = {}
+        for window in (wb, wa):
+            page, error = await fetch(
+                log_tools.query_logs,
+                adom=adom,
+                device=device,
+                time_range=window.time_range,
+                logtype="traffic",
+                filters=[FilterCondition(field="action", op="eq", value="accept")],
+                fields=[
+                    "srcintfrole",
+                    "dstintfrole",
+                    "srcip",
+                    "dstip",
+                    "srccountry",
+                    "dstcountry",
+                    "action",
+                ],
+                limit=500,
+                timeout=params.timeout,
+            )
+            rows = (page or {}).get("logs") or []
+            accepted = [r for r in rows if isinstance(r, dict) and r.get("action") == "accept"]
+            samples.append(accepted)
+            receipt[window.role] = {
+                "rows": len(accepted),
+                "complete": bool(
+                    page
+                    and page.get("total_is_known") is True
+                    and page.get("total") == len(accepted)
+                    and page.get("has_more") is False
+                ),
+                "available": error is None and page is not None,
+            }
+        drift_result = await drift(entity_results, params, adom, samples)
+        drift_result["wan_samples"] = receipt
+        if any(not side["complete"] for side in receipt.values()):
+            drift_result["gaps"].append(
+                "accepted traffic sample incomplete, changes apply only to observed rows"
+            )
+        if drift_result["gaps"]:
+            skipped.append(
+                {"metric": "geo_drift", "reason": "partial evidence, see geo_drift.gaps"}
+            )
+    elif geo:
+        skipped.append(
+            {"metric": "geo_drift", "reason": "windows not comparable or coverage incomplete"}
+        )
+
     # --- result -------------------------------------------------------------------------
     queries_used = budget.used
     partial = (
@@ -1031,6 +1088,7 @@ async def run_compare_windows(params: CompareWindowsParams) -> CompareWindowsRes
         ],
         blocks_drop_claim=blocked,
         metrics=results,
+        geo_drift=drift_result,
         entity_metrics=entity_results,
         metrics_skipped=skipped,
         summary=[],
@@ -1145,6 +1203,13 @@ def _finalise(result: CompareWindowsResult, wb: Window, wa: Window, cap: int) ->
         return
     limit = int(cap * CAP_HEADROOM)
     while len(result.model_dump_json()) > limit:
+        if result.geo_drift and result.geo_drift["findings"]:
+            rows = result.geo_drift["findings"]
+            del rows[-max(1, len(rows) // 4) :]
+            result.geo_drift["trimmed"] = True
+            base_partial = True
+            _derive(result, wb, wa, base_partial, base_warnings)
+            continue
         big = max(result.entity_metrics, key=lambda e: len(e.entities), default=None)
         if big is None or len(big.entities) <= 1:
             break

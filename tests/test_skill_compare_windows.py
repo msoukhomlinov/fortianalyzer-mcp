@@ -804,3 +804,58 @@ async def test_a_trim_leaves_counts_summary_and_partial_consistent(estate_faz, m
     again = await run(metrics=["top_sources"], top_n=50)
     assert again["entity_metrics"][0]["rows_trimmed"] == {}
     assert again["entity_metrics"][0]["counts"] == again["entity_metrics"][0]["counts_total"]
+
+
+async def test_drift_threshold_and_top_n(estate_faz, monkeypatch, tmp_path):
+    import os
+
+    settings = get_settings()
+    monkeypatch.setattr(settings, "FAZ_ENRICH_DBIP", True)
+    monkeypatch.setattr(settings, "FAZ_ENRICH_DATA_DIR", str(tmp_path))
+    (tmp_path / "dbip_asn.csv").write_text(
+        "1.1.1.1,1.1.1.1,64512,Example\n8.8.8.8,8.8.8.8,64513,Other\n"
+    )
+    estate_faz.rows = (
+        heartbeat()
+        + build(
+            {"1.1.1.1": 100},
+            {"1.1.1.1": 60},
+            dstcountry="Australia",
+            srccountry="Canada",
+            srcintfrole="wan",
+        )
+        + build({}, {"8.8.8.8": 40}, dstcountry="France", srccountry="Japan", srcintfrole="wan")
+        + build({}, {"8.8.8.8": 2}, dstcountry="Spain", srccountry="Mexico", srcintfrole="wan")
+    )
+    out = await run(metrics=["geo_drift"], min_count=2, min_share_pct=5)
+    drift = out["geo_drift"]
+    assert drift, out["metrics_skipped"]
+    findings = drift["findings"]
+    assert [r["dstcountry"] for r in findings if "dstcountry" in r] == ["France"], drift
+    assert [r["srccountry"] for r in findings if "srccountry" in r] == ["Japan"]
+    new = next(r for r in findings if r.get("asn") == 64513)
+    assert "ASN of top-N" in new["basis"] and new["count"] == 42 and new["status"] == "new"
+    assert drift["attribution"]
+    assert drift["wan_samples"]["after"]["rows"] == 102
+    assert any("accepted inbound" in r["basis"] and r.get("asn") == 64513 for r in findings)
+    assert any(r.get("asn") == 64513 and "top-N srcip" in r["basis"] for r in findings)
+    assert not (await run(metrics=["geo_drift"], min_count=50))["geo_drift"]["findings"]
+    assert (await run(metrics=["top_countries"]))["geo_drift"] is None
+    os.utime(tmp_path / "dbip_asn.csv", (1, 1))
+    stale = (await run(metrics=["geo_drift"]))["geo_drift"]
+    assert any("stale" in g for g in stale["gaps"])
+    assert not any("asn" in r for r in stale["findings"])
+    os.utime(tmp_path / "dbip_asn.csv")
+    monkeypatch.setattr(settings, "FAZ_ABUSE_CDN_RANGES", ["8.8.8.8/32"])
+    second = await run(metrics=["geo_drift"])
+    assert not any("asn" in r for r in second["geo_drift"]["findings"])
+
+
+async def test_geo_drift_no_comparable_coverage(estate_faz, monkeypatch):
+    async def unavailable(*args, **kwargs):
+        raise RuntimeError("no coverage")
+
+    monkeypatch.setattr(compare, "log_coverage", unavailable)
+    out = await run(metrics=["geo_drift"])
+    assert out["geo_drift"] is None
+    assert any(row["metric"] == "geo_drift" for row in out["metrics_skipped"])
