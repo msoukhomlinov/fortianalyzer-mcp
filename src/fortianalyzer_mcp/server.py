@@ -1021,6 +1021,10 @@ def run_stdio() -> None:
     asyncio.run(stdio_main())
 
 
+#: Below this length a startup warning says the bearer token is weak (not a hard failure).
+_MIN_TOKEN_CHARS = 24
+
+
 def _ensure_http_auth_or_die() -> None:
     """Fail closed: refuse to expose the HTTP transport without authentication.
 
@@ -1033,6 +1037,12 @@ def _ensure_http_auth_or_die() -> None:
     Raises ``SystemExit`` when no token is configured and the opt-out is not set.
     """
     if settings.MCP_AUTH_TOKEN:
+        if len(settings.MCP_AUTH_TOKEN) < _MIN_TOKEN_CHARS:
+            logger.warning(
+                "MCP_AUTH_TOKEN is shorter than %d characters: use a long random token "
+                "(e.g. `openssl rand -hex 32`)",
+                _MIN_TOKEN_CHARS,
+            )
         return
     if not settings.MCP_ALLOW_NO_AUTH:
         raise SystemExit(
@@ -1120,7 +1130,7 @@ def run_http() -> None:
                 await response(scope, receive, send)
                 return
 
-            audit.bind_principal(auth_value)  # accepted by this server: not a claim
+            audit.bind_principal()  # the token was accepted by this server: not a claim
             await self.app(scope, receive, send)
 
     # Health check endpoint

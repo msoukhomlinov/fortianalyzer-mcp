@@ -51,11 +51,13 @@ write policy, the ADOM scope and `run_skill` add what they decided to that recor
 
 Three values describe the caller, and only one is verified.
 
-* `principal` is derived by the server and cannot be claimed: `token:<12 hex>`, a truncated SHA-256 of the
-  bearer credential this server accepted (`MCP_AUTH_TOKEN`), or `none` when the request was not
-  authenticated (stdio, `MCP_ALLOW_NO_AUTH=true`, `/health`). The credential itself is never stored.
-  One shared token gives one fingerprint to everyone holding it, so it proves "a holder of this token", not
-  which person; use a long random token, since a weak one can be guessed from its fingerprint.
+* `principal` is set by the server and cannot be claimed: `token:configured` when the request carried the
+  bearer token this server accepts (`MCP_AUTH_TOKEN`), or `none` when it was not authenticated (stdio,
+  `MCP_ALLOW_NO_AUTH=true`, `/health`, a rejected token). The server accepts exactly one token, so no
+  value is derived from it: a hash of a credential in a log would let anyone who can read the log test
+  guesses offline. It proves "someone with the token", not which person. The server logs a warning at
+  start when `MCP_AUTH_TOKEN` is shorter than 24 characters; use a long random token
+  (`openssl rand -hex 32`).
 * `claimed_identity` is the value of `FAZ_AUDIT_IDENTITY_HEADER`, or null. A client can set any header, so
   it is a claim. It is reduced to printable ASCII, 128 characters (control characters, newlines and
   non-ASCII become `?`), so it cannot split or forge a line.
@@ -121,7 +123,7 @@ declined or unsupported confirmation and a read write one `final` record.
 
 ## Example
 
-    {"audit_id":"6f1c...","schema":1,"phase":"final","ts":"2026-12-12T09:14:03.221+00:00","server_version":"2.22.0","transport":"http","mode":"dispatch","tool":"fortianalyzer_read","skill_id":null,"operation":"fortianalyzer_get_alerts","effect":"read","caller":{"principal":"token:3f9a1c0b7d22","claimed_identity":"alice@msp.example","identity_trust":"unverified"},"adom":"acme","fanout":null,"args":{"names":["parameters","tool_name"],"numbers":{},"flags":{},"windows":{},"string_lengths":{"tool_name":25},"collections":{"parameters":3}},"params":{"names":["adom","limit","time_range"],"numbers":{"limit":50},"flags":{},"windows":{"time_range":"7-day"},"string_lengths":{"adom":4},"collections":{},"unknown_names":0},"write":null,"outcome":"ok","code":null,"intent_recorded":false,"queries_used":null,"result_bytes":4120,"cap_applied":false,"attempted_bytes":null,"duration_ms":412}
+    {"audit_id":"6f1c...","schema":1,"phase":"final","ts":"2026-12-12T09:14:03.221+00:00","server_version":"2.22.0","transport":"http","mode":"dispatch","tool":"fortianalyzer_read","skill_id":null,"operation":"fortianalyzer_get_alerts","effect":"read","caller":{"principal":"token:configured","claimed_identity":"alice@msp.example","identity_trust":"unverified"},"adom":"acme","fanout":null,"args":{"names":["parameters","tool_name"],"numbers":{},"flags":{},"windows":{},"string_lengths":{"tool_name":25},"collections":{"parameters":3}},"params":{"names":["adom","limit","time_range"],"numbers":{"limit":50},"flags":{},"windows":{"time_range":"7-day"},"string_lengths":{"adom":4},"collections":{},"unknown_names":0},"write":null,"outcome":"ok","code":null,"intent_recorded":false,"queries_used":null,"result_bytes":4120,"cap_applied":false,"attempted_bytes":null,"duration_ms":412}
 
 ## Retention
 

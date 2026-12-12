@@ -328,15 +328,11 @@ async def test_a_claimed_identity_cannot_forge_or_split_a_line(log: Path, payloa
     assert all(" " <= c <= "~" for c in caller["claimed_identity"])
 
 
-def test_the_principal_is_a_fingerprint_never_the_credential() -> None:
+def test_the_principal_is_a_fixed_label_never_derived_from_the_credential() -> None:
     audit.bind_caller([], "")
     assert audit.PRINCIPAL.get() == "none"
-    audit.bind_principal(b"Bearer tok_SENTINEL_0123")
-    principal = audit.PRINCIPAL.get()
-    assert principal.startswith("token:") and len(principal) == len("token:") + 12
-    assert "SENTINEL" not in principal and "tok_" not in principal
-    audit.bind_principal(b"Bearer other")
-    assert audit.PRINCIPAL.get() != principal
+    audit.bind_principal()
+    assert audit.PRINCIPAL.get() == "token:configured"
 
 
 def run_auth_middleware(
@@ -375,8 +371,7 @@ def test_the_middleware_derives_a_principal_only_from_an_accepted_token(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     ((claim, principal),) = run_auth_middleware(monkeypatch, "secret-token", b"Bearer secret-token")
-    assert claim == ("mallory", "unverified") and principal.startswith("token:")
-    assert "secret-token" not in principal
+    assert claim == ("mallory", "unverified") and principal == "token:configured"
     assert run_auth_middleware(monkeypatch, "secret-token", b"Bearer wrong") == []  # refused
     ((claim, principal),) = run_auth_middleware(monkeypatch, None, None)
     assert principal == "none" and claim == ("mallory", "unverified")  # no auth: nothing verified
@@ -928,3 +923,51 @@ def test_a_skill_and_a_fanout_each_write_one_parent_record(mode: str, tmp_path: 
 def test_the_fanout_hook_needs_an_audited_call() -> None:
     with pytest.raises(LookupError):
         audit._fanout_hook({"requested": ["acme"]})
+
+
+async def test_no_part_or_hash_of_the_credential_is_in_any_audit_line(
+    log: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import hashlib
+
+    from fortianalyzer_mcp.utils.config import get_settings
+
+    token = "tok_SENTINEL_0123456789abcdef"
+    monkeypatch.setattr(get_settings(), "MCP_AUTH_TOKEN", token)
+    server = build(log)
+
+    @server.tool(annotations=READ_ONLY)
+    async def get_thing() -> dict[str, Any]:
+        return {"status": "success"}
+
+    audit.bind_caller([], "")
+    audit.bind_principal()
+    await get_thing()
+    text = log.read_text()
+    secrets = [token, token[:8], f"Bearer {token}"]
+    for algo in ("sha256", "sha1", "md5", "sha512"):
+        digest = hashlib.new(algo, token.encode()).hexdigest()
+        secrets += [digest[:12], digest[:16], digest]
+        digest = hashlib.new(algo, b"Bearer " + token.encode()).hexdigest()
+        secrets += [digest[:12], digest[:16], digest]
+    secrets.append(
+        hashlib.sha256(b"faz-audit-principal:" + b"Bearer " + token.encode()).hexdigest()[:12]
+    )
+    for secret in secrets:
+        assert secret not in text, secret
+    assert json.loads(text)["caller"]["principal"] == "token:configured"
+
+
+def test_a_short_token_warns_at_start_and_a_long_one_does_not(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    import fortianalyzer_mcp.server as server
+
+    with caplog.at_level(logging.WARNING, logger="fortianalyzer_mcp.server"):
+        monkeypatch.setattr(server.settings, "MCP_AUTH_TOKEN", "short-SENTINEL-token")
+        server._ensure_http_auth_or_die()
+        assert "shorter than 24" in caplog.text and "SENTINEL" not in caplog.text
+        caplog.clear()
+        monkeypatch.setattr(server.settings, "MCP_AUTH_TOKEN", "x" * 32)
+        server._ensure_http_auth_or_die()
+        assert "shorter than" not in caplog.text

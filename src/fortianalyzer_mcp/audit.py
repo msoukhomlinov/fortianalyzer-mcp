@@ -22,7 +22,6 @@ Imports nothing heavy at top level: ``write_policy`` imports this module.
 
 import asyncio
 import atexit
-import hashlib
 import inspect
 import json
 import logging
@@ -55,7 +54,7 @@ WARN_INTERVAL = 60.0
 CALL: ContextVar[dict[str, Any] | None] = ContextVar("faz_audit_call", default=None)
 #: Identity of the caller as the transport delivered it (set by the HTTP middleware).
 CALLER: ContextVar[tuple[str, str] | None] = ContextVar("faz_audit_caller", default=None)
-#: ``none`` (no authentication) or ``token:<fingerprint>``, derived by the server.
+#: ``none`` (not authenticated) or ``token:configured``, set by the server.
 PRINCIPAL: ContextVar[str] = ContextVar("faz_audit_principal", default="none")
 
 _STATE: dict[str, Any] = {"writer": None, "required": False, "transport": "unknown"}
@@ -262,14 +261,11 @@ def bind_caller(headers: Any, header: str, trust: bool = False) -> None:
             return
 
 
-def bind_principal(credential: bytes) -> None:
-    """After the server itself accepted a credential: a non-reversible fingerprint of it.
-
-    Server-derived, so it cannot be claimed. The credential is never stored; one shared
-    token means one fingerprint for all its holders, and a weak token is guessable from it.
-    """
-    digest = hashlib.sha256(b"faz-audit-principal:" + credential).hexdigest()
-    PRINCIPAL.set(f"token:{digest[:12]}")
+def bind_principal() -> None:
+    """After the server itself accepted its one ``MCP_AUTH_TOKEN``: the fixed label
+    ``token:configured``. Nothing is derived from the credential, because a hash of it in a
+    log is an offline guessing oracle, and one token cannot tell its holders apart anyway."""
+    PRINCIPAL.set("token:configured")
 
 
 # -- the record ---------------------------------------------------------------
