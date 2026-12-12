@@ -1004,8 +1004,9 @@ fortianalyzer_skill(skill="investigate_deep", params={"incident_id": "IN00000019
 fortianalyzer_skill(skill="investigate_deep", params={"entity": "epid:1001", "impact_logtypes": ["traffic", "dns"]})  // forward-only
 ```
 
-**`hunt`** — proactive hunt (sweep) and/or an entity behaviour profile (exactly one subject: `indicator`, `entity`, or `filter`/`ttp`):
+**`hunt`** — proactive hunt (sweep) and/or an entity behaviour profile with one subject. Use [`indicators` for a count-first batch](docs/fanout.md#ioc-batches) across customers, or pass `indicator`, `entity` or `filter`/`ttp`.
 ```jsonc
+fortianalyzer_skill(skill="hunt", params={"adoms": ["acme", "globex"], "indicators": [{"type": "Domain", "value": "example.org"}], "sweep_logtypes": ["dns", "webfilter"]})
 fortianalyzer_skill(skill="hunt", params={"indicator": {"value": "203.0.113.7", "type": "IP"}})   // sweep the estate for an IOC
 fortianalyzer_skill(skill="hunt", params={"entity": "epid:1001"})                                  // percentile-calibrated behaviour profile
 fortianalyzer_skill(skill="hunt", params={"filter": "srcip==10.0.0.5 and dstport==4444", "ttp": "C2 beacon"})  // hypothesis hunt

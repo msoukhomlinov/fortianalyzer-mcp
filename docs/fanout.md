@@ -23,7 +23,7 @@ refused unless the operator set `FAZ_ALLOWED_ADOMS` (the allowlist bounds it) or
 | `vpn_health` | yes | worst of `overall` (down, degraded, unknown, healthy); a gap is unknown | `device` |
 | `compare_windows` | yes | none: per ADOM only. Significance is never summed or compared across ADOMs | `device`, `policyid` |
 | `abuse_candidates` | yes | none: per ADOM only (see breadth below) | `device`, `export` |
-| `hunt` | yes | none: per ADOM only | `entity` |
+| `hunt` | yes | ADOMs hit and checked for IOC batches, otherwise per ADOM only | `entity` |
 | `network_context` | yes | none: per ADOM only | `device` |
 | every other skill | refused (`adoms_not_supported`) | | |
 
@@ -69,7 +69,7 @@ Each ADOM task has its own policy record, so one ADOM's refusal never replaces a
   `min(its query_budget, budget // ADOMs run)`. When the share is below what the skill needs at
   minimum (its `query_budget` lower bound), fewer ADOMs run, each with `budget // run`, and the rest are
   listed in `adoms_skipped` with reason `estate_query_budget`, in request order. Calls an ADOM does not
-  spend are not handed to the next one: conservative and deterministic. `hunt` and `network_context`
+  spend are not handed to the next one: conservative and deterministic. Single-subject `hunt` and `network_context`
   have no `query_budget`; they are charged a nominal cost (`max_sweep_searches + 6`, and 6) that is
   counted but not enforced inside the skill (`limits.budget_is_nominal`).
 * **Timeout.** Per ADOM, not for the call. The cancel closes the ADOM's running logview searches (the
@@ -79,6 +79,37 @@ Each ADOM task has its own policy record, so one ADOM's refusal never replaces a
   four searches in flight, 150 calls in all: `posture_health` keeps its default 30 calls for five ADOMs,
   and scales down to its minimum of 10 for up to fifteen). Raise them only after watching the appliance. A fan-out is not a substitute for
   a scheduled report.
+
+## IOC batches
+
+Pass `hunt` an `indicators` list of 1–20 objects and `adoms` to check a set of customers.
+The existing singular `indicator` still runs its original sweep and reputation lookup.
+A batch only reads logs. No indicator goes to an enrichment service.
+
+```json
+{"adoms":["acme","globex"],"indicators":[{"type":"Domain","value":"example.org"}],"sweep_logtypes":["dns","webfilter"],"time_range":"7-day"}
+```
+
+* Each ADOM uses a fixed window for every search. The default is seven days. IP, Domain,
+  URL and Hash use the existing hunt filters. Domains match `qname` in DNS and `hostname`
+  elsewhere. Domain and URL add webfilter to the default types. Hash adds virus.
+  In batch mode `max_sweep_searches` limits log types per IOC. An oversize selection fails.
+* Before searching, reserve `log types × (1 + 3 × indicators)` log queries per ADOM.
+  One unfiltered count measures coverage per type. Every indicator/type pair gets a count,
+  a sample only on a hit, and one oldest-row lookup if the sample did not cover all hits.
+  These are logical searches, excluding clock probes, other metadata, polling and retries. `limits.reserved_queries`
+  reports the estate reservation. ADOMs that cannot fit are skipped as above.
+* `estate.adoms_hit` includes partial positives. `adoms_checked` lists complete sections.
+  Check `adoms_partial`, `adoms_failed` and `adoms_skipped` before reporting a negative.
+  Each `by_adom[name].result.sweep.coverage` counts logs in the whole window per type.
+  Zero or unknown means insufficient evidence. A nonempty type does not establish
+  continuous logging or coverage of every device.
+* `sweep.hits_by_logtype` rows refer to a zero-based `indicator_index`. Unknown counts are
+  null. `first_seen` and `last_seen` are UTC epoch seconds from the newest and oldest
+  matched pages. Counts and pages are separate reads, so newly ingested logs may change the
+  results. `sample_rows` contains up to `sweep_limit` newest matches with timestamps, source and destination IPs, action and device name. `top_internal_hosts`
+  ranks up to five private IPv4 or ULA IPv6 endpoints by the number of sample rows containing the host.
+  Output masking applies to those addresses and the sampled rows.
 
 ## Result shape
 

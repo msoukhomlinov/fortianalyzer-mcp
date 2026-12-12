@@ -913,3 +913,166 @@ def test_the_params_model_accepts_adoms_and_nothing_else_changed() -> None:
     assert PostureHealthParams().adoms is None
     with pytest.raises(ValidationError):
         PostureHealthParams(adoms="acme")
+
+
+# ---------------------------------------------------------------- IOC batches (#36)
+
+IOC = {"type": "IP", "value": "203.0.113.199"}
+BATCH = {"indicators": [IOC], "sweep_logtypes": ["traffic"], "time_range": WINDOW}
+
+
+async def test_ioc_batch_counts_then_samples_only_positive_adoms(faz: CountingFaz) -> None:
+    from fortianalyzer_mcp.masking.fpe_engine import FPEEngine
+    from fortianalyzer_mcp.masking.wrapper import OutputMasker
+
+    start = estate.epoch(estate.AFTER["start"])
+    faz.rows.extend(
+        estate._traffic(start + t, "acme", "FGT-ACME-01", "10.1.2.3", IOC["value"], "accept")
+        for t in (50, 100, 200)
+    )
+    result = (await fan("hunt", **BATCH, sweep_limit=1))["result"]
+    assert result["estate"]["adoms_hit"] == ["acme"]
+    assert result["estate"]["adoms_checked"] == THREE
+    assert not result["partial"]
+    assert result["limits"]["reserved_queries"] == 12
+    assert not result["limits"]["budget_is_nominal"]
+    for name, section in result["by_adom"].items():
+        sweep = section["result"]["sweep"]
+        assert sweep["coverage"]["traffic"] > 0
+        match = sweep["hits_by_logtype"][0]
+        offsets = [
+            kw["offset"] for op, kw in faz.calls if op == "logsearch_start" and kw["adom"] == name
+        ]
+        assert offsets[:2] == [log_tools.COUNT_ONLY_OFFSET] * 2
+        if name == "acme":
+            assert offsets[2:] == [0, 2]
+            assert match["hits"] == 3 and len(match["sample_rows"]) == 1
+            assert match["first_seen"] == start + 50 and match["last_seen"] == start + 200
+            assert match["top_internal_hosts"][0]["ip"] == "10.1.2.3"
+        else:
+            assert len(offsets) == 2 and match["hits"] == 0 and not match["sample_rows"]
+    assert walk_rows(result) == []
+    masked = OutputMasker(FPEEngine("0" * 32)).mask_result(result)
+    assert "10.1.2.3" not in json.dumps(masked)
+
+
+async def test_ioc_batch_preflights_budget_and_scope(
+    faz: CountingFaz, cfg: Callable[..., None], scope: Callable[..., None]
+) -> None:
+    scope(allowed="acme,globex")
+    assert refused_with(await fan("hunt", **BATCH), "ADOM_NOT_ALLOWED")
+    assert not faz.calls
+    cfg(FAZ_FANOUT_QUERY_BUDGET=10)
+    batch = {**BATCH, "indicators": [IOC, {"type": "Domain", "value": "example.org"}]}
+    result = (await fan("hunt", adoms="*", **batch))["result"]
+    assert result["limits"]["per_adom_reserved_calls"] == 7
+    assert result["adoms_skipped"] == [{"adom": "globex", "reason": "estate_query_budget"}]
+    assert {kw["adom"] for _, kw in faz.calls} == {"acme"}
+    assert result["partial"] and result["scope"]["excluded_by_policy"] == 1
+    faz.calls.clear()
+    result = (await fan("hunt", adoms=["acme"], **{**batch, "sweep_logtypes": ["traffic", "dns"]}))[
+        "result"
+    ]
+    assert result["limits"]["reserved_queries"] == 0
+    assert result["partial"] and not faz.calls
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        {"indicators": []},
+        {"indicators": [IOC] * 21},
+        {"indicator": IOC},
+        {"filter": "foo"},
+        {"indicators": [{"value": " ", "type": "Hash"}]},
+    ],
+)
+async def test_invalid_batch_never_runs(faz: CountingFaz, extra: dict[str, Any]) -> None:
+    assert refused_with(await fan("hunt", **{**BATCH, **extra}), "invalid_skill_params")
+    assert not faz.calls
+
+
+async def test_batch_missing_coverage_is_not_a_clean_negative(faz: CountingFaz) -> None:
+    out = await fan(
+        "hunt",
+        adoms=["globex"],
+        indicators=[{"type": "Domain", "value": "example.org"}],
+        sweep_logtypes=["dns", "webfilter"],
+        time_range=WINDOW,
+    )
+    result = out["result"]
+    assert result["partial"] and not result["estate"]["adoms_checked"]
+    assert result["estate"]["adoms_partial"] == ["globex"]
+    filters = [kw["filter"] for op, kw in faz.calls if op == "logsearch_start" and kw["filter"]]
+    assert filters[0].startswith("qname==") and filters[1].startswith("hostname==")
+
+
+async def test_batch_unknown_count_and_unavailable_adom(
+    monkeypatch: pytest.MonkeyPatch, faz: CountingFaz
+) -> None:
+    async def count(**kw: Any) -> dict[str, Any]:
+        assert kw["count_only"]
+        exact = not kw.get("filter")
+        if kw["adom"] == "acme" and kw["logtype"] == "traffic":
+            exact = True
+        return {
+            "status": "success",
+            "total": 2 if not kw.get("filter") else 0,
+            "total_is_known": exact,
+        }
+
+    monkeypatch.setattr(log_tools, "query_logs", count)
+    out = await fan("hunt", **{**BATCH, "sweep_logtypes": ["traffic", "dns"]})
+    result = out["result"]
+    assert result["partial"] and not result["estate"]["adoms_checked"]
+    assert result["estate"]["adoms_partial"] == ["acme"]
+    assert result["by_adom"]["acme"]["result"]["sweep"]["hits_by_logtype"][1]["hits"] is None
+    assert [f["adom"] for f in result["estate"]["adoms_failed"]] == THREE[1:]
+
+
+@pytest.mark.parametrize(
+    "known,total,partial", [(True, 2, True), (False, 2, True), (False, 1, False)]
+)
+async def test_ioc_page_drift(
+    monkeypatch: pytest.MonkeyPatch, faz: CountingFaz, known: bool, total: int, partial: bool
+) -> None:
+    async def query(**kw: Any) -> dict[str, Any]:
+        if kw.get("count_only"):
+            return {"status": "success", "total": 1, "total_is_known": True}
+        assert "*" not in kw["fields"]
+        return {
+            "status": "success",
+            "total": total,
+            "total_is_known": known,
+            "logs": [{"itime": 1700000000}],
+        }
+
+    monkeypatch.setattr(log_tools, "query_logs", query)
+    result = (await fan("hunt", **BATCH, adoms=["acme"], sweep_limit=1))["result"]
+    assert result["partial"] is partial
+    match = result["by_adom"]["acme"]["result"]["sweep"]["hits_by_logtype"][0]
+    assert (match["first_seen"] is None and match["last_seen"] is None) is partial
+
+
+async def test_batch_filtered_count_exceeds_coverage(
+    monkeypatch: pytest.MonkeyPatch, faz: CountingFaz
+) -> None:
+    async def query(**kw: Any) -> dict[str, Any]:
+        result = {
+            "status": "success",
+            "total": 2 if kw.get("filter") else 1,
+            "total_is_known": True,
+        }
+        if not kw.get("count_only"):
+            result["logs"] = [
+                {"itime": t, "srcip": "10.1.1.1", "dstip": "10.1.1.1"} for t in (20, 10)
+            ]
+        return result
+
+    monkeypatch.setattr(log_tools, "query_logs", query)
+    result = (await fan("hunt", **BATCH, adoms=["acme"]))["result"]
+    assert result["partial"] and result["estate"]["adoms_hit"] == ["acme"]
+    assert result["estate"]["adoms_checked"] == []
+    match = result["by_adom"]["acme"]["result"]["sweep"]["hits_by_logtype"][0]
+    assert match["first_seen"] is None and match["last_seen"] is None
+    assert match["top_internal_hosts"] == [{"ip": "10.1.1.1", "rows": 2, "adom": "acme"}]

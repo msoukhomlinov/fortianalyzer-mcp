@@ -198,6 +198,10 @@ names what the ADOM cap or the shared query budget left out: any of them makes t
 does not permit refuses the whole call (ADOM_NOT_ALLOWED). `"*"` is refused unless the
 operator set an allowlist or FAZ_ALLOW_ALL_ADOMS, and covers permitted ADOMs only.
 `device`, `devices`, `policyid`, `entity` and `export` are refused with `adoms`.
+
+For an IOC sweep, pass hunt an `indicators` list of 1–20 {type, value} objects with `adoms`.
+Read `estate.adoms_hit`, `adoms_checked` and `adoms_failed`, then the per-ADOM `result.sweep`.
+Counts precede samples. Empty or missing coverage makes a negative inconclusive.
 """,
     ),
     "find-log-evidence": Skill(

@@ -70,6 +70,10 @@ def _abuse_check(params: dict[str, Any]) -> str | None:
 def _hunt_cost(params: dict[str, Any]) -> int:
     from fortianalyzer_mcp.skills.models import HuntParams
 
+    if params.get("indicators"):
+        from fortianalyzer_mcp.skills.ioc_sweep import reservation
+
+        return reservation(len(params["indicators"]), len(params["sweep_logtypes"]))
     default = HuntParams.model_fields["max_sweep_searches"].default
     value = params.get("max_sweep_searches")
     return (value if isinstance(value, int) and not isinstance(value, bool) else default) + 6
@@ -365,6 +369,7 @@ async def _run(
             share = int(settings.FAZ_MAX_RESULT_BYTES * SECTION_SHARE / len(run_names))
         sections = await _run_all(skill, base, run_names, each, share, operation, settings)
 
+    batch = skill == "hunt" and base.get("indicators") is not None
     envelope: dict[str, Any] = {
         "status": "success",
         "skill": skill,
@@ -384,7 +389,7 @@ async def _run(
                 "estate_query_budget": settings.FAZ_FANOUT_QUERY_BUDGET,
                 "per_adom_query_budget": each,
                 "per_adom_reserved_calls": reserved,
-                "budget_is_nominal": each is None,
+                "budget_is_nominal": each is None and not batch,
             },
             "by_adom": sections,
             "adoms_skipped": skipped,
@@ -395,6 +400,10 @@ async def _run(
             "audit": {"status": "unavailable"},
         },
     }
+    if batch:
+        envelope["result"]["limits"].update(
+            indicator_count=len(base["indicators"]), reserved_queries=fits * reserved
+        )
     _finalise(envelope, spec, settings.FAZ_MAX_RESULT_BYTES)
     out = envelope["result"]
     audit["succeeded"] = list(out["estate"]["adoms_contributed"])
@@ -447,7 +456,10 @@ async def _run_all(
             return gap(adom, error if isinstance(error, str) else "skill_error")
         inner = env["result"]
         stamp(inner, adom)
-        status = "partial" if inner.get("partial") is True else "ok"
+        partial = inner.get("partial") is True
+        if inner.get("subject_type") == "indicators":
+            partial = inner["sweep"]["partial"]
+        status = "partial" if partial else "ok"
         return {"adom": adom, "status": status, "result": inner}
 
     tasks = [asyncio.create_task(one(a)) for a in names]
@@ -525,6 +537,12 @@ def _derive(env: dict[str, Any], spec: FanoutSpec) -> None:
             "reason": "not computed: candidates are per ADOM and a source seen in several ADOMs "
             "is not scored differently; the per-ADOM not_assessed text predates fan-out",
         }
+    if "indicator_count" in out["limits"]:
+        estate["adoms_checked"] = [a for a in contributed if a not in inner_partial]
+        estate["adoms_hit"] = [a for a in contributed if sections[a]["result"]["sweep"]["hit"]]
+        estate["rollup_rule"] = (
+            "hits include partial results, checked requires measured counts and logs in each type"
+        )
     out["estate"] = estate
     out["partial"] = bool(failed or skipped or inner_partial)
     lines = []
