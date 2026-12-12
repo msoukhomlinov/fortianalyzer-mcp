@@ -1827,3 +1827,74 @@ class PostureHealthResult(BaseModel):
     queries_max: int
     partial: bool
     warnings: list[str] = Field(default_factory=list)
+
+
+SecurityStatus = Literal["pass", "warn", "fail", "unknown", "skipped", "info"]
+
+
+class PostureSecurityParams(BaseModel):
+    """Parameters for the ``posture_security`` skill (one ADOM per call)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    adom: str | None = Field(default=None, description="One ADOM")
+    device: str | None = Field(
+        default=None, description="Scope: one device (name or serial); applied to every check"
+    )
+    window: str | None = Field(
+        default=None,
+        description="Explicit 'start|end' (FAZ-local). Not with last_hours.",
+    )
+    last_hours: float | None = Field(
+        default=None,
+        gt=0,
+        le=720,
+        description="Relative window: the last N elapsed hours. Not with window. Default: "
+        "FAZ_POSTURE_SECURITY_WINDOW_HOURS.",
+    )
+    query_budget: int = Field(
+        default=60,
+        ge=16,
+        le=200,
+        description="Most FAZ calls for the whole check. Half (at most 24) is reserved for "
+        "the trend check, which runs compare_windows inside it.",
+    )
+    timeout: int = Field(default=60, ge=5, le=300, description="Seconds allowed per FAZ call")
+
+
+class PostureSecurityCheck(PostureCheck):
+    """One security check. ``skipped`` is a check that was not run on purpose (an empty
+    setting) or cannot run yet (no blocklist provider); ``info`` is measured and advisory:
+    it never counts towards ``overall``."""
+
+    status: SecurityStatus  # type: ignore[assignment]
+    exactness: Literal["exact", "lower_bound", "bounded_sample", "unavailable"]  # type: ignore[assignment]
+    window: str = Field(description="The window(s) this check read")
+
+
+class PostureSecurityResult(BaseModel):
+    """Output of ``posture_security``.
+
+    ``overall`` is the worst status of the checks that count (fail, warn, unknown, pass);
+    ``skipped`` and ``info`` checks do not count, and ``checks_measured`` says how many of
+    the checks produced a pass, warn or fail. ``overall_known`` leaves unknown out. With no
+    counting check, both are unknown.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    adom: str
+    window: dict[str, Any]
+    scope: dict[str, Any]
+    thresholds: dict[str, Any]
+    rollup_rule: str
+    overall: PostureStatus
+    overall_known: PostureStatus
+    checks_measured: int
+    counts: dict[str, int]
+    checks: list[PostureSecurityCheck]
+    summary: list[str]
+    queries_used: int
+    queries_max: int
+    partial: bool
+    warnings: list[str] = Field(default_factory=list)

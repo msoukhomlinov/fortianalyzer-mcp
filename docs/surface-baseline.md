@@ -50,6 +50,8 @@ budget bump in the same PR. Lower the budget whenever the surface shrinks.
 
 `posture_health` (#26) likewise adds no tool and no schema; the one cost is the guide index line for the `posture-check` skill (+84 bytes in every mode: `full` 150,184 -> 150,268, `dynamic` 4,986 -> 5,070, `dispatch` 5,762 -> 5,846). The `dynamic` and `dispatch` budgets are raised by 100 bytes each to 5,150 and 5,950; `full` stays at 150,500.
 
+`posture_security` (#27) adds no tool and no schema; the guide index line for `posture-check` grows by 20 bytes in every mode (`dynamic` 5,070 -> 5,090, `dispatch` 5,846 -> 5,866, `full` 150,268 -> 150,288), inside the existing headroom, so no budget changes.
+
 ## Findings
 
 Audit verdict: PASS for all three profiles, 0 violations. Nothing was weakened to pass. `tests/test_surface_budget.py` enforces the budgets

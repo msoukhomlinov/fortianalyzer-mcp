@@ -2,6 +2,7 @@
 
 import json
 import logging
+import re
 import stat
 from functools import lru_cache
 from pathlib import Path
@@ -276,6 +277,88 @@ class Settings(BaseSettings):
         description="posture_health: an IOC licence expiring within this many days is warn "
         "(an expired one is fail).",
     )
+
+    # posture_security skill (#27). Policy, not fact: the operator sets them.
+    FAZ_POSTURE_MGMT_PORTS: Annotated[list[int], NoDecode] = Field(
+        default_factory=lambda: [22, 23, 3389, 445, 5900, 8443, 541, 10443],
+        description="posture_security: destination ports counted as management or "
+        "remote-access ports (comma-separated, 1-65535, at most 50). Default: SSH, Telnet, "
+        "RDP, SMB, VNC, 8443, FGFM (541) and 10443 (a common FortiGate admin-sport). Add "
+        "your own admin-sport. Empty turns the exposure check off (it reports skipped).",
+    )
+    FAZ_POSTURE_WATCH_COUNTRIES: Annotated[list[str], NoDecode] = Field(
+        default_factory=list,
+        description="posture_security: destination countries to watch for outbound accepted "
+        "traffic, spelled as FortiAnalyzer logs them in dstcountry (comma-separated, at "
+        "most 20, for example 'Russian Federation,China'; a name may not contain a comma). "
+        "Empty (default) turns the "
+        "check off (it reports skipped).",
+    )
+    FAZ_POSTURE_THREAT_FAIL_COUNT: int = Field(
+        default=0,
+        ge=0,
+        description="posture_security: IPS events at critical or high severity, plus AV "
+        "events, that were detected or passed rather than blocked: more than this is fail "
+        "(default 0: any). Lower severities are warn.",
+    )
+    FAZ_POSTURE_TREND_WARN_PCT: float = Field(
+        default=50.0,
+        gt=0,
+        le=100000,
+        description="posture_security: a statistically significant rise of the deny rate or "
+        "a threat count against the previous equal window of at least this percent is warn.",
+    )
+    FAZ_POSTURE_TREND_FAIL_PCT: float = Field(
+        default=200.0,
+        gt=0,
+        le=100000,
+        description="posture_security: a significant rise of at least this percent is fail. "
+        "Must exceed FAZ_POSTURE_TREND_WARN_PCT.",
+    )
+    FAZ_POSTURE_SECURITY_WINDOW_HOURS: int = Field(
+        default=24,
+        ge=1,
+        le=720,
+        description="posture_security: window length in hours when the call names none.",
+    )
+
+    @field_validator("FAZ_POSTURE_MGMT_PORTS", "FAZ_POSTURE_WATCH_COUNTRIES", mode="before")
+    @classmethod
+    def _split_posture_list(cls, v: object) -> object:
+        if isinstance(v, str):
+            return [p.strip() for p in v.split(",") if p.strip()]
+        return v
+
+    @field_validator("FAZ_POSTURE_MGMT_PORTS")
+    @classmethod
+    def _check_posture_ports(cls, ports: list[int]) -> list[int]:
+        if len(ports) > 50:
+            raise ValueError("FAZ_POSTURE_MGMT_PORTS lists more than 50 ports")
+        bad = [p for p in ports if not 1 <= p <= 65535]
+        if bad:
+            raise ValueError(f"FAZ_POSTURE_MGMT_PORTS has ports outside 1-65535: {bad}")
+        return list(dict.fromkeys(ports))
+
+    @field_validator("FAZ_POSTURE_WATCH_COUNTRIES")
+    @classmethod
+    def _check_posture_countries(cls, names: list[str]) -> list[str]:
+        if len(names) > 20:
+            raise ValueError("FAZ_POSTURE_WATCH_COUNTRIES lists more than 20 countries")
+        bad = [n for n in names if not re.fullmatch(r"[A-Za-z][A-Za-z .'()-]{0,63}", n)]
+        if bad:
+            raise ValueError(
+                f"FAZ_POSTURE_WATCH_COUNTRIES entries must be country names (letters, spaces, "
+                f"dot, apostrophe, hyphen, parentheses; no comma): {bad}"
+            )
+        return list(dict.fromkeys(names))
+
+    @model_validator(mode="after")
+    def _check_posture_trend(self) -> "Settings":
+        if self.FAZ_POSTURE_TREND_WARN_PCT >= self.FAZ_POSTURE_TREND_FAIL_PCT:
+            raise ValueError(
+                "FAZ_POSTURE_TREND_WARN_PCT must be less than FAZ_POSTURE_TREND_FAIL_PCT"
+            )
+        return self
 
     @field_validator("FAZ_POSTURE_MIN_FOS")
     @classmethod

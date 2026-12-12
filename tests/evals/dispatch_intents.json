@@ -454,5 +454,41 @@
   "expected": [
    "fortianalyzer_skill_posture_health"
   ]
+ },
+ {
+  "intent": "are any management or remote access ports like RDP and SSH exposed to the internet in our firewall logs",
+  "expected": [
+   "fortianalyzer_skill_posture_security"
+  ]
+ },
+ {
+  "intent": "security posture check from the traffic and threat logs for exposure",
+  "expected": [
+   "fortianalyzer_skill_posture_security"
+  ]
+ },
+ {
+  "intent": "were IPS or antivirus detections only detected and not blocked",
+  "expected": [
+   "fortianalyzer_skill_posture_security"
+  ]
+ },
+ {
+  "intent": "outbound traffic to countries on our watch list posture check",
+  "expected": [
+   "fortianalyzer_skill_posture_security"
+  ]
+ },
+ {
+  "intent": "did the deny rate and threat count rise against the previous window security posture",
+  "expected": [
+   "fortianalyzer_skill_posture_security"
+  ]
+ },
+ {
+  "intent": "what share of accepted sessions has no UTM security profile",
+  "expected": [
+   "fortianalyzer_skill_posture_security"
+  ]
  }
 ]

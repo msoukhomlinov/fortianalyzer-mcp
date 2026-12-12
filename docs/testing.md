@@ -9,7 +9,7 @@ The suite runs with no appliance, no env file and no network. Pieces, in order o
   top-destinations, top-applications, policy-line, policy-hits, top-countries, top-threats), logfiles state, logstats, device,
   ADOM and report calls. `field==value` filters (also one parenthesised `or` group, which is what `in` compiles to) and `start|end` windows are honoured; `estate_faz.rows` can be replaced to build a scenario per test (see `tests/test_skill_compare_windows.py`);
   every call is kept in `estate_faz.calls`. Documentation address space only. Use it
-  for comparison, coverage and enrichment tests instead of ad hoc dicts. `tests/test_skill_posture_health.py` subclasses `EstateFaz` (`PostureFaz`) to add per-test dvmdb records, HA and IOC replies and a failing-call switch, and patches `posture._utcnow` for a fixed clock.
+  for comparison, coverage and enrichment tests instead of ad hoc dicts. `tests/test_skill_posture_health.py` subclasses `EstateFaz` (`PostureFaz`) to add per-test dvmdb records, HA and IOC replies and a failing-call switch, and patches `posture._utcnow` for a fixed clock. `tests/test_skill_posture_security.py` does the same (`SecFaz`: `get_logfields` and a failing-call switch, rows per test, `posture_security._utcnow` patched).
 - `wire` fixture (`tests/appliance_wire.py`): HTTP-level answers under the real pyFMG,
   for login, bad-reply and session behaviour.
 - `FakeFaz` in `tests/test_log_pagination.py`: tid lifetime, poll progress and paging
