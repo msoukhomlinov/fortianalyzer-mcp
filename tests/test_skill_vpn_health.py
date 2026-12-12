@@ -39,6 +39,8 @@ class VpnFaz(EstateFaz):
         super().__init__(rows)
         self.field_names: list[str] = FIELDS
         self.fail: set[str] = set()
+        self.drop_actions: set[str] = set()  # rows the fetch loses (totals still count them)
+        self.extra_rows: list[dict[str, Any]] = []  # rows the totals do not count
         self.scramble: set[str] = set()  # tunnels whose rows come back with an unreadable time
 
     async def get_logfields(self, adom: str, logtype: str, devtype: str = "FortiGate") -> Any:
@@ -54,6 +56,9 @@ class VpnFaz(EstateFaz):
 
     async def logsearch_fetch(self, adom: str, tid: int, limit: int = 50, offset: int = 0) -> Any:
         out = await super().logsearch_fetch(adom, tid, limit, offset)
+        out["data"] = [r for r in out["data"] if r.get("action") not in self.drop_actions]
+        if limit >= 100:  # a row page, not a count_only search
+            out["data"] = [*out["data"], *self.extra_rows]
         out["data"] = [
             dict(r, itime="garbage") if r.get("vpntunnel") in self.scramble else r
             for r in out["data"]
@@ -551,18 +556,87 @@ async def test_an_unreadable_field_list_is_reported_and_blocks_the_unverified_fi
     assert tun(res, "to-branch1")["transitions"] == 8  # rows still read
 
 
-async def test_a_mismatch_between_rows_and_the_exact_count_is_not_hidden(faz, monkeypatch) -> None:
-    real = vpn_health.read_window
-
-    async def short(*a: Any, **k: Any) -> Any:
-        d = await real(*a, **k)
-        d.events = [e for e in d.events if e.state != "down"]  # rows went missing
-        return d
-
-    monkeypatch.setattr(vpn_health, "read_window", short)
+async def test_a_dropped_down_event_never_reads_as_healthy(faz) -> None:
+    faz.drop_actions = {"tunnel-down"}  # the totals still count them
     res = await run()
-    assert any("tunnel-down rows read but the appliance counts" in w for w in res["warnings"])
+    assert any("tunnel_down_events: 0 read but the appliance counts" in w for w in res["warnings"])
+    row = tun(res, "to-branch1")  # without its downs it would be a steady, healthy tunnel
+    assert row["status"] != "healthy" and row["exactness"] == "lower_bound"
+    assert row["last_state"] == "unknown" and row["flapping"] is None
+    assert row["reason"].startswith("lower_bound: the read did not cover every VPN event")
+    assert res["partial"] is True and res["overall"] != "healthy"
+    every = [*res["tunnels"], *res["advpn_shortcuts"], *res["dialup"], *res["ssl"]]
+    assert all(r["exactness"] != "exact" for r in every)
+    assert all(r["in_use"] != "no" for r in res["ssl"])
+
+
+async def test_more_rows_than_the_exact_total_is_also_incomplete(faz) -> None:
+    faz.extra_rows = [
+        vrow("13:00:00", D1, "ghost", "tunnel-up", itime=epoch("2024-03-01 13:00:00"))
+    ]
+    res = await run()
+    assert any("vpn_events:" in w and "read but the appliance counts" in w for w in res["warnings"])
+    row = tun(res, "to-branch1")
+    assert row["exactness"] == "lower_bound" and row["status"] != "healthy"
     assert res["partial"] is True
+
+
+async def test_every_cross_checked_total_feeds_the_gate(faz) -> None:
+    faz.drop_actions = {"ssl-login-fail"}
+    res = await run()
+    assert any(
+        "ssl_login_failures: 0 read but the appliance counts 1" in w for w in res["warnings"]
+    )
+    assert all(r["exactness"] == "lower_bound" for r in res["tunnels"])
+
+
+def test_cross_check_is_silent_when_totals_agree_and_ignores_inexact_ones() -> None:
+    d = vpn_health.WinData(None, 0, 1)  # type: ignore[arg-type]
+    d.rows_read = 2
+    d.totals = [
+        {"name": "vpn_events", "value": 2, "exactness": "exact"},
+        {"name": "tunnel_down_events", "value": 9, "exactness": "lower_bound"},
+        {"name": "ssl_tunnel_up_events", "value": None, "exactness": "unmeasured_filter"},
+    ]
+    assert vpn_health.cross_check(d) == []
+    d.rows_read = 3
+    assert vpn_health.cross_check(d) == ["vpn_events: 3 read but the appliance counts 2"]
+
+
+@pytest.mark.parametrize(
+    "source", ["row_cap", "empty_page", "page_error", "unordered", "gap", "no_coverage"]
+)
+async def test_no_incomplete_read_is_ever_healthy(faz, monkeypatch, source: str) -> None:
+    rows = [vrow("13:00:00", D1, "t1", "tunnel-up"), vrow("13:05:00", D1, "t2", "tunnel-up")]
+    faz.rows = [*beat(), *rows]
+    real = log_tools.query_logs
+    if source == "row_cap":
+        monkeypatch.setattr(get_settings(), "FAZ_VPN_MAX_EVENT_ROWS", 1)
+    elif source in ("empty_page", "page_error"):
+
+        async def stub(**kw: Any) -> Any:
+            if kw.get("logtype") == "event" and not kw.get("count_only"):
+                if source == "empty_page":
+                    return {"status": "success", "logs": [], "has_more": True}
+                return {"status": "error", "message": "timeout"}
+            return await real(**kw)
+
+        monkeypatch.setattr(log_tools, "query_logs", stub)
+    elif source == "unordered":
+        faz.scramble = {"t1"}
+    elif source == "gap":
+        faz.rows = [*beat()[:5], *rows]
+    else:
+
+        async def boom(*a: Any, **k: Any) -> Any:
+            raise ValueError("coverage refused")
+
+        monkeypatch.setattr(vpn_health, "log_coverage", boom)
+    res = await run()
+    listed = [*res["tunnels"], *res["dialup"]]
+    assert all(r["status"] != "healthy" for r in listed)
+    assert res["overall"] != "healthy" and res["overall_known"] != "healthy"
+    assert res["partial"] is True and all(r["in_use"] != "no" for r in res["ssl"])
 
 
 @pytest.mark.parametrize("share", [0.97, 0.9, 0.8])
@@ -875,21 +949,6 @@ async def test_a_measured_zero_failure_rate_is_zero_not_missing(faz) -> None:
     row = (await run())["dialup"][0]
     assert row["failures"] == 0 and row["failure_rate_pct"] == 0.0 and row["attempts"] == 4
     assert row["status"] == "healthy" and row["rate_judged"] is False
-
-
-async def test_rows_read_must_match_the_exact_event_total(faz, monkeypatch) -> None:
-    real = vpn_health.read_window
-
-    async def lost(*a: Any, **k: Any) -> Any:
-        d = await real(*a, **k)
-        d.rows_read -= 3
-        return d
-
-    monkeypatch.setattr(vpn_health, "read_window", lost)
-    res = await run()
-    n = next(t["value"] for t in res["exact_totals"] if t["name"] == "vpn_events")
-    assert any(f"{n - 3} VPN rows read but the appliance counts {n}" in w for w in res["warnings"])
-    assert res["partial"] is True
 
 
 async def test_an_empty_page_with_more_promised_is_not_a_complete_read(faz, monkeypatch) -> None:

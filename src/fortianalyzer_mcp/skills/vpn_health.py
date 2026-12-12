@@ -308,6 +308,7 @@ class WinData:
     events: list[Ev] = field(default_factory=list)
     rows_read: int = 0
     complete: bool = False
+    mismatches: list[str] = field(default_factory=list)
     error: str | None = None
     unordered: int = 0
     out_of_window: int = 0
@@ -397,7 +398,27 @@ async def read_window(
              "reason": "tunneltype is not verified among this appliance's event fields"}
         )  # fmt: skip
     await asyncio.gather(*jobs)
+    # The one completeness gate: rows read must equal every exact total, in both directions.
+    # A mismatch makes the read incomplete, so exactness, state and status all degrade.
+    if data.complete:
+        data.mismatches = cross_check(data)
+        data.complete = not data.mismatches
     return data
+
+
+def cross_check(d: WinData) -> list[str]:
+    """Where an exact appliance total disagrees with the rows read."""
+    raw = {
+        "vpn_events": d.rows_read,
+        "tunnel_down_events": sum(e.state == "down" for e in d.events),
+        "ssl_login_failures": sum(e.ssl_fail for e in d.events),
+        "ssl_tunnel_up_events": sum(e.vpn_type == "ssl" and e.state == "up" for e in d.events),
+    }
+    return [
+        f"{t['name']}: {raw[t['name']]} read but the appliance counts {t['value']}"
+        for t in d.totals
+        if t["name"] in raw and t["exactness"] == "exact" and t["value"] != raw[t["name"]]
+    ]
 
 
 # --------------------------------------------------------------------- #
@@ -491,7 +512,7 @@ def _stats_dict(st: StateStats, problems: int, cov: str, exactness: str) -> dict
 
 def _exactness(d: WinData, cov: str) -> str:
     if not d.complete:
-        return "bounded_sample"
+        return "lower_bound" if d.mismatches else "bounded_sample"
     # a row with no readable time was read but could not be placed in the sequence
     return "exact" if cov == "covered" and not d.unordered else "lower_bound"
 
@@ -1014,7 +1035,7 @@ async def run_vpn_health(params: VpnHealthParams) -> VpnHealthResult:
         if d.error:
             warnings.append(f"{role} window: VPN event read stopped: {d.error}")
             fetch_partial = True
-        elif not d.complete:
+        elif not d.complete and not d.mismatches:
             warnings.append(
                 f"{role} window: bounded sample of {d.rows_read} VPN event rows "
                 f"(FAZ_VPN_MAX_EVENT_ROWS={s.FAZ_VPN_MAX_EVENT_ROWS}); counts are lower bounds and "
@@ -1030,22 +1051,9 @@ async def run_vpn_health(params: VpnHealthParams) -> VpnHealthResult:
             warnings.append(
                 f"{role} window: {d.out_of_window} row(s) outside the window were ignored"
             )
-        total = next((t for t in d.totals if t["name"] == "vpn_events"), None)
-        if d.complete and total and total["exactness"] == "exact" and total["value"] != d.rows_read:
-            warnings.append(
-                f"{role} window: {d.rows_read} VPN rows read but the appliance counts "
-                f"{total['value']}: rows may be missing"
-            )
+        for m in d.mismatches:
+            warnings.append(f"{role} window: {m}: rows may be missing; read treated as incomplete")
             fetch_partial = True
-        down = next((t for t in d.totals if t["name"] == "tunnel_down_events"), None)
-        if d.complete and down and down["exactness"] == "exact":
-            raw = sum(e.state == "down" for e in d.events)
-            if raw != down["value"]:
-                warnings.append(
-                    f"{role} window: {raw} tunnel-down rows read but the appliance counts "
-                    f"{down['value']}: rows may be missing or filtered"
-                )
-                fetch_partial = True
 
     top = params.top_n
     base = {
