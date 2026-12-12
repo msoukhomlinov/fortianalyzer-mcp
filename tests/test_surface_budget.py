@@ -7,6 +7,7 @@ needs no appliance.
 """
 
 import asyncio
+import hashlib
 import json
 import os
 import sys
@@ -120,3 +121,38 @@ def test_no_root_combinators_and_object_schemas(surface):
         or {"oneOf", "anyOf", "allOf"} & set(t["inputSchema"])
     ]
     assert not bad, bad
+
+
+def _digest(tools, instructions):
+    blob = json.dumps(
+        {"tools": tools, "instructions": instructions}, ensure_ascii=False, separators=(",", ":")
+    )
+    return {
+        "bytes": len(blob.encode("utf-8")),
+        "sha256": hashlib.sha256(blob.encode("utf-8")).hexdigest(),
+    }
+
+
+def _expected():
+    return json.loads((CONF / "surface-digest.json").read_text())
+
+
+def test_served_surface_is_identical_on_supported_interpreters():
+    # Tolerance is zero: a difference between interpreters is a bug (#62), not headroom.
+    exp = _expected()
+    assert len(exp) >= 2 and len({json.dumps(v, sort_keys=True) for v in exp.values()}) == 1, exp
+
+
+def test_served_surface_matches_recorded_digest(surface):
+    mode, tools, instructions = surface
+    key = f"{sys.version_info[0]}.{sys.version_info[1]}"
+    exp = _expected()
+    assert key in exp, (
+        f"Python {key} has no recorded surface digest in tests/conformance/surface-digest.json: "
+        "run the suite there, compare with the other versions and add an entry (docs/testing.md)"
+    )
+    got = _digest(tools, instructions)
+    assert got == exp[key][mode], (
+        f"served {mode} surface changed on Python {key}: got {got}; if the edit is intended, "
+        "regenerate tests/conformance/surface-digest.json for every supported version (docs/testing.md)"
+    )

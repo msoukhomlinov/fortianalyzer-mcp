@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Served surface differed between Python 3.12 and 3.13 (#62).** 3.13 dedents docstrings at compile time and 3.12 does not, so 5 tool descriptions without an `Args:` block (`fortianalyzer_get_ioc_license_state`, `_get_system_status`, `_get_ha_status`, `_get_api_ratelimit`, and the dynamic-mode category listing) were served with indented docstring text on 3.12: `full` was 150,722 bytes there and failed its 150,500 budget. `install_param_docs` now dedents every docstring-derived description, so `tools/list` and the instructions are byte-identical on both. New tests assert a per-profile digest per interpreter (`tests/conformance/surface-digest.json`) and that the two versions agree; `docs/testing.md` says to run the suite on both before merging, since CI is off. No budget changed.
+
 ### Added
 
 - **ADOM allowlist and denylist (#18, part of #43).** `FAZ_ALLOWED_ADOMS` (comma list; unset or `*` = no restriction, today's behaviour) and `FAZ_DENIED_ADOMS` (deny wins), exact and case-sensitive, validated at start (empty entry, `*` with names, or a non-ADOM name stops the server). One policy module (`adom_scope.py`) is applied in the tool wrapper (between masking and the write policy, so a refusal precedes any preview or confirmation, and the default ADOM is checked when no `adom` is given) and in the client (every request URL and `adom` in a request body, before anything is sent), which covers full, dynamic and dispatch modes and the requests skills build. A refused call answers `ADOM_NOT_ALLOWED` (ADOM asked for, `source` setting, `next`; permitted ADOMs never listed) and sends nothing. `fortianalyzer_list_adoms` filters to permitted ADOMs and reports `adoms_hidden_by_policy`. While a policy is set, tools with no ADOM that are not tenant data (task tools, capture-file download tools, `fortianalyzer_update_api_ratelimit`) are refused. Audit of every tool and skill: `docs/adom-scoping.md` (a test fails when a registered tool is missing). No tool, schema or surface budget change. Groundwork for multi-ADOM fan-out (#22).
