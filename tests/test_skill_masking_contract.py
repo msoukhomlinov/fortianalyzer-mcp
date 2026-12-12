@@ -131,6 +131,10 @@ NON_IDENTIFIER_STRINGS = {
     # value or anything the caller sent (#187).
     "failed_login_clause",
     "activity_clause",
+    # config_changes: FAZ clock, VDOM scope and configuration table path (objects use cfgobj).
+    "change_time",
+    "vd",
+    "cfgpath",
     # compare_windows labels: fixed vocabularies and codes the skill itself defines
     # (metric ids, routes, view names, method names, caveat codes, enum states) and the
     # caller's own window bounds and ADOM, which every tool envelope already echoes.

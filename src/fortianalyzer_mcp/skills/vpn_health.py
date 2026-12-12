@@ -967,7 +967,7 @@ async def run_vpn_health(params: VpnHealthParams) -> VpnHealthResult:
     adom = validate_adom(params.adom or get_default_adom())
     wins_info: dict[str, Any] = {}
     if params.windows is not None:
-        cw = _windows(params.windows, tz)
+        cw = _windows(params.windows, tz, adom)
         wb, wa = cw.by_role("before"), cw.by_role("after")
         wins: dict[str, Window] = {"before": wb, "after": wa}
         pair: tuple[Window, Window] | None = (wb, wa)

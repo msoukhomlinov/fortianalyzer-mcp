@@ -1,6 +1,6 @@
 # Run all lab probes (read-only runbook)
 
-One runbook for the three open probe plans. You run it against your lab FortiAnalyzer and paste the
+One runbook for the four open probe plans. You run it against your lab FortiAnalyzer and paste the
 results back. Nothing here is measured yet: every expected shape below comes from the code and the plans, and each
 verdict is yours to record.
 
@@ -9,6 +9,7 @@ verdict is yours to record.
 | A | #23 | [`2026-12-fortiview-filter-matrix-PLAN.md`](2026-12-fortiview-filter-matrix-PLAN.md) | Which FortiView view accepts which filter field (`VIEW_FILTER_FIELDS`) |
 | B | #26 | [`2026-12-posture-health-fields-PLAN.md`](2026-12-posture-health-fields-PLAN.md) | Which `posture_health` fields exist on the appliance |
 | C | #44, #38 | [`2026-12-vpn-event-fields-PLAN.md`](2026-12-vpn-event-fields-PLAN.md) | VPN and admin-login event fields and values for `vpn_health` and `auth_anomalies` |
+| D | #39 | [`2026-12-config-change-events-PLAN.md`](2026-12-config-change-events-PLAN.md) | Configuration change markers and attribution |
 
 The older [`2026-07-fortiview-surface.md`](2026-07-fortiview-surface.md) is a finished measurement, not a plan. There is no
 other `*-PLAN.md` in this directory.
@@ -591,3 +592,10 @@ Tick each line when confirmed on a real appliance. Nothing changes until then: t
   `FAZ_AUTH_MGMT_RANGES`.
 - [ ] Half-open IKE logs no user: the `half_open_ike` check; threshold `FAZ_AUTH_HALF_OPEN_MIN`.
 - [ ] Then: measured rows replace `auth_rows()` in `tests/estate.py`; issue #38's remaining acceptance depends on this probe.
+
+
+## 5. Group D configuration change events (#39)
+
+Follow the [read-only field checks](2026-12-config-change-events-PLAN.md) on previously
+recorded changes. Report build, subtype, IDs, field availability and clock basis.
+Keep identities, configuration values and UI addresses out of the report.

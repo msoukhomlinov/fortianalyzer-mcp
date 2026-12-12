@@ -49,6 +49,7 @@ WAVE3_ANALYSIS_IDS = {
     "log_health",
     "hunt",
     "investigate_deep",
+    "config_changes",
     "compare_windows",
     "posture_health",
     "posture_security",

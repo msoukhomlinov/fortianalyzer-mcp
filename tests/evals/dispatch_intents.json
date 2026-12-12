@@ -408,6 +408,12 @@
   ]
  },
  {
+  "intent": "configuration changes on this firewall by admin user last week",
+  "expected": [
+   "fortianalyzer_skill_config_changes"
+  ]
+ },
+ {
   "intent": "did traffic change after the firewall change compare before and after",
   "expected": [
    "fortianalyzer_skill_compare_windows"
