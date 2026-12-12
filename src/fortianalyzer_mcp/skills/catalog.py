@@ -13,6 +13,7 @@ from pydantic import BaseModel
 
 from fortianalyzer_mcp.skills import (
     abuse_candidates,
+    auth_anomalies,
     compare,
     handlers,
     posture,
@@ -28,6 +29,8 @@ from fortianalyzer_mcp.skills.models import (
     AppUsageResult,
     AssetLookupParams,
     AssetLookupResult,
+    AuthAnomaliesParams,
+    AuthAnomaliesResult,
     CompareWindowsParams,
     CompareWindowsResult,
     DeepInvestigateParams,
@@ -319,6 +322,22 @@ SKILLS: dict[str, SkillSpec] = {
             params_model=VpnHealthParams,
             output_model=VpnHealthResult,
             handler=vpn_health.run_vpn_health,
+        ),
+        SkillSpec(
+            id="auth_anomalies",
+            tier="analysis",
+            description="Brute force and credential abuse against remote-access VPN and admin "
+            "logins, per VPN type (IPsec dial-up IKE/XAuth/EAP first, legacy SSL-VPN web and "
+            "tunnel, admin): failed-login sources with distinct usernames, a success after a "
+            "spray from the same source as one finding, user failures, half-open IKE scans, "
+            "successful logins from a country new to the user (insufficient_baseline when it has "
+            "no history), concurrent dial-up sessions and admin logins from outside the "
+            "management ranges. Failed-login sources feed abuse_candidates. A logging gap is "
+            "coverage_limited, never a clean result; counts below the threshold are never a "
+            "spray. Read-only; default budget 60 FAZ calls.",
+            params_model=AuthAnomaliesParams,
+            output_model=AuthAnomaliesResult,
+            handler=auth_anomalies.run_auth_anomalies,
         ),
     )
 }

@@ -176,5 +176,32 @@
       "section": "What is unverified",
       "must_contain": ["`unmeasured_filter`", "tunnel names are not"]
     }
+  ],
+  "auth-anomalies": [
+    {
+      "question": "Is a device with a log gap or an incomplete read a clean result?",
+      "section": "Never read a gap as clean",
+      "must_contain": ["coverage_limited", "`lower bound`", "An empty read is"]
+    },
+    {
+      "question": "When is a user's login from a new country reported, and when is it only advisory?",
+      "section": "Never read a gap as clean",
+      "must_contain": ["`insufficient_baseline`", "`info`"]
+    },
+    {
+      "question": "How do I pass failed-login sources to abuse_candidates?",
+      "section": "Feeding abuse_candidates",
+      "must_contain": ["`eligible`", "`sources`"]
+    },
+    {
+      "question": "What makes a source a spray and how is spray-then-success reported?",
+      "section": "Reading a check",
+      "must_contain": ["`below_threshold`", "ONE `spray_then_success` row"]
+    },
+    {
+      "question": "How do I pick the window, baseline and VPN type?",
+      "section": "Running it",
+      "must_contain": ["`baseline`", "`management_ranges`"]
+    }
   ]
 }

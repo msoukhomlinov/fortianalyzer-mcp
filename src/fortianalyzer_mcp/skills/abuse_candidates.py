@@ -792,6 +792,16 @@ def _validate_exclude(items: list[str]) -> Nets:
     return Nets(out)
 
 
+def _validate_sources(items: list[str]) -> set[str]:
+    out = set()
+    for i, raw in enumerate(items):
+        try:
+            out.add(str(ipaddress.ip_address(raw.strip())))
+        except ValueError as exc:
+            raise SkillParamError(f"sources[{i}] is not an IP address") from exc
+    return out
+
+
 def _coverage_state(report: CoverageReport | None) -> str:
     if report is None or report.partial:
         return "unmeasured"
@@ -890,6 +900,13 @@ async def run_abuse_candidates(params: AbuseCandidatesParams) -> AbuseCandidates
             sources_seen=len(found),
         )
 
+    # Addresses handed over by another skill (auth_anomalies abuse_feed) join discovery ahead
+    # of its ranking; they take the same exclusions and the same denied-count test below.
+    seeds = _validate_sources(params.sources)
+    seen = {ip for ip, _ in found}
+    found += [(ip, 0) for ip in seeds if ip not in seen]
+    discovery["seeded_sources"] = len(seeds)
+
     # --- 3. exclusions, before any scoring and any per-candidate query ---------------
     rules = ExclusionRules(
         caller,
@@ -903,7 +920,7 @@ async def run_abuse_candidates(params: AbuseCandidatesParams) -> AbuseCandidates
     )
     excluded: list[AbuseExcluded] = []
     survivors: list[tuple[str, int]] = []
-    for ip, hits in sorted(found, key=lambda t: (-t[1], t[0])):
+    for ip, hits in sorted(found, key=lambda t: (t[0] not in seeds, -t[1], t[0])):
         why = rules.reason(ip)
         if why is None:
             survivors.append((ip, hits))

@@ -562,5 +562,53 @@
   "expected": [
    "fortianalyzer_skill_vpn_health"
   ]
+ },
+ {
+  "intent": "who is brute forcing our VPN logins and from which source addresses",
+  "expected": [
+   "fortianalyzer_skill_auth_anomalies"
+  ]
+ },
+ {
+  "intent": "password spray against IPsec dial-up XAuth users followed by a successful login",
+  "expected": [
+   "fortianalyzer_skill_auth_anomalies"
+  ]
+ },
+ {
+  "intent": "VPN users logging in from a new country they have not used before",
+  "expected": [
+   "fortianalyzer_skill_auth_anomalies"
+  ]
+ },
+ {
+  "intent": "admin logins to the FortiGate from outside the management ranges",
+  "expected": [
+   "fortianalyzer_skill_auth_anomalies"
+  ]
+ },
+ {
+  "intent": "repeated failed IKE negotiation from one source, scan or DoS style",
+  "expected": [
+   "fortianalyzer_skill_auth_anomalies"
+  ]
+ },
+ {
+  "intent": "EAP and XAuth authentication failures per user on the dial-up VPN",
+  "expected": [
+   "fortianalyzer_skill_auth_anomalies"
+  ]
+ },
+ {
+  "intent": "failed SSL-VPN logins by source and distinct usernames tried",
+  "expected": [
+   "fortianalyzer_skill_auth_anomalies"
+  ]
+ },
+ {
+  "intent": "credential abuse against remote access: failed-login sources to feed the block list",
+  "expected": [
+   "fortianalyzer_skill_auth_anomalies"
+  ]
  }
 ]

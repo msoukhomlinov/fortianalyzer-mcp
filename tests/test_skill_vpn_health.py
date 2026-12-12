@@ -531,7 +531,11 @@ async def test_a_failed_page_is_reported_not_swallowed(faz) -> None:
 async def test_exact_totals_and_the_unmeasured_filter(faz) -> None:
     res = await run()
     by = {t["name"]: t for t in res["exact_totals"]}
-    vpn_rows = [r for r in faz.rows if r["logtype"] == "event" and r["subtype"] == "vpn"]
+    vpn_rows = [
+        r
+        for r in faz.rows
+        if r["adom"] == "acme" and r["logtype"] == "event" and r["subtype"] == "vpn"
+    ]
     after = [r for r in vpn_rows if epoch("2024-03-01 12:00:00") <= r["itime"]]
     assert by["vpn_events"]["value"] == len(after) and by["vpn_events"]["exactness"] == "exact"
     assert by["tunnel_down_events"]["value"] == sum(r["action"] == "tunnel-down" for r in after)

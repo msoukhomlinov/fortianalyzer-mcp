@@ -38,8 +38,8 @@ Set in `tests/conformance/surface-audit-<mode>.profile.json` and checked locally
 | Profile | `max_surface_bytes` | `max_tools` |
 |---|---|---|
 | `full` | 150,500 (+0.8%) | 75 (exact) |
-| `dynamic` | 5,250 (+1.2%) | 4 (exact) |
-| `dispatch` | 6,050 (+1.5%) | 5 (exact) |
+| `dynamic` | 5,350 (+1.2%) | 4 (exact) |
+| `dispatch` | 6,150 (+1.5%) | 5 (exact) |
 
 The 2.21.0 bump was set to the measured prefixed surface plus a small margin (was 148,000 / 4,600 / 5,400), tighter than the earlier headroom. Headroom is small so wording edits pass, while a new tool or a pasted large docstring fails and forces a conscious
 budget bump in the same PR. Lower the budget whenever the surface shrinks.
@@ -55,6 +55,8 @@ budget bump in the same PR. Lower the budget whenever the surface shrinks.
 `abuse_candidates` (#29) adds no tool and no schema. The one cost is a new guide skill `abuse-sources`: its index line in the server instructions is +96 bytes in every mode (`dynamic` 5,090 -> 5,186, `dispatch` 5,866 -> 5,962, `full` 150,288 -> 150,384). `dynamic` and `dispatch` had 60 and 84 bytes of headroom, so their budgets are raised by 100 bytes each to 5,250 and 6,050 (the same step as #25 and #26); `full` stays at 150,500. The skill body is served on request and is not part of the handshake.
 
 `vpn_health` (#44) adds no tool and no schema. The one cost is a new guide skill `vpn-health`: its index line (`- vpn-health: IPsec flaps, dial-up failures, SSL-VPN use.`) is +59 bytes in every mode (`dynamic` 5,186 -> 5,245, `dispatch` 5,962 -> 6,021, `full` 150,384 -> 150,443). That fits inside the existing headroom (5,250, 6,050 and 150,500), so no budget changes; the line was shortened from a first draft that exceeded `dynamic` by 28 bytes rather than raising the budget. The skill body is served on request and is not part of the handshake.
+
+`auth_anomalies` (#38) adds no tool and no schema. The one cost is a new guide skill `auth-anomalies`: its index line (`- auth-anomalies: VPN/admin brute force, new country.`) is +54 bytes in every mode (`dynamic` 5,245 -> 5,299, `dispatch` 6,021 -> 6,075, `full` 150,443 -> 150,497). `full` stays inside its 150,500 budget; `dynamic` and `dispatch` had 5 and 29 bytes of headroom, so their budgets are raised by 100 bytes each to 5,350 and 6,150 (the same step as #25, #26 and #29). The line was cut from a 75-byte first draft that would also have exceeded `full`. The skill body is served on request and is not part of the handshake.
 
 ## Findings
 
