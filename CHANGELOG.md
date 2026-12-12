@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **BREAKING: `FAZ_TOOL_MODE` now defaults to `dispatch` (version 2.20.0).** A server started without `FAZ_TOOL_MODE` lists 5 tools (`faz_search`, `faz_describe`, `faz_read`, `faz_write`, `faz_guide`) instead of all 75. `full` and `dynamic` are unchanged and still selectable. `FAZ_SKILLS_ENABLED` works only in `full` mode; in `dispatch` and `dynamic` it is ignored and the server logs one startup warning naming `FAZ_TOOL_MODE=full`. The server instructions now say that tool names such as `query_logs` are operations to run through `faz_read` or `faz_write` in dispatch mode. **MIGRATION:** operators who want the previous behaviour set `FAZ_TOOL_MODE=full` (environment, `.env` or `docker-compose.yml`). Clients that call tools such as `query_logs` directly must either do that or call them through `faz_read(tool_name, parameters)`.
+
 ### Added
 
 - **Governance records and catalog files (#5).** `SCOPING.md` (scope decisions and an `## Exceptions` table with approval status), `docs/architecture.md` (consolidates ADRs 0002 to 0004 and the epic's design, lists every baseline deviation as APPROVED or PENDING), `server.json` and `capabilities.json`. `scripts/gen_capabilities.py` regenerates `capabilities.json` from the tools each `FAZ_TOOL_MODE` registers, and `tests/test_catalog_files.py` fails when the file is stale or `server.json` disagrees with `pyproject.toml`. Documentation and metadata only; no runtime change.

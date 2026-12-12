@@ -108,7 +108,7 @@ services:
       - FORTIANALYZER_HOST=your-faz-hostname
       - FORTIANALYZER_VERIFY_SSL=true
       - DEFAULT_ADOM=root
-      - FAZ_TOOL_MODE=full
+      - FAZ_TOOL_MODE=dispatch
       - LOG_LEVEL=INFO
 ```
 
@@ -198,7 +198,7 @@ LOG_LEVEL=INFO  # DEBUG for troubleshooting
 # Allowed Origin headers for a browser-based client (optional, works on its own)
 # MCP_ALLOWED_ORIGINS=["https://app.example.com"]
 
-# Skills layer (beta, optional — see "Skills Layer" below)
+# Skills layer (beta, optional, needs FAZ_TOOL_MODE=full — see "Skills Layer" below)
 # FAZ_SKILLS_ENABLED=true
 
 # Reversible data masking (beta, optional — see "Data Masking" below)
@@ -378,7 +378,7 @@ services:
       - FORTIANALYZER_VERIFY_SSL=true
       - MCP_ALLOWED_HOSTS=["mcp.example.com"]
       - DEFAULT_ADOM=root
-      - FAZ_TOOL_MODE=full
+      - FAZ_TOOL_MODE=dispatch
       - LOG_LEVEL=INFO
     networks:
       - frontend
@@ -715,7 +715,7 @@ the summed per-slice total.
 
 ## Skills Layer (beta)
 
-**Two different things are called skills here.** `faz_guide` is the always-on guide: static outcome playbooks (tid families, filter grammar, log search, result shaping, time ranges) that carry the rules the short server instructions point to; it reads nothing from FortiAnalyzer and is available in `full` and `dynamic` modes. `faz_skill`, below, is executable: composite read-only orchestrations. They are kept apart on purpose: composites that bound several reads into one task-shaped call are the pattern the tool-surface guidance favours, so `faz_skill` stays as is (off by default, `full` mode only, read-only contract, writes still pass the write policy), and its 16 skills are not rewritten as guide text because a playbook would make the model repeat the fan-out call by call. Guide text is limited to what a tool cannot enforce.
+**Two different things are called skills here.** `faz_guide` is the always-on guide: static outcome playbooks (tid families, filter grammar, log search, result shaping, time ranges) that carry the rules the short server instructions point to; it reads nothing from FortiAnalyzer and is available in every mode. `faz_skill`, below, is executable: composite read-only orchestrations. They are kept apart on purpose: composites that bound several reads into one task-shaped call are the pattern the tool-surface guidance favours, so `faz_skill` stays as is (off by default, `full` mode only, read-only contract, writes still pass the write policy), and its 16 skills are not rewritten as guide text because a playbook would make the model repeat the fan-out call by call. Guide text is limited to what a tool cannot enforce.
 
 With `FAZ_SKILLS_ENABLED=true`, one additional tool is registered: `faz_skill(skill, params)` — a dispatcher for opinionated multi-tool orchestrations that return validated, versioned structured results (`schema_version` in every response). Off by default; no behavior change unless enabled.
 
@@ -841,7 +841,7 @@ Three plain-English questions replace ~15 raw tool calls (`get_incident`, `get_a
 
 - `faz_skill(skill="list")` (alias `"describe"`) returns the machine-readable catalogue including each skill's parameter and output JSON schema.
 - All skills are read-only and additive — zero changes to the existing tools.
-- Requires FortiAnalyzer **7.6.7+**. Not available in `FAZ_TOOL_MODE=dynamic` (beta limitation).
+- Requires FortiAnalyzer **7.6.7+**. Requires `FAZ_TOOL_MODE=full`; ignored (with a startup warning) in `dispatch` (the default) and `dynamic`.
 - Skill ids and output schemas are a stable contract; breaking changes bump `schema_version`.
 
 ### Wave-3 skills in action
@@ -996,9 +996,11 @@ Unset, destructive tools are `deny` and creates and updates are `allow`. A denie
 
 ## Tool Modes
 
-### Full Mode (Default)
+**Migrating to 2.20.0 (breaking).** The default `FAZ_TOOL_MODE` is now `dispatch` (5 tools) instead of `full` (75). To keep the previous behaviour set `FAZ_TOOL_MODE=full`. The skills layer (`FAZ_SKILLS_ENABLED`) works only in `full` mode.
 
-All tools are loaded, providing complete functionality. Best for environments with large context windows.
+### Full Mode
+
+Opt-in (`FAZ_TOOL_MODE=full`); this was the default before 2.20.0. All tools are loaded, providing complete functionality. Best for environments with large context windows.
 
 ```bash
 FAZ_TOOL_MODE=full
@@ -1016,7 +1018,7 @@ Note: the skills layer is not available in dynamic mode (beta limitation); `FAZ_
 
 ### Dispatch Mode
 
-Opt-in. Four slim meta-tools plus `faz_guide` replace the whole catalogue (about 1.3K tokens, against about 1.1K for dynamic and 36K for full):
+The default since 2.20.0. Four slim meta-tools plus `faz_guide` replace the whole catalogue (about 1.3K tokens, against about 1.1K for dynamic and 36K for full):
 
 | Tool | Annotation | Use |
 |---|---|---|
@@ -1025,7 +1027,7 @@ Opt-in. Four slim meta-tools plus `faz_guide` replace the whole catalogue (about
 | `faz_read(tool_name, parameters)` | read-only | Run a read operation; refuses a write operation (`NOT_A_READ_OPERATION`) |
 | `faz_write(tool_name, parameters, preview)` | not read-only, destructive | Run a write operation under the write policy; refuses a read operation (`NOT_A_WRITE_OPERATION`) |
 
-`faz_write` is annotated by reachability (it can reach `delete_device`), as `execute_advanced_tool` is. Every write goes through the same write policy as the other modes: `FAZ_READ_ONLY`, `FAZ_WRITE_POLICY`, `preview=true`, gate confirmation, destructive tools denied by default. Masking and unmasking are unchanged. `FAZ_SKILLS_ENABLED` is ignored in dispatch mode.
+`faz_write` is annotated by reachability (it can reach `delete_device`), as `execute_advanced_tool` is. Every write goes through the same write policy as the other modes: `FAZ_READ_ONLY`, `FAZ_WRITE_POLICY`, `preview=true`, gate confirmation, destructive tools denied by default. Masking and unmasking are unchanged. `FAZ_SKILLS_ENABLED` is ignored in dispatch mode (and in dynamic mode): the server logs one warning at startup and `faz_skill` is not registered. Set `FAZ_TOOL_MODE=full` to use skills.
 
 ```bash
 FAZ_TOOL_MODE=dispatch
@@ -1033,9 +1035,9 @@ FAZ_TOOL_MODE=dispatch
 
 | Mode | Tools listed | Surface (bytes) |
 |---|---|---|
-| `full` (default) | 75 | 145,971 |
+| `full` | 75 | 145,971 |
 | `dynamic` | 4 | 4,537 |
-| `dispatch` | 5 | 5,257 |
+| `dispatch` (default) | 5 | 5,257 |
 
 ## Architecture
 

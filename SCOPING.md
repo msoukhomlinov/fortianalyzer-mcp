@@ -16,11 +16,11 @@ behaviour and is marked pending owner review in the Exceptions table.
 - Credential model: server-configured. One FortiAnalyzer host and one API token (or user and password) come from the
   server's environment, not from each request. This is not the baseline `per-request` model.
 - Tool modes (`FAZ_TOOL_MODE`):
-  - `full` (default): every tool, 75, about 38K tokens of schema.
+  - `full` (opt-in): every tool, 75, about 38K tokens of schema.
   - `dynamic`: 4 tools (`list_fortianalyzer_categories`, `find_fortianalyzer_tool`, `execute_advanced_tool`, `faz_guide`).
-  - `dispatch` (opt-in, owner-decided): `faz_search`, `faz_describe`, `faz_read`, `faz_write`, `faz_guide`; reads and
+  - `dispatch` (default, owner-decided): `faz_search`, `faz_describe`, `faz_read`, `faz_write`, `faz_guide`; reads and
     writes are separate tools so a client can gate on annotations.
-- Skills: `FAZ_SKILLS_ENABLED` adds the `faz_skill` dispatcher in `full` and `dynamic`; `dispatch` ignores it.
+- Skills: `FAZ_SKILLS_ENABLED` adds the `faz_skill` dispatcher in `full` only; `dispatch` (default) and `dynamic` ignore it and log one startup warning.
 - Write policy defaults (owner-decided): destructive tools deny, creates and updates allow. `FAZ_READ_ONLY=true`
   denies every write; `FAZ_WRITE_POLICY=pattern:mode,...` overrides per tool, category or `*`; `preview=true` shows a
   redacted preview without sending.
@@ -47,7 +47,7 @@ item in this epic; every other row is pending owner review and is not approved.
 | Rule | Reason | Approver | Date |
 |---|---|---|---|
 | Destructive operations default-deny, creates and updates default-allow | Owner choice in this epic; the server's writes are the risk, and creates and updates are routine SOC work | Max Soukhomlinov | 2026-12-12 |
-| Dispatch mode implemented as opt-in, not the default | Owner choice in this epic; keeps `full` as the unchanged default | Max Soukhomlinov | 2026-12-12 |
+| Dispatch mode is the default `FAZ_TOOL_MODE` (2.20.0); `full` and `dynamic` stay available | Owner decided the default flips; operators wanting the old behaviour set `FAZ_TOOL_MODE=full` | Max Soukhomlinov | 2026-12-12 |
 | Environment policy (`FAZ_WRITE_POLICY`), preview and the read-only switch | Owner wanted all three in this epic | Max Soukhomlinov | 2026-12-12 |
 | `faz_guide` and trimmed server instructions | Owner wanted both in this epic | Max Soukhomlinov | 2026-12-12 |
 | Preview/apply: stateless preview with no plan handle, ledger or hash | Preview returns the redacted call and policy; apply is the same call without `preview`. No store to keep or expire | pending owner review | 2026-12-12 |
@@ -55,7 +55,7 @@ item in this epic; every other row is pending owner review and is not approved.
 | Modern-protocol (2026-07-28) clients get `GATE_UNSUPPORTED`; no `input_required` flow | Gate uses form elicitation only; the SDK flow is not driven | pending owner review | 2026-12-12 |
 | `update_incident` denied by default because annotated DESTRUCTIVE | Falls out of the annotation rule; owner may reclassify it as an update | pending owner review | 2026-12-12 |
 | The surface budget (tool count, bytes, descriptions, text cap) is checked locally with `uv run pytest tests/test_surface_budget.py` and the skill's `surface_audit.py` by hand; no CI job runs it | CI has minimal use in this repo; the check is the owner's to run | pending owner review | 2026-12-12 |
-| Default `FAZ_TOOL_MODE` is still `full` (about 38K tokens) | Changing the default would break existing clients | pending owner review | 2026-12-12 |
+| Default `FAZ_TOOL_MODE` changed from `full` (about 38K tokens) to `dispatch` | Breaking change, released as 2.20.0 with a migration note | Max Soukhomlinov | 2026-12-12 |
 | Dispatch mode ignores `FAZ_SKILLS_ENABLED` | The four meta-tools replace `faz_skill`; not reconciled | pending owner review | 2026-12-12 |
 | Dynamic mode exposes 4 tools, not the baseline minimum | `faz_guide` was added because the tid table has no other route in that mode | pending owner review | 2026-12-12 |
 | No LLM-based evals; deterministic tests only (dispatch recall@5 on 51 intents) | No model access in CI | pending owner review | 2026-12-12 |

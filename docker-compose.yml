@@ -37,7 +37,7 @@ services:
       - MCP_SERVER_MODE=http
       # Generate a strong token, e.g.: openssl rand -hex 32
       - MCP_AUTH_TOKEN=${MCP_AUTH_TOKEN:-}
-      - FAZ_TOOL_MODE=${FAZ_TOOL_MODE:-full}
+      - FAZ_TOOL_MODE=${FAZ_TOOL_MODE:-dispatch}
       # Logging
       - LOG_LEVEL=${LOG_LEVEL:-INFO}
       - LOG_FILE=/app/logs/fortianalyzer-mcp.log

@@ -34,7 +34,7 @@ This document provides a deep technical understanding of how the FortiAnalyzer M
 │  │                         server.py                                │   │
 │  │  - FastMCP server instance                                       │   │
 │  │  - Lifespan management (connect/disconnect FAZ)                  │   │
-│  │  - Tool mode selection (full/dynamic)                            │   │
+│  │  - Tool mode selection (dispatch/dynamic/full)                            │   │
 │  │  - HTTP/stdio transport selection                                │   │
 │  └─────────────────────────────────────────────────────────────────┘   │
 └─────────────────────────────────────────────────────────────────────────┘
@@ -395,7 +395,7 @@ def run_http():
 
 #### Tool Modes
 
-**Full Mode (default):**
+**Full Mode (opt-in since 2.20.0; `dispatch` is the default):**
 - All 74 tools loaded (75 with the skills dispatcher enabled)
 - ~50K+ tokens context
 - Best for large context windows
@@ -435,7 +435,7 @@ class Settings(BaseSettings):
     FORTIANALYZER_VERIFY_SSL: bool = True
     FORTIANALYZER_TIMEOUT: int = 30
     LOG_LEVEL: Literal["DEBUG", "INFO", ...] = "INFO"
-    FAZ_TOOL_MODE: Literal["full", "dynamic"] = "full"
+    FAZ_TOOL_MODE: Literal["full", "dynamic", "dispatch"] = "dispatch"
     MCP_SERVER_MODE: Literal["http", "stdio", "auto"] = "auto"
 ```
 

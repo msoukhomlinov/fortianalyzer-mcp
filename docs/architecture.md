@@ -53,7 +53,7 @@ families, filter grammar, projection, time ranges) is served by `faz_guide` as s
 `skill` returns one, `section` one heading. `faz_skill` (beta, `FAZ_SKILLS_ENABLED`) is a separate outcome dispatcher.
 
 ### Dispatch mode (#4, PR 10)
-Opt-in `FAZ_TOOL_MODE=dispatch`: `faz_search`, `faz_describe`, `faz_read`, `faz_write`, `faz_guide` over the same
+Default `FAZ_TOOL_MODE=dispatch` (since 2.20.0): `faz_search`, `faz_describe`, `faz_read`, `faz_write`, `faz_guide` over the same
 in-process catalogue as dynamic mode. Reads and writes are separate tools, so `faz_read` is annotated read-only and a
 wrong-direction call is refused (`NOT_A_READ_OPERATION`, `NOT_A_WRITE_OPERATION`). `faz_write` is annotated
 destructive because it can reach `delete_device`. Search recall@5 is 0.961 on 51 intents.
@@ -76,7 +76,7 @@ APPROVED means the repository owner decided it in this epic. PENDING means it is
 | Deviation | Status |
 |---|---|
 | Destructive operations default-deny; creates and updates default-allow | APPROVED |
-| Dispatch mode implemented as opt-in | APPROVED |
+| Dispatch mode is the default tool mode (2.20.0); `full` and `dynamic` stay available | APPROVED |
 | Environment write policy, preview and read-only switch | APPROVED |
 | `faz_guide` and trimmed server instructions | APPROVED |
 | Stateless preview: no plan handles, ledger or hash | PENDING |
@@ -84,7 +84,7 @@ APPROVED means the repository owner decided it in this epic. PENDING means it is
 | Modern-protocol clients get `GATE_UNSUPPORTED`; no `input_required` flow | PENDING |
 | `update_incident` denied by default because annotated DESTRUCTIVE (owner may reclassify) | PENDING |
 | Surface budget is checked locally (`uv run pytest tests/test_surface_budget.py` and the skill's `surface_audit.py` by hand), not gated by CI | PENDING |
-| Default `FAZ_TOOL_MODE` is `full` (about 38K tokens) | PENDING |
+| Default `FAZ_TOOL_MODE` is `dispatch` (was `full`); decided by the owner, 2026-12-12 | APPROVED |
 | Dispatch mode ignores `FAZ_SKILLS_ENABLED` | PENDING |
 | Dynamic mode has 4 tools | PENDING |
 | No LLM-based evals; deterministic tests only | PENDING |

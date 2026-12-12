@@ -96,7 +96,7 @@ The MCP server is configured via environment variables. You can set these in:
 | `FORTIANALYZER_VERIFY_SSL` | Verify SSL certificates | `true` |
 | `FORTIANALYZER_TIMEOUT` | Request timeout (seconds) | `30` |
 | `LOG_LEVEL` | Logging level | `INFO` |
-| `FAZ_TOOL_MODE` | Tool loading mode (`full`/`dynamic`) | `full` |
+| `FAZ_TOOL_MODE` | Tool loading mode (`dispatch`/`dynamic`/`full`) | `dispatch` |
 
 ### Example .env File
 
@@ -228,7 +228,7 @@ python -m fortianalyzer_mcp
 
 The server will start in stdio mode and wait for an MCP client connection. You'll see output like:
 ```
-INFO - Loading in FULL mode - all tools
+INFO - Loading in DISPATCH mode - search/describe/read/write meta-tools only
 INFO - Starting MCP server in stdio mode
 INFO - Initializing FortiAnalyzer connection
 INFO - FortiAnalyzer connection established
