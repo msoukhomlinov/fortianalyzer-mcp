@@ -22,6 +22,11 @@ from fortianalyzer_mcp.query.groups import (
     aggregate_breakdowns_with_residuals,
     resolve_group_plan,
 )
+from fortianalyzer_mcp.query.matrix import (
+    MATRIX_DEFAULT_BUDGET,
+    run_count_matrix,
+    split_matrix_filters,
+)
 from fortianalyzer_mcp.query.shape import fields_returned, project_rows, resolve_projection
 from fortianalyzer_mcp.server import get_faz_client, mcp
 from fortianalyzer_mcp.tool_annotations import DESTRUCTIVE, READ_ONLY
@@ -508,6 +513,8 @@ async def query_logs(
     group_by: str | None = None,
     sample_by: list[str] | None = None,
     count_only: bool = False,
+    count_each: bool = False,
+    query_budget: int = MATRIX_DEFAULT_BUDGET,
     top_n: int = 10,
     limit: int = 100,
     offset: int = 0,
@@ -624,6 +631,12 @@ async def query_logs(
         count_only: Return just the total row count for the query. The count
             reads every log in the window, so a wide window takes longer than
             a page of rows does; `limit` and `offset` do not apply to it.
+        count_each: Exact count per candidate value: `filters` holds one `in`
+            condition (the candidates, at most 20) plus optional conditions applied
+            to every count; one count_only search runs per value. Needs an explicit
+            "start|end" time_range. Mutually exclusive with group_by/sample_by/count_only.
+        query_budget: With count_each, the most searches to run (default and max 20);
+            the rest are reported as skipped, not failed.
         top_n: Buckets per dimension for sample_by (default 10). 0 returns
             every bucket.
         limit: Maximum logs to return (default: 100, max: 1000). With group_by
@@ -647,6 +660,9 @@ async def query_logs(
           analysis_mode, total_hits (a floor when total_hits_is_lower_bound).
           Read is_exact before quoting a number.
         - count_only: total, total_is_known, count_source.
+        - count_each: counts [{<field>, total, is_exact, error?}], count_by,
+          query_budget_used, query_budget_max, partial, is_exact. A value that
+          timed out, failed or was skipped has total null and an `error`.
         - rows: count, total (page-0 baseline, fixed across pages), page_total
           (live), total_is_known, total_is_lower_bound, total_count_stability,
           total_drift_detected, has_more, next_offset, tid (reusable handle for
@@ -721,6 +737,7 @@ async def query_logs(
                 ("group_by", group_by is not None),
                 ("sample_by", bool(sample_by)),
                 ("count_only", count_only),
+                ("count_each", count_each),
             )
             if active
         ]
@@ -740,6 +757,57 @@ async def query_logs(
                     "for just the total."
                 ),
             )
+
+        if count_each:
+            if "|" not in time_range:
+                return error_response(
+                    error="matrix_needs_explicit_window",
+                    message=(
+                        "count_each runs one search per value, so a relative preset would "
+                        "drift between them. Pass time_range as 'start|end'."
+                    ),
+                    operation="fortianalyzer_query_logs",
+                    adom=adom,
+                    logtype=logtype,
+                )
+            try:
+                candidates, others = split_matrix_filters(filters)
+                count_field = resolve_field(logtype, candidates.field, enforce_complete=False)[0]
+            except ValidationError as e:
+                return error_response(
+                    error="invalid_count_matrix",
+                    message=str(e),
+                    operation="fortianalyzer_query_logs",
+                    adom=adom,
+                    logtype=logtype,
+                )
+
+            async def _count_one(conditions: list[FilterCondition]) -> dict[str, Any]:
+                return await query_logs(
+                    adom=adom,
+                    logtype=logtype,
+                    device=device,
+                    time_range=time_range,
+                    filters=conditions,
+                    count_only=True,
+                    timeout=timeout,
+                )
+
+            matrix = await run_count_matrix(
+                candidates,
+                others,
+                field=count_field,
+                query_budget=query_budget,
+                count_one=_count_one,
+            )
+            matrix["warnings"] = [*filter_warnings, *matrix["warnings"]]
+            return {
+                "status": "success",
+                "adom": adom,
+                "logtype": logtype,
+                "time_range": time_range,
+                **matrix,
+            }
 
         aggregating = bool(chosen)
         if aggregating and fields is not None:
