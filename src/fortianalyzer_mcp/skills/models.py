@@ -1605,6 +1605,7 @@ class DeepInvestigation(BaseModel):
 # --------------------------------------------------------------------- #
 
 CompareMetric = Literal[
+    "geo_drift",
     "sessions_by_action",
     "deny_rate",
     "threat_counts",
@@ -1680,7 +1681,7 @@ class CompareWindowsParams(BaseModel):
     metrics: list[CompareMetric] | None = Field(
         default=None,
         min_length=1,
-        description="Default: every metric except alerts_by_severity and "
+        description="Default: every metric except geo_drift, alerts_by_severity and "
         "incidents_by_severity, which cost 8 queries each and are opt-in.",
     )
     actions: list[str] = Field(
@@ -1688,6 +1689,12 @@ class CompareWindowsParams(BaseModel):
         min_length=1,
         max_length=8,
         description="Traffic actions counted for sessions_by_action (one query each per window)",
+    )
+    min_share_pct: float = Field(
+        default=1,
+        ge=0,
+        le=100,
+        description="Minimum share of the observed ranking or sample for geo_drift",
     )
     top_n: int = Field(default=20, ge=1, le=50, description="Entities per window per ranking")
     min_count: int = Field(
@@ -1798,6 +1805,7 @@ class CompareWindowsResult(BaseModel):
     comparability: list[dict[str, Any]]
     blocks_drop_claim: bool
     metrics: list[CompareMetricResult]
+    geo_drift: dict[str, Any] | None = None
     entity_metrics: list[CompareEntityMetric]
     metrics_skipped: list[dict[str, Any]]
     summary: list[str]
