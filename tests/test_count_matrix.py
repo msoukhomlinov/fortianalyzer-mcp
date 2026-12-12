@@ -167,3 +167,39 @@ async def test_wall_clock_deadline_skips_the_rest() -> None:
     )
     assert [r["error"] for r in res["counts"]] == ["matrix_deadline_exceeded"] * 2
     assert res["partial"] is True and res["query_budget_used"] == 0
+
+
+# Every query_logs parameter must be accounted for by count_each. Adding a parameter
+# fails test_every_parameter_is_accounted_for until it is placed in one of these.
+FORWARDED = {"adom", "logtype", "device", "time_range", "filters", "timeout"}
+REJECTED = {"filter": "x==1", "offset": 5, "group_by": "srcip", "sample_by": ["srcip"]}
+INERT = {"fields", "top_n", "limit", "count_only", "count_each", "query_budget"}
+
+
+def test_every_parameter_is_accounted_for() -> None:
+    import inspect
+
+    params = set(inspect.signature(log_tools.query_logs).parameters)
+    accounted = FORWARDED | set(REJECTED) | INERT
+    assert params == accounted, f"unaccounted: {params - accounted}, stale: {accounted - params}"
+
+
+@pytest.mark.parametrize("name", sorted(REJECTED))
+async def test_rejected_parameters_refuse_instead_of_widening(estate_faz, name) -> None:
+    res = await _matrix([_in("action", ["accept"])], **{name: REJECTED[name]})
+    assert res["status"] == "error"
+    assert estate_faz.calls == []
+
+
+async def test_raw_filter_alone_is_refused(estate_faz) -> None:
+    res = await log_tools.query_logs(
+        adom="acme", time_range=BEFORE_RANGE, filter="action==deny", count_each=True
+    )
+    assert res["status"] == "error" and estate_faz.calls == []
+
+
+async def test_device_is_forwarded_to_every_count(estate_faz) -> None:
+    res = await _matrix([_in("action", ["accept", "deny"])], device="FGT-ACME-01")
+    starts = [c[1] for c in estate_faz.calls if c[0] == "logsearch_start"]
+    assert len(starts) == 2 and all("FGT-ACME-01" in str(s["device"]) for s in starts)
+    assert res["counts"][0]["total"] < _truth(estate_faz.rows, "action", "accept")

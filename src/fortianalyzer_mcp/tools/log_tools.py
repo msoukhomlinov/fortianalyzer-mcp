@@ -693,6 +693,7 @@ async def query_logs(
         adom = validate_adom(adom or get_default_adom())
         logtype = validate_log_type(logtype)
 
+        raw_filter = filter  # `filter` is overwritten by the compiled `filters` below
         filter_warnings: list[str] = []
         if filters and filter:
             return error_response(
@@ -759,6 +760,20 @@ async def query_logs(
             )
 
         if count_each:
+            # Every public parameter is forwarded (adom, logtype, device, time_range,
+            # filters, timeout), rejected here (filter, offset) or inert for a count
+            # (fields, top_n, limit); tests/test_count_matrix.py enumerates the signature.
+            if raw_filter or offset:
+                return error_response(
+                    error="invalid_count_matrix",
+                    message=(
+                        "count_each does not take a raw `filter` or an `offset`: put every "
+                        "condition in `filters` so it applies to each count."
+                    ),
+                    operation="fortianalyzer_query_logs",
+                    adom=adom,
+                    logtype=logtype,
+                )
             if "|" not in time_range:
                 return error_response(
                     error="matrix_needs_explicit_window",
