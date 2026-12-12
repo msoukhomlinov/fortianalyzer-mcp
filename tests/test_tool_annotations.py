@@ -65,7 +65,7 @@ EXPECTED_MUTATING = {
     "add_alert_comment": CREATES,
     # incident_tools
     "create_incident": CREATES,
-    "update_incident": DESTRUCTIVE,
+    "update_incident": UPDATES,
     # ioc_tools
     "acknowledge_ioc_events": UPDATES,
     "run_ioc_rescan": CREATES,

@@ -46,3 +46,31 @@ async def test_search_is_never_empty(query: str) -> None:
     out = await tools["faz_search"].fn(query=query)
     assert out["status"] == "no_match"
     assert set(out["categories"]) == set(server.TOOL_CATALOGUE)
+
+
+#: Tools whose name, typed as words, must rank first. Recall@5 stays above the
+#: bar even with name matching off (the docstrings carry it), so this pins the
+#: name weight itself.
+NAMED = [
+    "delete_device", "cancel_log_search", "update_api_ratelimit", "fetch_fortiview",
+    "get_ha_status", "list_device_groups", "run_and_wait_report", "acknowledge_alerts",
+]  # fmt: skip
+
+
+@pytest.mark.parametrize("name", NAMED)
+async def test_an_exact_tool_name_ranks_that_tool_first(name: str) -> None:
+    tool_map = await server._tool_map()
+    score, top, _ = server.rank_tools(name.replace("_", " "), tool_map)[0]
+    assert top == name
+    # Category and docstring words alone give at most 2.5 a word; only the name reaches 3.
+    assert score >= 3.0 * len(name.split("_"))
+    assert server.rank_tools(name, tool_map)[0][1] == name
+
+
+@pytest.mark.parametrize("name", NAMED)
+async def test_a_reordered_tool_name_ranks_that_tool_first(name: str) -> None:
+    tool_map = await server._tool_map()
+    words = name.split("_")
+    score, top, _ = server.rank_tools(" ".join(reversed(words)), tool_map)[0]
+    assert top == name
+    assert score >= 3.0 * len(words)

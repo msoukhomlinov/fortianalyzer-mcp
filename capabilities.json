@@ -1131,7 +1131,7 @@
       "toolName": "update_incident",
       "type": "write",
       "annotations": {
-        "destructive": true,
+        "destructive": false,
         "idempotent": true
       },
       "modes": [

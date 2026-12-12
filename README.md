@@ -992,7 +992,7 @@ Every tool that changes FortiAnalyzer (14 of them, the ones annotated `CREATES`,
 
 Unset, destructive tools are `deny` and creates and updates are `allow`. A denied call answers `OP_NOT_ALLOWED` and sends nothing to FortiAnalyzer. A `gate` call asks the person once through MCP form elicitation; a caller that cannot be asked answers `GATE_UNSUPPORTED`, a refusal `GATE_DECLINED`, and nothing is sent either way. The server never asks on its own. Pass `preview=true` to any write tool to get a structured preview of the change (nothing is applied).
 
-**Migrating to 2.19.0 (breaking).** `delete_device`, `delete_devices_bulk`, `update_incident`, `update_api_ratelimit` and `cancel_log_search` were open before and are denied now. To keep the old behaviour set `FAZ_WRITE_POLICY=destructive:allow`; to allow one tool, `FAZ_WRITE_POLICY=delete_device:allow`; for read-only analysts `FAZ_READ_ONLY=true`. Unattended callers (cron, workflow engines) should use `allow` or `deny` only, never `gate`.
+**Migrating to 2.19.0 (breaking).** `delete_device`, `delete_devices_bulk`, `update_api_ratelimit` and `cancel_log_search` were open before and are denied now. To keep the old behaviour set `FAZ_WRITE_POLICY=destructive:allow`; to allow one tool, `FAZ_WRITE_POLICY=delete_device:allow`; for read-only analysts `FAZ_READ_ONLY=true`. Unattended callers (cron, workflow engines) should use `allow` or `deny` only, never `gate`.
 
 ## Tool Modes
 

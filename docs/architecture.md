@@ -82,7 +82,7 @@ APPROVED means the repository owner decided it in this epic. PENDING means it is
 | Stateless preview: no plan handles, ledger or hash | PENDING |
 | Refusals use `status:"error"` with `OP_NOT_ALLOWED` / `GATE_UNSUPPORTED` / `GATE_DECLINED`, not the skill's `denied` | PENDING |
 | Modern-protocol clients get `GATE_UNSUPPORTED`; no `input_required` flow | PENDING |
-| `update_incident` denied by default because annotated DESTRUCTIVE (owner may reclassify) | PENDING |
+| `update_incident` annotated UPDATES (allowed by default), reclassified from DESTRUCTIVE | DECIDED by the owner, 2026-12-12 |
 | Surface budget is checked locally (`uv run pytest tests/test_surface_budget.py` and the skill's `surface_audit.py` by hand), not gated by CI | PENDING |
 | Default `FAZ_TOOL_MODE` is `full` (about 38K tokens) | PENDING |
 | Dispatch mode ignores `FAZ_SKILLS_ENABLED` | PENDING |

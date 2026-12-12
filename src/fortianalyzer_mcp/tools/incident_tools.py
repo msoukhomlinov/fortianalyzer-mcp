@@ -10,7 +10,7 @@ from typing import Any
 from fortianalyzer_mcp.api.client import FortiAnalyzerClient
 from fortianalyzer_mcp.query.shape import project_payload
 from fortianalyzer_mcp.server import get_faz_client, mcp
-from fortianalyzer_mcp.tool_annotations import CREATES, DESTRUCTIVE, READ_ONLY
+from fortianalyzer_mcp.tool_annotations import CREATES, READ_ONLY, UPDATES
 from fortianalyzer_mcp.utils.responses import error_response, redact
 from fortianalyzer_mcp.utils.time_range import parse_time_range
 from fortianalyzer_mcp.utils.validation import (
@@ -336,7 +336,7 @@ async def create_incident(
         return {"status": "error", "message": redact(str(e))}
 
 
-@mcp.tool(annotations=DESTRUCTIVE)
+@mcp.tool(annotations=UPDATES)
 async def update_incident(
     incident_id: str,
     adom: str | None = None,

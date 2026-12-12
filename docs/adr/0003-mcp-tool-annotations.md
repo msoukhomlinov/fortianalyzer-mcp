@@ -39,8 +39,8 @@ narrow what a client believes.
 | `READ_ONLY` | ✓ | ✗ | ✓ | ✓ | 72 — every reader, the TID queries, the file writers, `faz_skill` |
 | `READ_ONLY_LOCAL` | ✓ | ✗ | ✓ | ✗ | 2 — the dynamic-mode discovery tools |
 | `CREATES` | ✗ | ✗ | ✗ | ✓ | 6 — `add_device(s_bulk)`, `create_incident`, `add_alert_comment`, `run(_and_wait)_ioc_rescan` |
-| `UPDATES` | ✗ | ✗ | ✓ | ✓ | 3 — `(un)acknowledge_alerts`, `acknowledge_ioc_events` |
-| `DESTRUCTIVE` | ✗ | ✓ | ✓ | ✓ | 5 — `delete_device(s_bulk)`, `update_incident`, `update_api_ratelimit`, `cancel_log_search` |
+| `UPDATES` | ✗ | ✗ | ✓ | ✓ | 4 — `(un)acknowledge_alerts`, `acknowledge_ioc_events`, `update_incident` |
+| `DESTRUCTIVE` | ✗ | ✓ | ✓ | ✓ | 4 — `delete_device(s_bulk)`, `update_api_ratelimit`, `cancel_log_search` |
 | `UNCONSTRAINED` | ✗ | ✓ | ✗ | ✓ | 1 — `execute_advanced_tool` |
 
 **The read-only line is FortiAnalyzer's stored state.** A tool is read-only when a call leaves the
@@ -49,11 +49,13 @@ handle to the caller's own query, and a saved PDF is outside the appliance entir
 
 Three further calls worth recording, because each is the kind a reviewer re-opens:
 
-- **`DESTRUCTIVE` covers replacement, not only removal.** `update_incident`, `update_api_ratelimit`
+- **`DESTRUCTIVE` covers replacement, not only removal.** `update_api_ratelimit`
   and `cancel_log_search` do not delete an object, but each overwrites a value or discards a result
   set with no recovery path. That is what the spec means by a destructive update as opposed to an
   additive one. `(un)acknowledge_alerts` by contrast is `UPDATES`: a reversible flag with a twin tool
-  that undoes it.
+  that undoes it. `update_incident` is `UPDATES` too (owner decision, 2026-12-12): it sets only
+  `status` and `severity` (closed enums) and the `lastuser` audit stamp, so no object, free text or
+  result set is lost and the previous values are one read away.
 - **`execute_advanced_tool` is annotated by reachability.** Its own body only looks up a name in a
   dict, but the dict contains `delete_device`. Its hints are the union of everything it can dispatch
   to. Letting it inherit `READ_ONLY` would be the single most misleading annotation in the server:
