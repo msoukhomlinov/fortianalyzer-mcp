@@ -173,6 +173,18 @@ def _matches(row: dict[str, Any], expr: str | None) -> bool:
     return True
 
 
+def _device_names(device: Any) -> set[str]:
+    """Device names from a filter: plain strings or dicts keyed ``devname``, ``name`` or
+    ``devid`` (a serial resolves to its name; ``name[vdom]`` drops the vdom)."""
+    serials = {d["sn"]: d["name"] for ds in DEVICES.values() for d in ds}
+    names = set()
+    for d in device or []:
+        raw = d if isinstance(d, str) else d.get("devname") or d.get("name") or d.get("devid")
+        raw = str(raw).split("[")[0]
+        names.add(serials.get(raw, raw))
+    return names
+
+
 class EstateFaz:
     """Serves the estate through the client methods the tools call.
 
@@ -189,6 +201,11 @@ class EstateFaz:
         self.calls: list[tuple[str, dict[str, Any]]] = []
         self._tasks: dict[int, Any] = {}
 
+    def _task(self, method: str, tid: int, *, pop: bool = False) -> Any:
+        if tid not in self._tasks:
+            raise ValueError(f"EstateFaz.{method}: unknown tid {tid}")
+        return self._tasks.pop(tid) if pop else self._tasks[tid]
+
     def _log(self, name: str, **kw: Any) -> None:
         self.calls.append((name, kw))
 
@@ -202,24 +219,37 @@ class EstateFaz:
         return ADOMS
 
     async def list_devices(self, adom: str = "root", **_kw: Any) -> list[dict[str, Any]]:
-        return DEVICES.get(adom, [])
+        if adom not in DEVICES:
+            raise ValueError(f"EstateFaz.list_devices: unknown ADOM {adom!r}")
+        return DEVICES[adom]
 
     def select(
         self,
         adom: str,
         logtype: str | None,
         device: Any,
-        time_range: dict[str, str],
+        time_range: dict[str, str] | None,
         filter: str | None,
+        *,
+        method: str = "select",
     ) -> list[dict[str, Any]]:
-        names = {d.get("devname") for d in device or []} - {"All_Device", None}
+        """Rows in the window. A missing window or unknown ADOM raises; a device
+        filter naming no known device matches nothing, so a scoping assertion
+        cannot pass vacuously."""
+        if not time_range or "start" not in time_range or "end" not in time_range:
+            raise ValueError(f"EstateFaz.{method} needs time_range with start and end")
+        if adom not in DEVICES:
+            raise ValueError(f"EstateFaz.{method}: unknown ADOM {adom!r}")
+        names = _device_names(device)
+        everything = not names or any(n.startswith("All_") for n in names)
+        known = {d["name"] for d in DEVICES[adom]}
         lo, hi = epoch(time_range["start"]), epoch(time_range["end"])
         return [
             r
             for r in self.rows
             if r["adom"] == adom
             and (logtype is None or r["logtype"] == logtype)
-            and (not names or r["devname"] in names)
+            and (everything or (r["devname"] in names and r["devname"] in known))
             and lo <= r["itime"] < hi
             and _matches(r, filter)
         ]
@@ -243,7 +273,7 @@ class EstateFaz:
             **kw,
         )
         rows = sorted(
-            self.select(adom, logtype, device, time_range, filter),
+            self.select(adom, logtype, device, time_range, filter, method="logsearch_start"),
             key=lambda r: r["itime"],
             reverse=kw.get("time_order", "desc") == "desc",
         )
@@ -255,7 +285,7 @@ class EstateFaz:
         self, adom: str, tid: int, limit: int = 50, offset: int = 0
     ) -> dict[str, Any]:
         self._log("logsearch_fetch", adom=adom, tid=tid, limit=limit, offset=offset)
-        rows = self._tasks[tid]
+        rows = self._task("logsearch_fetch", tid)
         page = rows[offset : offset + limit]
         return {
             "percentage": 100,
@@ -289,9 +319,11 @@ class EstateFaz:
             filter=filter,
             **kw,
         )
+        if view_name not in _VIEW_COLUMN:
+            raise ValueError(f"EstateFaz.fortiview_run: unsupported view {view_name!r}")
         column = _VIEW_COLUMN[view_name]
         totals: dict[Any, int] = {}
-        for r in self.select(adom, "traffic", device, time_range or {}, filter):
+        for r in self.select(adom, "traffic", device, time_range, filter, method="fortiview_run"):
             totals[r[column]] = totals.get(r[column], 0) + 1
         ranked = sorted(totals.items(), key=lambda kv: -kv[1])
         tid = 5000 + len(self._tasks)
@@ -300,26 +332,29 @@ class EstateFaz:
 
     async def fortiview_fetch(self, adom: str, view_name: str, tid: int) -> dict[str, Any]:
         self._log("fortiview_fetch", adom=adom, view_name=view_name, tid=tid)
-        return {"percentage": 100, "data": self._tasks.pop(tid)}
+        return {"percentage": 100, "data": self._task("fortiview_fetch", tid, pop=True)}
 
     async def get_logfiles_state(self, adom: str, **_kw: Any) -> dict[str, Any]:
         """Newest log time per device: the coverage signal for a gap check."""
-        newest = {d["name"]: 0 for d in DEVICES.get(adom, [])}
+        newest = {d["name"]: 0 for d in await self.list_devices(adom)}
         for r in self.rows:
             if r["adom"] == adom:
                 newest[r["devname"]] = max(newest[r["devname"]], r["itime"])
         return {"data": [{"devname": n, "etime": t} for n, t in newest.items()]}
 
     async def get_logstats(self, adom: str, device: Any = None) -> dict[str, Any]:
-        def last(name: str) -> int:
-            return max((r["itime"] for r in self.rows if r["devname"] == name), default=0)
-
-        return {
-            "data": [
-                {"devid": d["sn"], "devname": d["name"], "last_log_time": last(d["name"])}
-                for d in DEVICES.get(adom, [])
+        wanted = _device_names(device)
+        out = []
+        for d in await self.list_devices(adom):
+            if wanted and not any(n.startswith("All_") for n in wanted) and d["name"] not in wanted:
+                continue
+            times = [
+                r["itime"] for r in self.rows if r["adom"] == adom and r["devname"] == d["name"]
             ]
-        }
+            out.append(
+                {"devid": d["sn"], "devname": d["name"], "last_log_time": max(times, default=0)}
+            )
+        return {"data": out}
 
     async def report_list_templates(self, *_a: Any, **_kw: Any) -> dict[str, Any]:
         return MOCK_REPORT_TEMPLATES
