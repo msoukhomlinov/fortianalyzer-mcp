@@ -1074,12 +1074,26 @@ fortianalyzer-mcp/
 │   │   └── validation.py      # Input validation and log sanitization
 │   └── server.py              # MCP server implementation
 ├── tests/                     # Test suite
-├── docs/                      # Additional documentation
+├── docs/                      # Additional documentation (see Documentation index)
+├── SCOPING.md                 # Scope decisions and exceptions
+├── server.json                # Machine-readable server metadata
+├── capabilities.json          # Generated tool catalogue per mode
 ├── .env.example               # Example configuration
 ├── pyproject.toml             # Project configuration
 ├── Dockerfile                 # Container image definition
 └── docker-compose.yml         # Container orchestration
 ```
+
+## Documentation index
+
+| Document | Contents |
+|---|---|
+| [SCOPING.md](SCOPING.md) | Scope decisions, credential model, exceptions with approval status |
+| [docs/architecture.md](docs/architecture.md) | Design decisions and the list of baseline deviations |
+| [docs/INTERNAL_ARCHITECTURE.md](docs/INTERNAL_ARCHITECTURE.md) | Component and request-flow walk-through |
+| [docs/adr/](docs/adr/) | ADRs 0002 to 0004 |
+| [docs/surface-baseline.md](docs/surface-baseline.md) | Served-surface size per tool mode |
+| [server.json](server.json), [capabilities.json](capabilities.json) | Machine-readable metadata; regenerate the catalogue with `uv run python scripts/gen_capabilities.py` |
 
 ## API Reference
 

@@ -1,0 +1,1176 @@
+{
+  "version": "2.19.0",
+  "domain": "fortianalyzer",
+  "capabilities": [
+    {
+      "id": "fortianalyzer.alerts.acknowledge",
+      "description": "Acknowledge one or more alerts.",
+      "mcpPrimitive": "tool",
+      "toolName": "acknowledge_alerts",
+      "type": "write",
+      "annotations": {
+        "destructive": false,
+        "idempotent": true
+      },
+      "modes": [
+        "full"
+      ]
+    },
+    {
+      "id": "fortianalyzer.ioc-events.acknowledge",
+      "description": "Acknowledge IOC events.",
+      "mcpPrimitive": "tool",
+      "toolName": "acknowledge_ioc_events",
+      "type": "write",
+      "annotations": {
+        "destructive": false,
+        "idempotent": true
+      },
+      "modes": [
+        "full"
+      ]
+    },
+    {
+      "id": "fortianalyzer.alert-comment.add",
+      "description": "Add a comment to an alert.",
+      "mcpPrimitive": "tool",
+      "toolName": "add_alert_comment",
+      "type": "write",
+      "annotations": {
+        "destructive": false,
+        "idempotent": false
+      },
+      "modes": [
+        "full"
+      ]
+    },
+    {
+      "id": "fortianalyzer.device.add",
+      "description": "Add a new device to FortiAnalyzer.",
+      "mcpPrimitive": "tool",
+      "toolName": "add_device",
+      "type": "write",
+      "annotations": {
+        "destructive": false,
+        "idempotent": false
+      },
+      "modes": [
+        "full"
+      ]
+    },
+    {
+      "id": "fortianalyzer.devices-bulk.add",
+      "description": "Add multiple devices to FortiAnalyzer in bulk.",
+      "mcpPrimitive": "tool",
+      "toolName": "add_devices_bulk",
+      "type": "write",
+      "annotations": {
+        "destructive": false,
+        "idempotent": false
+      },
+      "modes": [
+        "full"
+      ]
+    },
+    {
+      "id": "fortianalyzer.policy-traffic.analyze",
+      "description": "Break down what traffic each firewall policy actually carried.",
+      "mcpPrimitive": "tool",
+      "toolName": "analyze_policy_traffic",
+      "type": "read",
+      "annotations": {
+        "readOnly": true,
+        "idempotent": true
+      },
+      "modes": [
+        "full"
+      ]
+    },
+    {
+      "id": "fortianalyzer.log-search.cancel",
+      "description": "Release a pagination handle (and the FAZ task if still alive).",
+      "mcpPrimitive": "tool",
+      "toolName": "cancel_log_search",
+      "type": "write",
+      "annotations": {
+        "destructive": true,
+        "idempotent": true
+      },
+      "modes": [
+        "full"
+      ]
+    },
+    {
+      "id": "fortianalyzer.incident.create",
+      "description": "Create a new security incident.",
+      "mcpPrimitive": "tool",
+      "toolName": "create_incident",
+      "type": "write",
+      "annotations": {
+        "destructive": false,
+        "idempotent": false
+      },
+      "modes": [
+        "full"
+      ]
+    },
+    {
+      "id": "fortianalyzer.device.delete",
+      "description": "Delete a device from FortiAnalyzer.",
+      "mcpPrimitive": "tool",
+      "toolName": "delete_device",
+      "type": "write",
+      "annotations": {
+        "destructive": true,
+        "idempotent": true
+      },
+      "modes": [
+        "full"
+      ]
+    },
+    {
+      "id": "fortianalyzer.devices-bulk.delete",
+      "description": "Delete multiple devices from FortiAnalyzer in bulk.",
+      "mcpPrimitive": "tool",
+      "toolName": "delete_devices_bulk",
+      "type": "write",
+      "annotations": {
+        "destructive": true,
+        "idempotent": true
+      },
+      "modes": [
+        "full"
+      ]
+    },
+    {
+      "id": "fortianalyzer.pcap-by-url.download",
+      "description": "Download PCAP file using a pcapurl from search results.",
+      "mcpPrimitive": "tool",
+      "toolName": "download_pcap_by_url",
+      "type": "read",
+      "annotations": {
+        "readOnly": true,
+        "idempotent": true
+      },
+      "modes": [
+        "full"
+      ]
+    },
+    {
+      "id": "fortianalyzer.advanced-tool.execute",
+      "description": "Execute a FortiAnalyzer operation dynamically by tool name.",
+      "mcpPrimitive": "tool",
+      "toolName": "execute_advanced_tool",
+      "type": "write",
+      "annotations": {
+        "destructive": true,
+        "idempotent": false
+      },
+      "modes": [
+        "dynamic"
+      ]
+    },
+    {
+      "id": "fortianalyzer.describe.faz",
+      "description": "Exact input contract of one operation, and whether it reads or writes.",
+      "mcpPrimitive": "tool",
+      "toolName": "faz_describe",
+      "type": "read",
+      "annotations": {
+        "readOnly": true,
+        "idempotent": true
+      },
+      "modes": [
+        "dispatch"
+      ]
+    },
+    {
+      "id": "fortianalyzer.guide.faz",
+      "description": "Usage playbooks: tid families, filter grammar, log search, time ranges, result shaping.",
+      "mcpPrimitive": "tool",
+      "toolName": "faz_guide",
+      "type": "read",
+      "annotations": {
+        "readOnly": true,
+        "idempotent": true
+      },
+      "modes": [
+        "full",
+        "dynamic",
+        "dispatch"
+      ]
+    },
+    {
+      "id": "fortianalyzer.read.faz",
+      "description": "Run a read operation. Refuses an operation that changes FortiAnalyzer.",
+      "mcpPrimitive": "tool",
+      "toolName": "faz_read",
+      "type": "read",
+      "annotations": {
+        "readOnly": true,
+        "idempotent": true
+      },
+      "modes": [
+        "dispatch"
+      ]
+    },
+    {
+      "id": "fortianalyzer.search.faz",
+      "description": "Find FortiAnalyzer operations by intent: ranked, never empty.",
+      "mcpPrimitive": "tool",
+      "toolName": "faz_search",
+      "type": "read",
+      "annotations": {
+        "readOnly": true,
+        "idempotent": true
+      },
+      "modes": [
+        "dispatch"
+      ]
+    },
+    {
+      "id": "fortianalyzer.write.faz",
+      "description": "Run a write operation under the write policy. Refuses a read operation.",
+      "mcpPrimitive": "tool",
+      "toolName": "faz_write",
+      "type": "write",
+      "annotations": {
+        "destructive": true,
+        "idempotent": false
+      },
+      "modes": [
+        "dispatch"
+      ]
+    },
+    {
+      "id": "fortianalyzer.fortiview.fetch",
+      "description": "Fetch FortiView query results by TID.",
+      "mcpPrimitive": "tool",
+      "toolName": "fetch_fortiview",
+      "type": "read",
+      "annotations": {
+        "readOnly": true,
+        "idempotent": true
+      },
+      "modes": [
+        "full"
+      ]
+    },
+    {
+      "id": "fortianalyzer.more-logs.fetch",
+      "description": "Fetch another page of a previous query_logs search using its handle.",
+      "mcpPrimitive": "tool",
+      "toolName": "fetch_more_logs",
+      "type": "read",
+      "annotations": {
+        "readOnly": true,
+        "idempotent": true
+      },
+      "modes": [
+        "full"
+      ]
+    },
+    {
+      "id": "fortianalyzer.report.fetch",
+      "description": "Fetch report status and progress by TID.",
+      "mcpPrimitive": "tool",
+      "toolName": "fetch_report",
+      "type": "read",
+      "annotations": {
+        "readOnly": true,
+        "idempotent": true
+      },
+      "modes": [
+        "full"
+      ]
+    },
+    {
+      "id": "fortianalyzer.fortianalyzer-tool.find",
+      "description": "Discover FortiAnalyzer tools by operation name/keywords.",
+      "mcpPrimitive": "tool",
+      "toolName": "find_fortianalyzer_tool",
+      "type": "read",
+      "annotations": {
+        "readOnly": true,
+        "idempotent": true
+      },
+      "modes": [
+        "dynamic"
+      ]
+    },
+    {
+      "id": "fortianalyzer.adom.get",
+      "description": "Get detailed information about a specific ADOM.",
+      "mcpPrimitive": "tool",
+      "toolName": "get_adom",
+      "type": "read",
+      "annotations": {
+        "readOnly": true,
+        "idempotent": true
+      },
+      "modes": [
+        "full"
+      ]
+    },
+    {
+      "id": "fortianalyzer.alert-count.get",
+      "description": "Get count of alerts matching criteria.",
+      "mcpPrimitive": "tool",
+      "toolName": "get_alert_count",
+      "type": "read",
+      "annotations": {
+        "readOnly": true,
+        "idempotent": true
+      },
+      "modes": [
+        "full"
+      ]
+    },
+    {
+      "id": "fortianalyzer.alert-details.get",
+      "description": "Get extra details for alerts.",
+      "mcpPrimitive": "tool",
+      "toolName": "get_alert_details",
+      "type": "read",
+      "annotations": {
+        "readOnly": true,
+        "idempotent": true
+      },
+      "modes": [
+        "full"
+      ]
+    },
+    {
+      "id": "fortianalyzer.alert-handlers.get",
+      "description": "Get event alert-handler (detection-rule) definitions.",
+      "mcpPrimitive": "tool",
+      "toolName": "get_alert_handlers",
+      "type": "read",
+      "annotations": {
+        "readOnly": true,
+        "idempotent": true
+      },
+      "modes": [
+        "full"
+      ]
+    },
+    {
+      "id": "fortianalyzer.alert-incident-stats.get",
+      "description": "Get alert and incident statistics.",
+      "mcpPrimitive": "tool",
+      "toolName": "get_alert_incident_stats",
+      "type": "read",
+      "annotations": {
+        "readOnly": true,
+        "idempotent": true
+      },
+      "modes": [
+        "full"
+      ]
+    },
+    {
+      "id": "fortianalyzer.alert-logs.get",
+      "description": "Get log entries associated with alerts.",
+      "mcpPrimitive": "tool",
+      "toolName": "get_alert_logs",
+      "type": "read",
+      "annotations": {
+        "readOnly": true,
+        "idempotent": true
+      },
+      "modes": [
+        "full"
+      ]
+    },
+    {
+      "id": "fortianalyzer.alerts.get",
+      "description": "Get alert events from FortiAnalyzer.",
+      "mcpPrimitive": "tool",
+      "toolName": "get_alerts",
+      "type": "read",
+      "annotations": {
+        "readOnly": true,
+        "idempotent": true
+      },
+      "modes": [
+        "full"
+      ]
+    },
+    {
+      "id": "fortianalyzer.api-ratelimit.get",
+      "description": "Get the current API rate limiting configuration.",
+      "mcpPrimitive": "tool",
+      "toolName": "get_api_ratelimit",
+      "type": "read",
+      "annotations": {
+        "readOnly": true,
+        "idempotent": true
+      },
+      "modes": [
+        "full"
+      ]
+    },
+    {
+      "id": "fortianalyzer.device.get",
+      "description": "Get detailed information about a specific device.",
+      "mcpPrimitive": "tool",
+      "toolName": "get_device",
+      "type": "read",
+      "annotations": {
+        "readOnly": true,
+        "idempotent": true
+      },
+      "modes": [
+        "full"
+      ]
+    },
+    {
+      "id": "fortianalyzer.device-info.get",
+      "description": "Get detailed information about a specific device.",
+      "mcpPrimitive": "tool",
+      "toolName": "get_device_info",
+      "type": "read",
+      "annotations": {
+        "readOnly": true,
+        "idempotent": true
+      },
+      "modes": [
+        "full"
+      ]
+    },
+    {
+      "id": "fortianalyzer.endpoint-stats.get",
+      "description": "Get ADOM-wide UEBA endpoint (asset) count stats for a window.",
+      "mcpPrimitive": "tool",
+      "toolName": "get_endpoint_stats",
+      "type": "read",
+      "annotations": {
+        "readOnly": true,
+        "idempotent": true
+      },
+      "modes": [
+        "full"
+      ]
+    },
+    {
+      "id": "fortianalyzer.endpoint-vulnerabilities.get",
+      "description": "Get CVE/vulnerability records for UEBA endpoints.",
+      "mcpPrimitive": "tool",
+      "toolName": "get_endpoint_vulnerabilities",
+      "type": "read",
+      "annotations": {
+        "readOnly": true,
+        "idempotent": true
+      },
+      "modes": [
+        "full"
+      ]
+    },
+    {
+      "id": "fortianalyzer.endpoints.get",
+      "description": "Get UEBA endpoint (asset) records from FortiAnalyzer.",
+      "mcpPrimitive": "tool",
+      "toolName": "get_endpoints",
+      "type": "read",
+      "annotations": {
+        "readOnly": true,
+        "idempotent": true
+      },
+      "modes": [
+        "full"
+      ]
+    },
+    {
+      "id": "fortianalyzer.enduser-stats.get",
+      "description": "Get ADOM-wide UEBA end-user (identity) count stats for a window.",
+      "mcpPrimitive": "tool",
+      "toolName": "get_enduser_stats",
+      "type": "read",
+      "annotations": {
+        "readOnly": true,
+        "idempotent": true
+      },
+      "modes": [
+        "full"
+      ]
+    },
+    {
+      "id": "fortianalyzer.endusers.get",
+      "description": "Get UEBA end-user (identity) records from FortiAnalyzer.",
+      "mcpPrimitive": "tool",
+      "toolName": "get_endusers",
+      "type": "read",
+      "annotations": {
+        "readOnly": true,
+        "idempotent": true
+      },
+      "modes": [
+        "full"
+      ]
+    },
+    {
+      "id": "fortianalyzer.fortiview-data.get",
+      "description": "Get FortiView data with automatic TID handling.",
+      "mcpPrimitive": "tool",
+      "toolName": "get_fortiview_data",
+      "type": "read",
+      "annotations": {
+        "readOnly": true,
+        "idempotent": true
+      },
+      "modes": [
+        "full"
+      ]
+    },
+    {
+      "id": "fortianalyzer.ha-status.get",
+      "description": "Get FortiAnalyzer High Availability (HA) status.",
+      "mcpPrimitive": "tool",
+      "toolName": "get_ha_status",
+      "type": "read",
+      "annotations": {
+        "readOnly": true,
+        "idempotent": true
+      },
+      "modes": [
+        "full"
+      ]
+    },
+    {
+      "id": "fortianalyzer.incident.get",
+      "description": "Get a specific incident by ID.",
+      "mcpPrimitive": "tool",
+      "toolName": "get_incident",
+      "type": "read",
+      "annotations": {
+        "readOnly": true,
+        "idempotent": true
+      },
+      "modes": [
+        "full"
+      ]
+    },
+    {
+      "id": "fortianalyzer.incident-count.get",
+      "description": "Get count of incidents matching criteria.",
+      "mcpPrimitive": "tool",
+      "toolName": "get_incident_count",
+      "type": "read",
+      "annotations": {
+        "readOnly": true,
+        "idempotent": true
+      },
+      "modes": [
+        "full"
+      ]
+    },
+    {
+      "id": "fortianalyzer.incident-stats.get",
+      "description": "Get incident statistics.",
+      "mcpPrimitive": "tool",
+      "toolName": "get_incident_stats",
+      "type": "read",
+      "annotations": {
+        "readOnly": true,
+        "idempotent": true
+      },
+      "modes": [
+        "full"
+      ]
+    },
+    {
+      "id": "fortianalyzer.incidents.get",
+      "description": "Get security incidents from FortiAnalyzer.",
+      "mcpPrimitive": "tool",
+      "toolName": "get_incidents",
+      "type": "read",
+      "annotations": {
+        "readOnly": true,
+        "idempotent": true
+      },
+      "modes": [
+        "full"
+      ]
+    },
+    {
+      "id": "fortianalyzer.indicator-enrichment.get",
+      "description": "Get IOC reputation/enrichment for an indicator.",
+      "mcpPrimitive": "tool",
+      "toolName": "get_indicator_enrichment",
+      "type": "read",
+      "annotations": {
+        "readOnly": true,
+        "idempotent": true
+      },
+      "modes": [
+        "full"
+      ]
+    },
+    {
+      "id": "fortianalyzer.ioc-license-state.get",
+      "description": "Get IOC license state.",
+      "mcpPrimitive": "tool",
+      "toolName": "get_ioc_license_state",
+      "type": "read",
+      "annotations": {
+        "readOnly": true,
+        "idempotent": true
+      },
+      "modes": [
+        "full"
+      ]
+    },
+    {
+      "id": "fortianalyzer.ioc-rescan-history.get",
+      "description": "Get IOC rescan history.",
+      "mcpPrimitive": "tool",
+      "toolName": "get_ioc_rescan_history",
+      "type": "read",
+      "annotations": {
+        "readOnly": true,
+        "idempotent": true
+      },
+      "modes": [
+        "full"
+      ]
+    },
+    {
+      "id": "fortianalyzer.ioc-rescan-status.get",
+      "description": "Get IOC rescan status.",
+      "mcpPrimitive": "tool",
+      "toolName": "get_ioc_rescan_status",
+      "type": "read",
+      "annotations": {
+        "readOnly": true,
+        "idempotent": true
+      },
+      "modes": [
+        "full"
+      ]
+    },
+    {
+      "id": "fortianalyzer.linked-indicators.get",
+      "description": "Get IOC indicators linked to an alert or an incident.",
+      "mcpPrimitive": "tool",
+      "toolName": "get_linked_indicators",
+      "type": "read",
+      "annotations": {
+        "readOnly": true,
+        "idempotent": true
+      },
+      "modes": [
+        "full"
+      ]
+    },
+    {
+      "id": "fortianalyzer.log-fields.get",
+      "description": "Get available log fields for a log type -- what you can filter on.",
+      "mcpPrimitive": "tool",
+      "toolName": "get_log_fields",
+      "type": "read",
+      "annotations": {
+        "readOnly": true,
+        "idempotent": true
+      },
+      "modes": [
+        "full"
+      ]
+    },
+    {
+      "id": "fortianalyzer.log-search-progress.get",
+      "description": "Report status of a query_logs pagination handle.",
+      "mcpPrimitive": "tool",
+      "toolName": "get_log_search_progress",
+      "type": "read",
+      "annotations": {
+        "readOnly": true,
+        "idempotent": true
+      },
+      "modes": [
+        "full"
+      ]
+    },
+    {
+      "id": "fortianalyzer.log-stats.get",
+      "description": "Get log statistics for an ADOM.",
+      "mcpPrimitive": "tool",
+      "toolName": "get_log_stats",
+      "type": "read",
+      "annotations": {
+        "readOnly": true,
+        "idempotent": true
+      },
+      "modes": [
+        "full"
+      ]
+    },
+    {
+      "id": "fortianalyzer.logfiles-state.get",
+      "description": "Get log file state information.",
+      "mcpPrimitive": "tool",
+      "toolName": "get_logfiles_state",
+      "type": "read",
+      "annotations": {
+        "readOnly": true,
+        "idempotent": true
+      },
+      "modes": [
+        "full"
+      ]
+    },
+    {
+      "id": "fortianalyzer.pcap-by-session.get",
+      "description": "Download PCAP file for a specific session ID.",
+      "mcpPrimitive": "tool",
+      "toolName": "get_pcap_by_session",
+      "type": "read",
+      "annotations": {
+        "readOnly": true,
+        "idempotent": true
+      },
+      "modes": [
+        "full"
+      ]
+    },
+    {
+      "id": "fortianalyzer.pcap-file.get",
+      "description": "Get PCAP file associated with a log entry.",
+      "mcpPrimitive": "tool",
+      "toolName": "get_pcap_file",
+      "type": "read",
+      "annotations": {
+        "readOnly": true,
+        "idempotent": true
+      },
+      "modes": [
+        "full"
+      ]
+    },
+    {
+      "id": "fortianalyzer.report-data.get",
+      "description": "Download completed report data.",
+      "mcpPrimitive": "tool",
+      "toolName": "get_report_data",
+      "type": "read",
+      "annotations": {
+        "readOnly": true,
+        "idempotent": true
+      },
+      "modes": [
+        "full"
+      ]
+    },
+    {
+      "id": "fortianalyzer.report-history.get",
+      "description": "Get report history - list of generated reports.",
+      "mcpPrimitive": "tool",
+      "toolName": "get_report_history",
+      "type": "read",
+      "annotations": {
+        "readOnly": true,
+        "idempotent": true
+      },
+      "modes": [
+        "full"
+      ]
+    },
+    {
+      "id": "fortianalyzer.running-reports.get",
+      "description": "Get currently running reports.",
+      "mcpPrimitive": "tool",
+      "toolName": "get_running_reports",
+      "type": "read",
+      "annotations": {
+        "readOnly": true,
+        "idempotent": true
+      },
+      "modes": [
+        "full"
+      ]
+    },
+    {
+      "id": "fortianalyzer.system-status.get",
+      "description": "Get FortiAnalyzer system status and version information.",
+      "mcpPrimitive": "tool",
+      "toolName": "get_system_status",
+      "type": "read",
+      "annotations": {
+        "readOnly": true,
+        "idempotent": true
+      },
+      "modes": [
+        "full"
+      ]
+    },
+    {
+      "id": "fortianalyzer.task.get",
+      "description": "Get detailed status of a specific task.",
+      "mcpPrimitive": "tool",
+      "toolName": "get_task",
+      "type": "read",
+      "annotations": {
+        "readOnly": true,
+        "idempotent": true
+      },
+      "modes": [
+        "full"
+      ]
+    },
+    {
+      "id": "fortianalyzer.adoms.list",
+      "description": "List all Administrative Domains (ADOMs) in FortiAnalyzer.",
+      "mcpPrimitive": "tool",
+      "toolName": "list_adoms",
+      "type": "read",
+      "annotations": {
+        "readOnly": true,
+        "idempotent": true
+      },
+      "modes": [
+        "full"
+      ]
+    },
+    {
+      "id": "fortianalyzer.available-pcaps.list",
+      "description": "List IPS events that have PCAP files available.",
+      "mcpPrimitive": "tool",
+      "toolName": "list_available_pcaps",
+      "type": "read",
+      "annotations": {
+        "readOnly": true,
+        "idempotent": true
+      },
+      "modes": [
+        "full"
+      ]
+    },
+    {
+      "id": "fortianalyzer.device-groups.list",
+      "description": "List all device groups in an ADOM.",
+      "mcpPrimitive": "tool",
+      "toolName": "list_device_groups",
+      "type": "read",
+      "annotations": {
+        "readOnly": true,
+        "idempotent": true
+      },
+      "modes": [
+        "full"
+      ]
+    },
+    {
+      "id": "fortianalyzer.device-vdoms.list",
+      "description": "List VDOMs for a specific device.",
+      "mcpPrimitive": "tool",
+      "toolName": "list_device_vdoms",
+      "type": "read",
+      "annotations": {
+        "readOnly": true,
+        "idempotent": true
+      },
+      "modes": [
+        "full"
+      ]
+    },
+    {
+      "id": "fortianalyzer.devices.list",
+      "description": "List all devices registered in an ADOM.",
+      "mcpPrimitive": "tool",
+      "toolName": "list_devices",
+      "type": "read",
+      "annotations": {
+        "readOnly": true,
+        "idempotent": true
+      },
+      "modes": [
+        "full"
+      ]
+    },
+    {
+      "id": "fortianalyzer.fortianalyzer-categories.list",
+      "description": "List FortiAnalyzer operation categories.",
+      "mcpPrimitive": "tool",
+      "toolName": "list_fortianalyzer_categories",
+      "type": "read",
+      "annotations": {
+        "readOnly": true,
+        "idempotent": true
+      },
+      "modes": [
+        "dynamic"
+      ]
+    },
+    {
+      "id": "fortianalyzer.report-layouts.list",
+      "description": "List available report layouts in FortiAnalyzer.",
+      "mcpPrimitive": "tool",
+      "toolName": "list_report_layouts",
+      "type": "read",
+      "annotations": {
+        "readOnly": true,
+        "idempotent": true
+      },
+      "modes": [
+        "full"
+      ]
+    },
+    {
+      "id": "fortianalyzer.report-templates.list",
+      "description": "List available read-only report templates in FortiAnalyzer.",
+      "mcpPrimitive": "tool",
+      "toolName": "list_report_templates",
+      "type": "read",
+      "annotations": {
+        "readOnly": true,
+        "idempotent": true
+      },
+      "modes": [
+        "full"
+      ]
+    },
+    {
+      "id": "fortianalyzer.tasks.list",
+      "description": "List all tasks in FortiAnalyzer.",
+      "mcpPrimitive": "tool",
+      "toolName": "list_tasks",
+      "type": "read",
+      "annotations": {
+        "readOnly": true,
+        "idempotent": true
+      },
+      "modes": [
+        "full"
+      ]
+    },
+    {
+      "id": "fortianalyzer.logs.query",
+      "description": "Query logs from FortiAnalyzer log database.",
+      "mcpPrimitive": "tool",
+      "toolName": "query_logs",
+      "type": "read",
+      "annotations": {
+        "readOnly": true,
+        "idempotent": true
+      },
+      "modes": [
+        "full"
+      ]
+    },
+    {
+      "id": "fortianalyzer.and-wait-ioc-rescan.run",
+      "description": "Run IOC rescan and wait for completion.",
+      "mcpPrimitive": "tool",
+      "toolName": "run_and_wait_ioc_rescan",
+      "type": "write",
+      "annotations": {
+        "destructive": false,
+        "idempotent": false
+      },
+      "modes": [
+        "full"
+      ]
+    },
+    {
+      "id": "fortianalyzer.and-wait-report.run",
+      "description": "Run a report and wait for completion.",
+      "mcpPrimitive": "tool",
+      "toolName": "run_and_wait_report",
+      "type": "read",
+      "annotations": {
+        "readOnly": true,
+        "idempotent": true
+      },
+      "modes": [
+        "full"
+      ]
+    },
+    {
+      "id": "fortianalyzer.fortiview.run",
+      "description": "Start a FortiView analytics query.",
+      "mcpPrimitive": "tool",
+      "toolName": "run_fortiview",
+      "type": "read",
+      "annotations": {
+        "readOnly": true,
+        "idempotent": true
+      },
+      "modes": [
+        "full"
+      ]
+    },
+    {
+      "id": "fortianalyzer.ioc-rescan.run",
+      "description": "Start an IOC rescan.",
+      "mcpPrimitive": "tool",
+      "toolName": "run_ioc_rescan",
+      "type": "write",
+      "annotations": {
+        "destructive": false,
+        "idempotent": false
+      },
+      "modes": [
+        "full"
+      ]
+    },
+    {
+      "id": "fortianalyzer.report.run",
+      "description": "Run a report in FortiAnalyzer.",
+      "mcpPrimitive": "tool",
+      "toolName": "run_report",
+      "type": "read",
+      "annotations": {
+        "readOnly": true,
+        "idempotent": true
+      },
+      "modes": [
+        "full"
+      ]
+    },
+    {
+      "id": "fortianalyzer.report.save",
+      "description": "Download, extract, and save a completed report to disk.",
+      "mcpPrimitive": "tool",
+      "toolName": "save_report",
+      "type": "read",
+      "annotations": {
+        "readOnly": true,
+        "idempotent": true
+      },
+      "modes": [
+        "full"
+      ]
+    },
+    {
+      "id": "fortianalyzer.and-download-pcaps.search",
+      "description": "Search for IPS events and download all matching PCAPs.",
+      "mcpPrimitive": "tool",
+      "toolName": "search_and_download_pcaps",
+      "type": "read",
+      "annotations": {
+        "readOnly": true,
+        "idempotent": true
+      },
+      "modes": [
+        "full"
+      ]
+    },
+    {
+      "id": "fortianalyzer.devices.search",
+      "description": "Search for devices with filters.",
+      "mcpPrimitive": "tool",
+      "toolName": "search_devices",
+      "type": "read",
+      "annotations": {
+        "readOnly": true,
+        "idempotent": true
+      },
+      "modes": [
+        "full"
+      ]
+    },
+    {
+      "id": "fortianalyzer.ips-logs.search",
+      "description": "Search IPS/attack logs with advanced filtering.",
+      "mcpPrimitive": "tool",
+      "toolName": "search_ips_logs",
+      "type": "read",
+      "annotations": {
+        "readOnly": true,
+        "idempotent": true
+      },
+      "modes": [
+        "full"
+      ]
+    },
+    {
+      "id": "fortianalyzer.log-file.search",
+      "description": "Search one device's raw log file on disk.",
+      "mcpPrimitive": "tool",
+      "toolName": "search_log_file",
+      "type": "read",
+      "annotations": {
+        "readOnly": true,
+        "idempotent": true
+      },
+      "modes": [
+        "full"
+      ]
+    },
+    {
+      "id": "fortianalyzer.alerts.unacknowledge",
+      "description": "Unacknowledge one or more alerts.",
+      "mcpPrimitive": "tool",
+      "toolName": "unacknowledge_alerts",
+      "type": "write",
+      "annotations": {
+        "destructive": false,
+        "idempotent": true
+      },
+      "modes": [
+        "full"
+      ]
+    },
+    {
+      "id": "fortianalyzer.api-ratelimit.update",
+      "description": "Update the API rate limiting configuration.",
+      "mcpPrimitive": "tool",
+      "toolName": "update_api_ratelimit",
+      "type": "write",
+      "annotations": {
+        "destructive": true,
+        "idempotent": true
+      },
+      "modes": [
+        "full"
+      ]
+    },
+    {
+      "id": "fortianalyzer.incident.update",
+      "description": "Update an existing incident.",
+      "mcpPrimitive": "tool",
+      "toolName": "update_incident",
+      "type": "write",
+      "annotations": {
+        "destructive": true,
+        "idempotent": true
+      },
+      "modes": [
+        "full"
+      ]
+    },
+    {
+      "id": "fortianalyzer.for-task.wait",
+      "description": "Wait for a task to complete.",
+      "mcpPrimitive": "tool",
+      "toolName": "wait_for_task",
+      "type": "read",
+      "annotations": {
+        "readOnly": true,
+        "idempotent": true
+      },
+      "modes": [
+        "full"
+      ]
+    }
+  ],
+  "genericCapabilityLayer": {
+    "enabled": true,
+    "optIn": true,
+    "modes": {
+      "dynamic": [
+        "faz_guide",
+        "find_fortianalyzer_tool",
+        "execute_advanced_tool",
+        "list_fortianalyzer_categories"
+      ],
+      "dispatch": [
+        "faz_guide",
+        "faz_search",
+        "faz_describe",
+        "faz_read",
+        "faz_write"
+      ]
+    }
+  },
+  "schemas": {}
+}
