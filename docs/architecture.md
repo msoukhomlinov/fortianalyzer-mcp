@@ -62,6 +62,13 @@ masking. A nested tool call runs bare. Over `FAZ_MAX_RESULT_BYTES` (default 5242
 `RESULT_TOO_LARGE` and no payload; a write that the policy let through (`write_policy.enforce` marks it just before the
 call) returns a success marker with `result_omitted: true`, never an error.
 
+### Audit log (#11)
+`audit.py` wraps `mcp.tool` as the outermost layer (installed first, before the result cap), so one wrapper audits every
+registered tool in every mode once per outermost call; nested calls and fan-out children find the call's record open and
+run bare. The write policy, ADOM scope, `run_skill`, `_run_operation` and the fan-out hook add to that record. Output is
+a size-bounded JSONL sink written off the event loop; nothing is installed unless `FAZ_AUDIT_LOG` is set, so off is
+byte-identical. Fields, the argument allowlist and failure policy: `audit.md`.
+
 ### Guide and skills (#3, PR 9)
 The server instructions are about 1.9 KB and carry the hard rules in the first 512 characters. Long guidance (tid
 families, filter grammar, projection, time ranges) is served by `fortianalyzer_guide` as static text: no argument lists skills,

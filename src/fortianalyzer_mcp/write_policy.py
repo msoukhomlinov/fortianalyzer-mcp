@@ -36,6 +36,7 @@ from typing import Annotated, Any
 from pydantic import BaseModel, Field
 from pydantic_core import to_jsonable_python
 
+from fortianalyzer_mcp import audit
 from fortianalyzer_mcp.naming import PREFIX, public_name
 from fortianalyzer_mcp.result_cap import note_write_sent
 from fortianalyzer_mcp.tool_annotations import CATEGORIES
@@ -212,6 +213,7 @@ def enforce(fn: Callable[..., Any], category: str) -> Callable[..., Any]:
     async def guarded(*args: Any, preview: bool = False, ctx: Any = None, **kwargs: Any) -> Any:
         mode, source = resolve(name, category)
         if mode == "deny":
+            audit.note_write(name, category, mode, source, "refused")
             return _denied(
                 name, "OP_NOT_ALLOWED",
                 f"{name} ({category}) is denied by {source}. Nothing was sent. "
@@ -220,9 +222,21 @@ def enforce(fn: Callable[..., Any], category: str) -> Callable[..., Any]:
             )  # fmt: skip
         shown = _preview(fn, category, mode, source, kwargs)
         if preview:
+            audit.note_write(name, category, mode, source, "preview")
             return shown
         if mode == "gate" and (refusal := await _confirm(shown, ctx)) is not None:
+            gate = "declined" if refusal["error"] == "GATE_DECLINED" else "unsupported"
+            audit.note_write(name, category, mode, source, "refused", gate)
             return refusal
+        audit.note_write(
+            name, category, mode, source, "apply", "confirmed" if mode == "gate" else None
+        )
+        if (await audit.intent(name)) is not None:
+            return _denied(
+                name, audit.UNAVAILABLE,
+                f"{name} needs its audit record written first and the audit log is not "
+                "writable. Nothing was sent. The operator controls FAZ_AUDIT_REQUIRED_FOR_WRITES.",
+            )  # fmt: skip
         note_write_sent()
         return await fn(*args, **kwargs)
 

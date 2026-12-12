@@ -819,6 +819,63 @@ class Settings(BaseSettings):
         "reported under adoms_skipped, never silently dropped.",
     )
 
+    # Per-call audit log (audit.py, docs/audit.md)
+    FAZ_AUDIT_LOG: str = Field(
+        default="",
+        description="Audit log sink: 'stderr', 'stdout' (HTTP only: stdout is the protocol "
+        "channel under stdio) or a file path. One JSON line per tool call, never arguments' "
+        "values or results. Unset (default): no audit, every output unchanged.",
+    )
+    FAZ_AUDIT_LOG_MAX_BYTES: int = Field(
+        default=10_485_760,
+        ge=4096,
+        description="Size at which an audit log file rotates.",
+    )
+    FAZ_AUDIT_LOG_BACKUPS: int = Field(
+        default=5,
+        ge=1,
+        le=100,
+        description="Rotated audit log files kept (the oldest is deleted).",
+    )
+    FAZ_AUDIT_IDENTITY_HEADER: str = Field(
+        default="",
+        description="HTTP header a gateway sets to the caller's identity; recorded in the "
+        "audit line as sent. Unset: the identity is 'unknown'.",
+    )
+    FAZ_AUDIT_REQUIRED_FOR_WRITES: bool = Field(
+        default=False,
+        description="Refuse a write (AUDIT_UNAVAILABLE) whose intent record cannot be written "
+        "before it runs. Needs FAZ_AUDIT_LOG. Off: a failing sink never stops a write.",
+    )
+
+    @field_validator("FAZ_AUDIT_LOG")
+    @classmethod
+    def _check_audit_log(cls, value: str) -> str:
+        value = value.strip()
+        if "\x00" in value:
+            raise ValueError("FAZ_AUDIT_LOG contains a NUL character")
+        if value.lower() in ("stderr", "stdout"):
+            return value.lower()
+        if value and Path(value).expanduser().is_dir():
+            raise ValueError("FAZ_AUDIT_LOG is a directory: give a file path, stderr or stdout")
+        return value
+
+    @field_validator("FAZ_AUDIT_IDENTITY_HEADER")
+    @classmethod
+    def _check_audit_header(cls, value: str) -> str:
+        value = value.strip()
+        if value and not re.fullmatch(r"[A-Za-z0-9-]{1,64}", value):
+            raise ValueError("FAZ_AUDIT_IDENTITY_HEADER is not an HTTP header name")
+        return value
+
+    @model_validator(mode="after")
+    def _check_audit_required(self) -> "Settings":
+        if self.FAZ_AUDIT_REQUIRED_FOR_WRITES and not self.FAZ_AUDIT_LOG:
+            raise ValueError("FAZ_AUDIT_REQUIRED_FOR_WRITES needs FAZ_AUDIT_LOG to be set")
+        if self.FAZ_AUDIT_LOG == "stdout" and self.MCP_SERVER_MODE == "stdio":
+            raise ValueError("FAZ_AUDIT_LOG=stdout would corrupt the stdio protocol: use stderr")
+        return self
+
     # Logging Configuration
     LOG_LEVEL: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = Field(
         default="INFO",

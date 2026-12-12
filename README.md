@@ -258,6 +258,13 @@ LOG_LEVEL=INFO  # DEBUG for troubleshooting
 # Hard cap on one tool result, bytes, after masking (default 524288; 0 = no cap)
 # FAZ_MAX_RESULT_BYTES=524288
 
+# Audit log, off by default (see "Audit log"): stderr, stdout (HTTP only) or a file path
+# FAZ_AUDIT_LOG=
+# FAZ_AUDIT_LOG_MAX_BYTES=10485760
+# FAZ_AUDIT_LOG_BACKUPS=5
+# FAZ_AUDIT_IDENTITY_HEADER=
+# FAZ_AUDIT_REQUIRED_FOR_WRITES=false
+
 # Write policy (see "Write policy" below): destructive tools are denied by default
 # FAZ_READ_ONLY=false
 # FAZ_WRITE_POLICY=destructive:allow
@@ -1156,7 +1163,7 @@ Customer data from many ADOMs then enters one model context. That is an explicit
 | `FAZ_FANOUT_ADOM_TIMEOUT` (default `300`, 10 to 3600) | Seconds per ADOM before it becomes a gap marker; its searches are cancelled. |
 | `FAZ_FANOUT_QUERY_BUDGET` (default `150`, 10 to 2000) | FortiAnalyzer calls for the whole fan-out, split evenly across the ADOMs; an ADOM that does not fit is skipped and reported, never dropped silently. |
 
-A fan-out multiplies the load on the appliance by the number of ADOMs; the defaults are conservative. Open follow-ups: an audit record per fan-out (#11; a hook exists and the result reports `audit: unavailable`), per-ADOM masking keys (one key per process today, so the same address in two customers masks to the same token), cross-ADOM breadth for `abuse_candidates`.
+A fan-out multiplies the load on the appliance by the number of ADOMs; the defaults are conservative. With `FAZ_AUDIT_LOG` set a fan-out is one parent audit record carrying the ADOM sets and the counts of child outcomes (`docs/audit.md`); without it the result reports `audit: unavailable`. Open follow-ups: per-ADOM masking keys (one key per process today, so the same address in two customers masks to the same token), cross-ADOM breadth for `abuse_candidates`.
 
 ## Tool Modes
 
@@ -1165,6 +1172,10 @@ Every tool is served as `fortianalyzer_<name>` (since 2.21.0, breaking). `faz_se
 ### Result size cap
 
 `FAZ_MAX_RESULT_BYTES` (default `524288`, 512 KiB; `0` disables the cap; negative values stop the server at start) bounds the serialised size of any single tool result in every mode: full tools, `fortianalyzer_execute_advanced_tool`, `fortianalyzer_read` / `fortianalyzer_write` and skills. The size is the UTF-8 length of the JSON text the server returns, measured after masking (masked tokens can be longer than the values they replace). Over the cap a read returns `status: "error"`, `error: "RESULT_TOO_LARGE"`, `attempted_bytes`, `cap_bytes`, a `next` hint and `narrowing` advice (shorter window, fewer fields, lower `limit` / `top_n`; advice names only parameters the tool has; for a log page the error carries its reusable log-search `tid`, and the advice is to page with `fortianalyzer_fetch_more_logs` on it; no other tid family is carried), and none of the payload. A result is never cut mid-structure. A write that was already sent returns `status: "success"`, `result_omitted: true`, `attempted_bytes` and `cap_bytes` instead of an error, so a completed write is not retried; verify it with a read. Under-cap results are unchanged. The structured copy some clients also receive is not counted.
+
+### Audit log
+
+`FAZ_AUDIT_LOG` (unset = off, and every output is unchanged) takes `stderr`, `stdout` (HTTP only) or a file path and writes one JSON line per tool call in every mode, covering tools, skills and fan-outs once per outermost call: `audit_id`, UTC time, tool, skill or operation, mode, effect, ADOM, outcome and stable error code, write-policy decision (allow, gate, deny; preview or apply), duration, result size, and a strict-allowlist argument summary (names, booleans, budget numbers, string lengths). It never logs results, filters, string values, tokens, credentials or error text. With it on, every response carries a top-level `audit_id` that matches one line of the log. Files rotate at `FAZ_AUDIT_LOG_MAX_BYTES` (10 MiB) keeping `FAZ_AUDIT_LOG_BACKUPS` (5); `FAZ_AUDIT_IDENTITY_HEADER` records a gateway's caller header; a failing sink never breaks a read, and with `FAZ_AUDIT_REQUIRED_FOR_WRITES=true` a write whose intent record cannot be written is refused (`AUDIT_UNAVAILABLE`). ADOM names are recorded in the clear (the audit trail needs the tenant): keep the file confidential. Fields, privacy rules and retention: `docs/audit.md`.
 
 **Migrating to 2.20.0 (breaking).** The default `FAZ_TOOL_MODE` is now `dispatch` (5 tools) instead of `full` (75). To keep the previous behaviour set `FAZ_TOOL_MODE=full`. The skills layer (`FAZ_SKILLS_ENABLED`) works only in `full` mode. Since #21 the skills layer also works in `dispatch` and `dynamic` (as catalogue operations).
 

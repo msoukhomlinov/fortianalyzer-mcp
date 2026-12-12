@@ -121,7 +121,7 @@ _AUDIT: Callable[[dict[str, Any]], None] | None = None
 
 
 def set_audit_hook(hook: Callable[[dict[str, Any]], None] | None) -> None:
-    """Install the audit sink (#11 is not built). ``None`` removes it."""
+    """Install the audit sink (audit.py installs its own). ``None`` removes it."""
     global _AUDIT
     _AUDIT = hook
 
@@ -253,6 +253,7 @@ async def run_fanout(skill: str, params: dict[str, Any], operation: str) -> dict
     audit: dict[str, Any] = {
         "skill": skill, "mode": None, "requested": [], "permitted": [], "refused": [],
         "succeeded": [], "failed": [], "skipped": [], "excluded_by_policy": 0, "outcome": "invalid",
+        "child_outcomes": {},
     }  # fmt: skip
     try:
         return await _run(skill, spec, params, operation, audit)
@@ -402,6 +403,9 @@ async def _run(
         row["adom"] for row in out["estate"]["adoms_failed"] if row["error_code"] == adom_scope.CODE
     ]
     audit["skipped"] = [row["adom"] for row in skipped]
+    for sec in sections.values():  # counts of codes, no data
+        key = sec["error_code"] if sec["status"] == "gap" else sec["status"]
+        audit["child_outcomes"][key] = audit["child_outcomes"].get(key, 0) + 1
     audit["outcome"] = "partial" if out["partial"] else "complete"
     out["audit"] = {"status": _emit(dict(audit))}
     return envelope
