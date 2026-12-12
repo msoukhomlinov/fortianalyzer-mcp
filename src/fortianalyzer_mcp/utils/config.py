@@ -524,7 +524,8 @@ class Settings(BaseSettings):
         description="abuse_candidates export: with masking on, leave the export text unmasked. "
         "Default false: the export carries masking tokens and instructions. True lets real "
         "addresses leave the masking boundary (they reach the model and its logs), so set it "
-        "only when the export is meant to be applied.",
+        "only when the export is meant to be applied. Also permits plaintext handoff "
+        "Markdown when investigate is called with unmasked_handoff=true.",
     )
 
     FAZ_EXPORT_NAME_PREFIX: str = Field(

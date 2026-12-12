@@ -394,6 +394,7 @@ FIELD_TYPES: dict[str, str] = {
     "pivot": TEXT,  # investigate_deep impact entities: 'srcip==<value>'
     "pivot_filter": TEXT,  # hunt sweep: same clause shape
     "entity_ref": TEXT,  # investigate_deep: caller's entity, may be a bare IP
+    "markdown": TEXT,  # investigate handoff is rebuilt from masked fields
     "export_text": TEXT,  # abuse_candidates export: addresses in prose, csv, cli, feed lines
     "export_header": TEXT,  # abuse_candidates export header lines
     "headline": TEXT,  # skill summaries; first interpolated an identifier in #89

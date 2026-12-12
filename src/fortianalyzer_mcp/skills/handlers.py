@@ -26,6 +26,7 @@ from typing import Any, Literal
 
 from fortianalyzer_mcp.naming import public_name
 from fortianalyzer_mcp.query.groups import VIEW_SORT_DEFAULTS
+from fortianalyzer_mcp.skills.handoff import Handoff, build_handoff
 from fortianalyzer_mcp.skills.models import (
     AlertEvidence,
     AlertRuleHandler,
@@ -2355,7 +2356,17 @@ def _investigation_headline(
     return "; ".join(parts)
 
 
-async def run_investigate(params: InvestigateParams) -> Investigation:
+async def run_investigate(params: InvestigateParams) -> Investigation | Handoff:
+    if params.unmasked_handoff:
+        from fortianalyzer_mcp.utils.config import get_settings
+
+        if not get_settings().FAZ_EXPORT_UNMASKED:
+            raise SkillParamError("unmasked_handoff requires FAZ_EXPORT_UNMASKED=true")
+    result = await _investigate(params)
+    return build_handoff(result, params) if params.format == "handoff" else result
+
+
+async def _investigate(params: InvestigateParams) -> Investigation:
     """One consolidated investigation view for one alert or incident.
 
     Pure composition over existing skills — no reads of its own:
@@ -3795,7 +3806,7 @@ async def run_investigate_deep(params: DeepInvestigateParams) -> DeepInvestigati
             raise SkillExecutionError(parse_err)
         impact_epids, impact_euids, impact_ip = epids, euids, ip
     else:
-        base = await run_investigate(
+        base = await _investigate(
             InvestigateParams(
                 adom=params.adom,
                 alert_id=params.alert_id,

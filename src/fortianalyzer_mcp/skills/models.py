@@ -932,6 +932,15 @@ class InvestigateParams(BaseModel):
     adom: str | None = None
     alert_id: str | None = None
     incident_id: str | None = None
+    format: Literal["investigation", "handoff"] = Field(
+        default="investigation",
+        description="Use handoff for a bounded JSON and Markdown shift note.",
+    )
+    unmasked_handoff: bool = Field(
+        default=False,
+        strict=True,
+        description="Request plaintext Markdown only. Requires format=handoff and FAZ_EXPORT_UNMASKED.",
+    )
     time_range: str = Field(
         default="7-day",
         description="Window for the summary and threat-landscape sections (and "
@@ -956,6 +965,8 @@ class InvestigateParams(BaseModel):
     def _exactly_one_subject(self) -> "InvestigateParams":
         if bool(self.alert_id) == bool(self.incident_id):
             raise ValueError('provide exactly one of "alert_id" or "incident_id"')
+        if self.unmasked_handoff and self.format != "handoff":
+            raise ValueError("unmasked_handoff requires format=handoff")
         return self
 
 

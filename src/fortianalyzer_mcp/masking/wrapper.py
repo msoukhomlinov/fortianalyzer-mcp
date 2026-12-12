@@ -1663,6 +1663,18 @@ class OutputMasker:
         """
         obj, held_export = _hold_export_text(obj)
         masked = self._mask_result(obj, resolved)
+        if isinstance(obj, dict) and obj.get("skill") == "investigate":
+            result = obj.get("result")
+            if isinstance(result, dict) and result.get("format") == "handoff":
+                from fortianalyzer_mcp.skills.handoff import render_markdown
+                from fortianalyzer_mcp.utils.config import get_settings
+
+                # Never rely on text substitution to find identifiers in formatted Markdown.
+                plain = (
+                    result.get("unmasked_handoff") is True and get_settings().FAZ_EXPORT_UNMASKED
+                )
+                note = masked["result"]
+                note["markdown"] = render_markdown(result if plain else note)
         return _restore_export_text(masked, held_export)
 
     def _mask_result(self, obj: Any, resolved: dict[str, str] | None = None) -> Any:
