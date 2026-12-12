@@ -1,5 +1,92 @@
 # FortiAnalyzer MCP Server - Security & Stability Review
 
+## IP enrichment privacy review
+
+Reviewed 2026-12-12 for #31 and #35. This section covers the provider framework and offline adapters (#32).
+The original review below remains historical. Tests in `tests/test_enrichment_gate.py`
+use synthetic responses and record every address passed to an adapter.
+
+The threat is disclosure of customer identity, query targets or credentials through
+lookup requests, error messages, audit records, shared state or returned data. Trust
+the operator, installed Python code and provider metadata. Treat caller input, files
+and provider responses as untrusted. Never register a provider from a tool argument.
+
+1. **Request destinations.** The framework has no URL, redirect handling, DNS client,
+   HTTP client or provider installation tool. Adapters receive only parsed IP objects.
+   Before adding any online adapter in #33, require fixed destinations, no redirects,
+   and tests against request forgery. RDAP requires pinned bootstrap data and an
+   HTTPS allowlist of registry authorities. No URL supplied by a caller or returned
+   in a provider response can become a destination here.
+2. **Address boundary.** `enrich` accepts at most 100 values. The shared strict parser
+   rejects zone indices, ports, paths and hostnames. The gate requires global unicast,
+   excludes special-purpose blocks including globally reachable exceptions,
+   mapped IPv6, Teredo, 6to4 and translation prefixes, and limits IPv6 to 2000::/3.
+   Both `FAZ_OWN_RANGES` and `FAZ_ABUSE_OWN_RANGES` plus all
+   `FAZ_ABUSE_CUSTOMER_RANGES` apply to every ADOM. No adapter, including a file
+   reader, gets a refused address. Boundary tests exercise both address families.
+   Recheck exceptions against the [IPv4](https://www.iana.org/assignments/iana-ipv4-special-registry/)
+   and [IPv6](https://www.iana.org/assignments/iana-ipv6-special-registry/) registries at release.
+3. **Masking.** Resolve authenticated tokens at the existing argument boundary before
+   classifying. An unopened marked token fails strict IP parsing and is never echoed.
+   Return canonical addresses under `ip` for normal output masking. Only prefix length
+   survives from range data. Reverse names, hostnames, CIDRs, links and RDAP start and
+   end addresses are discarded. Country, ASN and organisation remain visible and may
+   narrow identity. Legacy unmarked v1 address tokens are indistinguishable from raw
+   IPs. The enrich_ips skill (#34) refuses calls with masking and legacy v1 compatibility both enabled. Use current marked tokens and leave v1 compatibility off.
+4. **DNS.** No DNS lookup is implemented. A future Team Cymru adapter must be
+   explicitly enabled and allow an operator-selected resolver. Every resolver in
+   that path can see the queried address. The socket test records DNS, TCP and UDP
+   attempts with online sources disabled, in addition to the suite's #42 guard.
+5. **Keys and audit.** Online providers require `FAZ_ENRICH_<NAME>=true` in the
+   process environment. Keyed providers also need a nonempty `FAZ_ENRICH_<NAME>_KEY`.
+   No credential parameter, preview or credential-bearing URL exists. Adapter failures
+   produce fixed codes. The audit record adds only identifiers of providers actually
+   called. The failure test checks results, log records and audit output against
+   a synthetic secret. Future connectors must also suppress transport debug logs.
+6. **Retention.** The process has one bounded 4,096-entry memory cache keyed by a
+   random-secret BLAKE2 digest of ADOM, provider, version and packed address. No disk
+   cache is implemented. Successful results are reused for seven days for geo, ASN
+   and RDAP, one day for reputation, or until refresh for local lists. File adapters
+   must change `cache_version` with snapshot and freshness changes. Expired entries
+   are never served and may remain in memory until overwritten, evicted or restarted.
+7. **Untrusted responses.** Timeout defaults to 10 seconds per provider batch.
+   The projection rejects oversized result maps and malformed scalar values, strips
+   control characters, caps text at 160 characters and drops unexpected fields.
+   Treat even projected text as evidence, never instructions. Local adapters must
+   bound file sizes and rows and validate formats before returning data. Any future
+   transport must cap bytes before JSON parsing and validate its source schema.
+8. **Terms.** No feed or purchased data ships with this framework. Local adapters
+   require explicit source selection and operator-managed snapshots from fixed paths.
+   [Snapshot settings](../README.md#offline-ip-enrichment-snapshots) record source
+   URLs, terms notes, review date, attribution and freshness rules. Commercial-use restrictions
+   require operator review. No connector in #33 inherits approval from this review.
+9. **Tenant isolation and load.** Only public addresses reach adapters. They receive
+   neither ADOM names nor log records. Cache entries and hit counts are partitioned
+   by ADOM. A provider's online token bucket and UTC-day quota are shared across
+   ADOMs in the process, charged per uncached address before awaiting a lookup.
+   Exhaustion returns a marker without remaining balances or retries. This can signal
+   aggregate load. Restarts reset counters and separate processes have separate limits.
+   Operators must budget across replicas before enabling online providers.
+
+### Offline adapters and local refresh
+
+The operator controls the directory, its permissions and the source files. Do not
+place snapshots on network shares or in a directory writable by untrusted users.
+No tool accepts a file path or refresh request. The local command validates the
+entire staged file before replacement. The loaders limit each file to 512 MiB,
+five million lines and 4,096 characters per line. Indexes consume additional memory.
+A lookup timeout can return while a background loader finishes building the index.
+A per-source lock prevents duplicate concurrent builds. File indexes contain vendor
+data only. No query addresses are added to them.
+
+`tests/test_offline_providers.py` exercises size limits, invalid and overlapping
+ranges, untrusted organization text, freshness, replacement and offline import
+intervals. Vendor permissions and any future downloader require separate review.
+
+---
+
+## Historical assessment
+
 > **HISTORICAL DOCUMENT — describes the 2024-12-05 codebase.** Line references
 > and code excerpts below no longer match the current sources, and several
 > findings listed as open have since been fixed (debug-log credential exposure,

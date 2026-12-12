@@ -134,6 +134,7 @@ Every skill takes one `adom` (default `DEFAULT_ADOM`). `run_skill` checks it bef
 | `hunt` | `adom` parameter, default `DEFAULT_ADOM` | `run_skill` pre-check, then tool and client layers | none |
 | `investigate_deep` | `adom` parameter, default `DEFAULT_ADOM` | `run_skill` pre-check, then tool and client layers | none |
 | `compare_windows` | `adom` parameter, default `DEFAULT_ADOM` | `run_skill` pre-check, then tool and client layers | none |
+| `log_health` | `adom` parameter, default `DEFAULT_ADOM` | `run_skill` pre-check, then tool and client layers | none |
 | `posture_health` | `adom` parameter, default `DEFAULT_ADOM` | `run_skill` pre-check, then tool and client layers | none |
 | `posture_security` | `adom` parameter, default `DEFAULT_ADOM` | `run_skill` pre-check, then tool and client layers | none |
 | `abuse_candidates` | `adom` parameter, default `DEFAULT_ADOM` | `run_skill` pre-check, then tool and client layers | none |

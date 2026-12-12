@@ -48,6 +48,8 @@ from fortianalyzer_mcp.skills.models import (
     IncidentSummary,
     IncidentSummaryParams,
     InvestigateParams,
+    LogHealthParams,
+    LogHealthResult,
     LogSearchParams,
     LogSearchResult,
     NetworkContextParams,
@@ -277,6 +279,15 @@ SKILLS: dict[str, SkillSpec] = {
             params_model=CompareWindowsParams,
             output_model=CompareWindowsResult,
             handler=compare.run_compare_windows,
+        ),
+        SkillSpec(
+            id="log_health",
+            tier="analysis",
+            description="Silent sources: check the last log received per device in one ADOM "
+            "by device name or serial. Empty searches alone cannot establish log coverage.",
+            params_model=LogHealthParams,
+            output_model=LogHealthResult,
+            handler=posture.run_log_health,
         ),
         SkillSpec(
             id="posture_health",

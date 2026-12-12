@@ -32,8 +32,12 @@ from typing import Any
 
 from fortianalyzer_mcp.result_cap import skill_cap
 from fortianalyzer_mcp.skills.compare import Budget, Fetch
-from fortianalyzer_mcp.skills.handlers import SkillParamError
+from fortianalyzer_mcp.skills.handlers import SkillParamError, _call
 from fortianalyzer_mcp.skills.models import (
+    FeatureGap,
+    LogHealthParams,
+    LogHealthResult,
+    LogReceipt,
     PostureCheck,
     PostureHealthParams,
     PostureHealthResult,
@@ -279,12 +283,72 @@ def check_fortigate_license() -> PostureCheck:
 Q_LOGSTATS = "logview logstats"
 
 
-def _logstats_devs(stats: Any) -> list[dict[str, Any]] | None:
+def _logstats_devs(stats: Any) -> list[Any] | None:
     data = stats.get("data") if isinstance(stats, dict) else None
     devs = data.get("devs") if isinstance(data, dict) else data
-    if not isinstance(devs, list):
-        return None
-    return [d for d in devs if isinstance(d, dict) and d.get("devname")]
+    return devs if isinstance(devs, list) else None
+
+
+def _receipt_time(raw: Any) -> int | str | FeatureGap:
+    if isinstance(raw, str):
+        raw = raw.strip()
+    if (type(raw) is int and raw == 0) or raw == "0":
+        return 0
+    stamp = _coerce_anchor_dt(raw, None)
+    if stamp is None:
+        return FeatureGap(reason="Missing or unreadable last_log_time")
+    if isinstance(raw, str) and not raw.isdigit():
+        return stamp.isoformat(sep=" ")
+    return int(raw)
+
+
+async def run_log_health(params: LogHealthParams) -> LogHealthResult:
+    """Use posture's logstats shape without assuming receipt times by log type."""
+    from fortianalyzer_mcp.tools.log_tools import get_log_stats
+    from fortianalyzer_mcp.utils.validation import get_default_adom, validate_adom
+
+    try:
+        adom = validate_adom(params.adom or get_default_adom())
+    except ValueError as exc:
+        raise SkillParamError(str(exc)) from exc
+    response, _ = await _call(get_log_stats, adom=adom)
+    devices = _logstats_devs(response.get("stats")) if isinstance(response, dict) else None
+    rows = []
+    partial = False
+    for device in devices or []:
+        if not isinstance(device, dict):
+            partial = True
+            continue
+        name, serial = device.get("devname"), device.get("devid")
+        name = name.strip() if isinstance(name, str) else None
+        serial = serial.strip() if isinstance(serial, str) else None
+        if not name and not serial:
+            partial = True
+            continue
+        if (
+            params.device
+            and params.device != serial
+            and params.device.casefold() != (name or "").casefold()
+        ):
+            continue
+        rows.append(
+            LogReceipt(
+                devname=name,
+                devid=serial,
+                last_log_time=_receipt_time(device.get("last_log_time")),
+            )
+        )
+    return LogHealthResult(
+        adom=adom,
+        receipts=rows
+        or FeatureGap(
+            reason="Logstats unavailable or unreadable"
+            if devices is None
+            else "No matching device in logstats"
+        ),
+        by_logtype=FeatureGap(reason="Logstats receipt times by log type are unverified"),
+        partial=partial or not rows or any(isinstance(r.last_log_time, FeatureGap) for r in rows),
+    )
 
 
 def check_log_freshness(
@@ -307,7 +371,11 @@ def check_log_freshness(
         )
     if not names:
         return _unavailable(cid, title, "no devices in scope", th, Q_LOGSTATS)
-    raw_by_name = {str(d["devname"]): d.get("last_log_time") for d in devs}
+    raw_by_name = {
+        str(d["devname"]): d.get("last_log_time")
+        for d in devs
+        if isinstance(d, dict) and d.get("devname")
+    }
     rows: list[dict[str, Any]] = []
     for name in sorted(names):
         row: dict[str, Any] = {"devname": name}

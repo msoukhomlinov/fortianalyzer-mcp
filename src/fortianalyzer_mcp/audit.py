@@ -295,6 +295,15 @@ def note_call(
         call["adom"], call["adom_noted"] = adom_name(adom), True
 
 
+def note_provider(name: str) -> None:
+    """Only the registered provider identifier, never the lookup target."""
+    call = CALL.get()
+    if call is not None:
+        names = call.setdefault("providers", [])
+        if name not in names:
+            names.append(name)
+
+
 def note_write(
     tool: str, category: str, mode: str, source: str, phase: str, gate: str | None = None
 ) -> None:
@@ -404,6 +413,8 @@ def build(
         "params": call["params"],
         "write": call["writes"] or None,
     }
+    if call.get("providers"):
+        rec["providers"] = call["providers"]
     if phase == "intent":
         rec["outcome"] = None
         return rec

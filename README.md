@@ -237,12 +237,21 @@ LOG_LEVEL=INFO  # DEBUG for troubleshooting
 # FAZ_POSTURE_TREND_FAIL_PCT=200
 # FAZ_POSTURE_SECURITY_WINDOW_HOURS=24
 
+# Offline IP enrichment. Install operator-provided snapshots in FAZ_ENRICH_DATA_DIR first.
+# FAZ_ENRICH_DBIP=false
+# FAZ_ENRICH_DROP=false
+# FAZ_ENRICH_FEODO=false
+# FAZ_ENRICH_TOR=false
+# FAZ_ENRICH_MAXMIND=false
+# FAZ_ENRICH_IPINFO=false
+
 # abuse_candidates (ranges are comma-separated addresses or CIDRs, at most 500 each; "@/path" reads a file)
 # FAZ_ABUSE_WINDOW_HOURS=168
 # FAZ_ABUSE_MIN_DENIED=50
 # FAZ_ABUSE_PERSISTENCE_SUBWINDOWS=7
 # FAZ_ABUSE_BAND_HIGH=60
 # FAZ_ABUSE_BAND_MEDIUM=35
+# FAZ_OWN_RANGES=
 # FAZ_ABUSE_OWN_RANGES=
 # FAZ_ABUSE_CUSTOMER_RANGES=
 # FAZ_ABUSE_PARTNER_RANGES=
@@ -297,6 +306,13 @@ LOG_LEVEL=INFO  # DEBUG for troubleshooting
 # ADOM scope (see "ADOM scope" below): unset or * means no restriction
 # FAZ_ALLOWED_ADOMS=root,customer_a
 # FAZ_DENIED_ADOMS=customer_b
+
+# IP enrichment. Offline only unless an online adapter is separately enabled.
+# FAZ_ENRICH_ENABLED=true
+# FAZ_ENRICH_DATA_DIR=
+# FAZ_ENRICH_TIMEOUT=10
+# FAZ_ENRICH_PER_MINUTE=10
+# FAZ_ENRICH_DAILY_QUOTA=100
 
 # Multi-ADOM fan-out (see "Multi-ADOM fan-out" below)
 # FAZ_ALLOW_ALL_ADOMS=false
@@ -856,7 +872,10 @@ With `FAZ_SKILLS_ENABLED=true` in `full` mode, one additional tool is registered
 | `FAZ_ABUSE_PERSISTENCE_SUBWINDOWS` | `7` | The window is split into this many equal sub-windows (3-24, each at least one hour, so a short window uses fewer) to see in how many the source was denied. |
 | `FAZ_ABUSE_BAND_HIGH` | `60` | Score (0-100) from which a candidate with at least two independent signal classes is `high`. |
 | `FAZ_ABUSE_BAND_MEDIUM` | `35` | Score from which a candidate is `medium`; must be below the high value. |
-| `FAZ_ABUSE_OWN_RANGES`, `FAZ_ABUSE_CUSTOMER_RANGES`, `FAZ_ABUSE_PARTNER_RANGES` | empty | Public addresses or CIDRs that are never candidates and never exported (excluded with reason `own_range`, `customer_range`, `partner`). Each of these five range settings takes inline entries and `@/path/to/file` entries (one address or CIDR per line, `#` comments, at most 10,000 entries and 1 MiB per file, read once at start; host bits are normalised, IPv4 and IPv6). A bad line fails the start naming the setting, file and line. Per-customer lists: one file per customer, all listed in `FAZ_ABUSE_CUSTOMER_RANGES`; all of them apply to every ADOM. The issue #30 names map as `FAZ_OWN_RANGES` = `FAZ_ABUSE_OWN_RANGES`, `FAZ_PARTNER_RANGES` = `FAZ_ABUSE_PARTNER_RANGES`, `FAZ_KEEP_SOURCES` = `FAZ_ABUSE_ALLOWLIST`; the issue names are not added as aliases. |
+| `FAZ_ENRICH_ENABLED`, `FAZ_ENRICH_DATA_DIR` | `true`, empty | Permit local providers using operator-supplied files. No online lookups by default. Set the switch to `false` to disable all provider lookups. [Privacy review](docs/SECURITY_REVIEW.md#ip-enrichment-privacy-review). |
+| `FAZ_OWN_RANGES` | empty | Additional public IPs or CIDRs excluded from enrichment, including offline lookups. The gate also excludes both abuse own and customer range lists, even when this setting is empty. |
+| `FAZ_ENRICH_TIMEOUT`, `FAZ_ENRICH_PER_MINUTE`, `FAZ_ENRICH_DAILY_QUOTA` | `10`, `10`, `100` | Seconds per provider batch and limits per online provider (addresses per minute and per UTC day). No online adapter ships in the framework. |
+| `FAZ_ABUSE_OWN_RANGES`, `FAZ_ABUSE_CUSTOMER_RANGES`, `FAZ_ABUSE_PARTNER_RANGES` | empty | Public addresses or CIDRs that are never candidates and never exported (excluded with reason `own_range`, `customer_range`, `partner`). Each of these five range settings takes inline entries and `@/path/to/file` entries (one address or CIDR per line, `#` comments, at most 10,000 entries and 1 MiB per file, read once at start; host bits are normalised, IPv4 and IPv6). A bad line fails the start naming the setting, file and line. Per-customer lists: one file per customer, all listed in `FAZ_ABUSE_CUSTOMER_RANGES`; all of them apply to every ADOM. Enrichment alone combines `FAZ_OWN_RANGES` and `FAZ_ABUSE_OWN_RANGES`. Use `FAZ_ABUSE_PARTNER_RANGES` and `FAZ_ABUSE_ALLOWLIST` for the partner and keep-source lists. |
 | `FAZ_ABUSE_ALLOWLIST` | empty | Scanners to keep (external monitoring, your own vulnerability scanners): excluded with reason `allowlist`. |
 | `FAZ_EXPORT_UNMASKED` | `false` | With masking on, `true` allows plaintext `abuse_candidates` export text and permits `investigate` callers to request plaintext handoff Markdown with `unmasked_handoff=true`. Real identifiers can then reach the model and its logs. Structured fields remain masked. |
 | `FAZ_EXPORT_NAME_PREFIX` | `faz-abuse` | Prefix of `fortios_cli` object and group names (letters, digits, `-`, `_`; at most 40). |
@@ -920,6 +939,7 @@ This is **Waves 1–3** of the skills roadmap — **22 skills**. Wave 3 adds beh
 | `investigate` | analysis | no | One consolidated investigation of an alert/incident — triage + summary + indicator enrichment + asset/identity context, composed from the skills above; each section degrades independently |
 | `investigate_deep` | analysis | no | Deep reactive investigation: the `investigate` bundle plus a time-ordered backward root-cause chain (deterministic, no attribution) and a forward blast-radius — lateral log activity + affected assets per traced entity (slot-capped, windowed) |
 | `compare_windows` | analysis | yes | Before/after comparison of two windows (explicit, around a change, or the same weekday earlier) done inside FortiAnalyzer: sessions by action, deny rate, top sources/destinations/policies/countries/apps/IPS signatures, threat counts, optional alert and incident counts. Per-hour rates, exactness, a named significance test gated by `min_count`, log-coverage gaps, exact back-fill for entities cut by `top_n`, a deterministic summary and a call budget (default 40) |
+| `log_health` | analysis | no | Check the newest log per device in one ADOM, optionally by device name or serial. `last_log_time` is Unix seconds (0 means never logged), a FAZ-local timestamp, or an explicit gap. Missing records and unreadable times set `partial`. Per-log-type receipt remains unverified (#17). An empty, complete initial `fortianalyzer_query_logs` page points to receipt checks and includes the existing LogView clock anchor when available. That anchor alone cannot establish coverage for a device or log type. |
 | `posture_health` | analysis | yes | Is everything reporting and healthy? A pass/warn/fail/unknown checklist for one ADOM: device connectivity, newest log and logging gaps per device and log type, firmware below `FAZ_POSTURE_MIN_FOS`, version spread, FortiAnalyzer HA and IOC licence. Each check returns evidence, the threshold used, the query and exactness; FortiGate HA member state, FortiGate licence and FortiAnalyzer disk or quota stay `unknown` until a lab probe confirms the fields (`docs/probes/2026-12-posture-health-fields-PLAN.md`). `overall` is the worst check with unknown above pass, never pass on missing data; default budget 30 calls |
 | `posture_security` | analysis | yes | What do the logs say about exposure? Six named checks for one ADOM: accepted sessions from public sources to management ports, blocklisted destinations (skipped until #32), IPS/AV events detected but not blocked, UTM coverage (info), deny-rate and threat trend against the previous equal window (via `compare_windows`), outbound to watched countries. Pass/warn/fail/unknown/skipped with evidence, window, query, exactness and threshold; skipped and unknown are never pass; default budget 60 calls |
 | `abuse_candidates` | analysis | yes | Ranked block-list candidates from one ADOM's logs: public source IPs by denied sessions per hour, destination breadth, IPS events and severity, persistence over sub-windows and accepted sessions, each with exact counts where a filter exists, evidence, a weighted score breakdown and a high/medium/low band (high needs two independent signal classes; UDP-only single-port evidence is capped at low). Private, CGNAT, CDN, allow-listed, own and partner ranges are excluded with a reason before scoring; unavailable enrichment is listed, never assumed. Read-only; default budget 200 calls |
@@ -1012,6 +1032,29 @@ fortianalyzer_skill(skill="hunt", params={"indicator": {"value": "203.0.113.7", 
 fortianalyzer_skill(skill="hunt", params={"entity": "epid:1001"})                                  // percentile-calibrated behaviour profile
 fortianalyzer_skill(skill="hunt", params={"filter": "srcip==10.0.0.5 and dstport==4444", "ttp": "C2 beacon"})  // hypothesis hunt
 ```
+
+### Offline IP enrichment snapshots
+
+The enrichment gate classifies private, special-purpose and excluded addresses before any provider lookup. Every file source is **off by default**. To use one, set `FAZ_ENRICH_DATA_DIR` to a trusted local directory outside the repository, install the snapshots listed below and enable the corresponding setting. `FAZ_ENRICH_ENABLED=false` disables all providers. The package contains no vendor datasets and never downloads updates.
+
+The source links and review notes below come from the [project review of 2026-12-12](https://github.com/msoukhomlinov/fortianalyzer-mcp/issues/43). Recheck current terms, commercial permissions and attribution obligations before enabling a source or sharing results. Vendor approval and automated refresh are still open in [#32](https://github.com/msoukhomlinov/fortianalyzer-mcp/issues/32).
+
+| Setting | Provider and input file | Source and attribution |
+|---|---|---|
+| `FAZ_ENRICH_DBIP` | `dbip_country.csv` takes `first_ip,last_ip,country_code`. `dbip_asn.csv` takes `first_ip,last_ip,asn,organization`. Both bounds are inclusive. | [IP Geolocation by DB-IP](https://db-ip.com) · [Lite datasets](https://db-ip.com/db/lite.php) · CC BY 4.0 in the project review. |
+| `FAZ_ENRICH_DROP` | `drop.txt` combines DROP and DROPv6 CIDRs, one per line. An optional semicolon starts a trailing comment. `asn_drop.txt` takes one ASN per line and also requires enabled `dbip_asn`. | [Spamhaus DROP](https://www.spamhaus.org/blocklists/do-not-route-or-peer/) · confirm attribution under the [terms](https://www.spamhaus.org/drop/terms/). |
+| `FAZ_ENRICH_FEODO` | `feodo.txt` takes one IP per line. | [Feodo Tracker by abuse.ch](https://abuse.ch/terms-of-use/) · CC0 in the project review. |
+| `FAZ_ENRICH_TOR` | `tor.txt` takes one exit IP per line. | [Tor Project exit list](https://check.torproject.org/torbulkexitlist) · terms unverified. |
+| `FAZ_ENRICH_MAXMIND` | `maxmind_country.csv` takes `network,country_code` after joining locations locally. `maxmind_asn.csv` takes `network,asn,organization`. | This product includes GeoLite2 data created by [MaxMind](https://www.maxmind.com) when supplied by the operator. Review [GeoLite2 terms](https://www.maxmind.com/en/geolite/eula) before use or disclosure. |
+| `FAZ_ENRICH_IPINFO` | `ipinfo.csv` takes `network,asn,organization,country_code`. | [IPinfo Lite](https://ipinfo.io/lite) · resolve the conflict between CC BY-SA 4.0 and the [commercial-use terms](https://ipinfo.io/terms-of-service) with the vendor first. |
+
+Use the filename stem as the provider name. Prepare UTF-8 files in these exact formats, with no headers, compressed archives or MMDB files. CSV quoting handles commas in organization names. Each file is limited to 512 MiB and 5 million lines, with one record per line of at most 4,096 characters. Use uppercase two-letter country codes, decimal ASNs (optional `AS` prefix), and non-overlapping IPv4 or IPv6 ranges. Lines starting with `#` or `;` are comments. A missing file disables that provider with `missing_file`. Malformed rows fail the entire lookup for that provider. Other providers remain available.
+
+Preserve each publication date as the file's UTC modification time. With the destination directory and opt-in configured, stage a **local file** with `python -m fortianalyzer_mcp.enrichment.providers refresh drop /data/incoming/drop.txt`. Substitute the provider name and local path for other sources. The command validates the complete snapshot before replacing the previous file atomically. DROP and ASN-DROP each require an hour since the installed file's last metadata change. The operator remains responsible for download intervals. A concurrent refresh of the same file is refused. If a process is killed during import, check no import is running before removing the matching `.filename.refreshing` file.
+
+The next call detects the replacement. A first lookup builds a sorted interval index in memory, which may take longer than `FAZ_ENRICH_TIMEOUT` on large files. Results report `source`, `list_date` and `stale` after seven days for lists or 35 days for geography and ASN. For MaxMind, put the first superseding release date (`YYYY-MM-DD`) in `maxmind_country.newer` or `maxmind_asn.newer`. The result flags `deletion_due` after 30 days. Without a marker the server cannot determine the deadline. The operator manages updates and deletion.
+
+Missing facts mean unknown. For example, a missing ASN mapping leaves `member` absent from `asn_drop`. A list match is evidence to investigate. A country code estimates an address location and cannot identify an actor.
 
 ### How an analyst uses skills
 

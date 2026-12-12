@@ -1315,7 +1315,7 @@ async def query_logs(
             },
         )
 
-        return {
+        result = {
             "status": "success",
             "count": count,
             "total": total,
@@ -1349,6 +1349,19 @@ async def query_logs(
             "limit": limit,
             "warnings": warnings,
         }
+        if offset == 0 and count == 0 and total_is_known and total == 0:
+            # Reuse the window probe. Nested skill calls have a fixed query budget.
+            receipt = {
+                "note": "An empty search can mean a silent source. Check log receipt for the device.",
+                "tool": "fortianalyzer_get_log_stats",
+            }
+            if time_basis_source in ("logstats", "logfiles_state"):
+                receipt["anchor_source"] = time_basis_source
+                receipt["latest_anchor"] = time_range_dict["end"]
+            if settings.FAZ_SKILLS_ENABLED:
+                receipt["skill"] = "log_health"
+            result["receipt"] = receipt
+        return result
 
     except ValidationError as e:
         return error_response(
