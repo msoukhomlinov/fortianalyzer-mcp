@@ -81,3 +81,5 @@ python3 <skill-dir>/scripts/surface_audit.py --profile tests/conformance/surface
 with `<skill-dir>` the intellectit-mcp-server-builder skill directory. The profiles run the server with `LOG_LEVEL=DEBUG`
 and `audit_line_pattern` set to `API Request:` (the DEBUG line `api/client.py` writes for every backend request), so a
 backend call during `initialize` or `tools/list` raises a `WIRE` finding; `surface_calls` is empty and the host is a dummy.
+
+The `abuse_candidates` export (#30) adds no tool and changes no served description or guide index line: the new params live in the skill schema served by `fortianalyzer_describe` (kept under its 4,096-character cap by short descriptions and by moving the name prefix to a setting) and the export paragraph is inside the `abuse-sources` guide section. No budget was raised.

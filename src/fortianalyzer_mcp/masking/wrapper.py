@@ -584,6 +584,36 @@ def _find_key(obj: dict[str, Any], name: str) -> str | None:
     return None
 
 
+def _hold_export_text(obj: Any) -> tuple[Any, str | None]:
+    """Set aside the abuse_candidates export text when the operator set FAZ_EXPORT_UNMASKED.
+
+    Only the text of ``result.export`` of that one skill, and only while the setting is on and
+    the skill itself labelled the export ``unmasked_by_setting``. Everything else is masked
+    as usual; the text is put back by ``_restore_export_text``.
+    """
+    if not isinstance(obj, dict) or obj.get("skill") != "abuse_candidates":
+        return obj, None
+    res = obj.get("result")
+    exp = res.get("export") if isinstance(res, dict) else None
+    if (
+        not isinstance(exp, dict)
+        or exp.get("masking") != "unmasked_by_setting"
+        or not isinstance(exp.get("export_text"), str)
+    ):
+        return obj, None
+    from fortianalyzer_mcp.utils.config import get_settings
+
+    if not get_settings().FAZ_EXPORT_UNMASKED:
+        return obj, None
+    return {**obj, "result": {**res, "export": {**exp, "export_text": ""}}}, exp["export_text"]
+
+
+def _restore_export_text(masked: Any, text: str | None) -> Any:
+    if text is not None and isinstance(masked, dict):
+        masked["result"]["export"]["export_text"] = text
+    return masked
+
+
 class OutputMasker:
     """Recursive result masker bound to one FPE engine."""
 
@@ -1629,6 +1659,11 @@ class OutputMasker:
         token even when no row of the result carries it. It also wins over
         the device-identity keep set (:meth:`_resolved_leaves_keep_set`).
         """
+        obj, held_export = _hold_export_text(obj)
+        masked = self._mask_result(obj, resolved)
+        return _restore_export_text(masked, held_export)
+
+    def _mask_result(self, obj: Any, resolved: dict[str, str] | None = None) -> Any:
         mapping = _TrackedMapping()
         for real, sent in (resolved or {}).items():
             mapping[real] = sent

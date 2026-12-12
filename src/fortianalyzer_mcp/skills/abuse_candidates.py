@@ -1,7 +1,7 @@
 """``abuse_candidates``: which public sources are good block-list candidates? Read-only.
 
 A ranked, evidence-backed list of public source addresses from one ADOM's logs. Nothing is
-written to any device; exporting a list is #30.
+written to any device. ``export`` renders the final candidates as text (``abuse_export``, #30).
 
 Pipeline, in order:
 
@@ -71,6 +71,7 @@ from fortianalyzer_mcp.skills.posture_security import (
 )
 from fortianalyzer_mcp.skills.posture_security import _window as _resolve_window
 from fortianalyzer_mcp.utils.comparison_windows import is_unambiguous
+from fortianalyzer_mcp.utils.ipcanon import parse_address, parse_network, safe_text
 from fortianalyzer_mcp.utils.log_clock import _instant
 from fortianalyzer_mcp.utils.log_coverage import CoverageReport, log_coverage
 from fortianalyzer_mcp.utils.responses import redact
@@ -185,7 +186,7 @@ def _unwrap(ip: Any) -> Any:
 
 def _parse(value: Any) -> Any | None:
     try:
-        return ipaddress.ip_address(str(value).strip())
+        return parse_address(value)
     except ValueError:
         return None
 
@@ -212,7 +213,7 @@ class Nets:
     """A list of addresses and CIDRs; ``hit`` says whether an address is inside one."""
 
     def __init__(self, items: list[str]) -> None:
-        self.nets = [ipaddress.ip_network(i, strict=False) for i in items]
+        self.nets = [parse_network(i) for i in items]
 
     def __len__(self) -> int:
         return len(self.nets)
@@ -274,6 +275,20 @@ class ExclusionRules:
             if hit is not None:
                 return "cdn", f"{hit.reason}: {hit.list_name or p.name}"
         return None
+
+
+def build_rules(s: Any, caller: Nets) -> ExclusionRules:
+    """The one rule set, for scoring and for export."""
+    return ExclusionRules(
+        caller,
+        Nets(s.FAZ_ABUSE_ALLOWLIST),
+        Nets(s.FAZ_ABUSE_OWN_RANGES),
+        Nets(s.FAZ_ABUSE_CUSTOMER_RANGES),
+        Nets(s.FAZ_ABUSE_PARTNER_RANGES),
+        Nets(s.FAZ_ABUSE_CDN_RANGES),
+        abuse_providers.exclusion_providers(),
+        set(),
+    )
 
 
 # --------------------------------------------------------------------- #
@@ -786,7 +801,7 @@ def _validate_exclude(items: list[str]) -> Nets:
     out = []
     for i, raw in enumerate(items):
         try:
-            out.append(str(ipaddress.ip_network(raw.strip(), strict=False)))
+            out.append(str(parse_network(raw)))
         except ValueError as exc:
             raise SkillParamError(f"exclude[{i}] is not an IP address or CIDR") from exc
     return Nets(out)
@@ -796,7 +811,7 @@ def _validate_sources(items: list[str]) -> set[str]:
     out = set()
     for i, raw in enumerate(items):
         try:
-            out.add(str(ipaddress.ip_address(raw.strip())))
+            out.add(str(parse_address(raw)))
         except ValueError as exc:
             raise SkillParamError(f"sources[{i}] is not an IP address") from exc
     return out
@@ -908,16 +923,7 @@ async def run_abuse_candidates(params: AbuseCandidatesParams) -> AbuseCandidates
     discovery["seeded_sources"] = len(seeds)
 
     # --- 3. exclusions, before any scoring and any per-candidate query ---------------
-    rules = ExclusionRules(
-        caller,
-        Nets(s.FAZ_ABUSE_ALLOWLIST),
-        Nets(s.FAZ_ABUSE_OWN_RANGES),
-        Nets(s.FAZ_ABUSE_CUSTOMER_RANGES),
-        Nets(s.FAZ_ABUSE_PARTNER_RANGES),
-        Nets(s.FAZ_ABUSE_CDN_RANGES),
-        abuse_providers.exclusion_providers(),
-        set(),
-    )
+    rules = build_rules(s, caller)
     excluded: list[AbuseExcluded] = []
     survivors: list[tuple[str, int]] = []
     for ip, hits in sorted(found, key=lambda t: (t[0] not in seeds, -t[1], t[0])):
@@ -926,7 +932,12 @@ async def run_abuse_candidates(params: AbuseCandidatesParams) -> AbuseCandidates
             survivors.append((ip, hits))
         else:
             excluded.append(
-                AbuseExcluded(srcip=ip, reason=why[0], detail=why[1], denied_rows_sampled=hits)
+                AbuseExcluded(
+                    srcip=safe_text(ip),  # an unparsable value is never echoed back
+                    reason=why[0],
+                    detail=why[1],
+                    denied_rows_sampled=hits,
+                )
             )
     if rules.failed_providers:
         warnings.append(
@@ -1130,13 +1141,33 @@ async def run_abuse_candidates(params: AbuseCandidatesParams) -> AbuseCandidates
         queries_max=params.query_budget,
         partial=False,
     )
-    _finalise(result, s.FAZ_MAX_RESULT_BYTES, warnings)
+    # An export is never cut to fit: with one requested nothing is trimmed here, and a result
+    # over FAZ_MAX_RESULT_BYTES is refused whole by the result cap (RESULT_TOO_LARGE).
+    _finalise(result, 0 if params.export != "none" else s.FAZ_MAX_RESULT_BYTES, warnings)
+    if params.export != "none":
+        from fortianalyzer_mcp.skills.abuse_export import build_export
+
+        masking = "off"
+        if s.MASKING_ENABLED:
+            masking = "unmasked_by_setting" if s.FAZ_EXPORT_UNMASKED else "masked"
+        result.export = build_export(
+            result,
+            rules,
+            fmt=params.export,
+            min_confidence=params.export_min_confidence,
+            max_entries=params.export_max_entries,
+            aggregate=params.export_aggregate,
+            prefix=s.FAZ_EXPORT_NAME_PREFIX,
+            masking=masking,
+            now=_utcnow(),
+        )
     return result
 
 
 __all__ = [
     "DENIED_ACTIONS",
     "WEIGHTS",
+    "build_rules",
     "classify_address",
     "run_abuse_candidates",
 ]

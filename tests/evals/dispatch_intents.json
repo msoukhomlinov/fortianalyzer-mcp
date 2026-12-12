@@ -610,5 +610,29 @@
   "expected": [
    "fortianalyzer_skill_auth_anomalies"
   ]
+ },
+ {
+  "intent": "export the high confidence abusive IPs as a block list for the firewall team",
+  "expected": [
+   "fortianalyzer_skill_abuse_candidates"
+  ]
+ },
+ {
+  "intent": "give me a FortiGate address group CLI snippet of the abuse candidates to review",
+  "expected": [
+   "fortianalyzer_skill_abuse_candidates"
+  ]
+ },
+ {
+  "intent": "abuse candidates as a CSV with score and confidence for change control",
+  "expected": [
+   "fortianalyzer_skill_abuse_candidates"
+  ]
+ },
+ {
+  "intent": "threat feed text file of the attacking source IPs for an external connector",
+  "expected": [
+   "fortianalyzer_skill_abuse_candidates"
+  ]
  }
 ]

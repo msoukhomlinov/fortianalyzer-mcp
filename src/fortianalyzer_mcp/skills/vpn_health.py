@@ -65,6 +65,7 @@ from fortianalyzer_mcp.skills.models import (
 from fortianalyzer_mcp.skills.posture_security import CAP_HEADROOM, _field_names, _why
 from fortianalyzer_mcp.skills.posture_security import _window as _resolve_window
 from fortianalyzer_mcp.utils.comparison_windows import Window
+from fortianalyzer_mcp.utils.ipcanon import safe_text
 from fortianalyzer_mcp.utils.log_clock import _instant
 from fortianalyzer_mcp.utils.log_coverage import MAX_QUERY_BUDGET, CoverageReport, log_coverage
 from fortianalyzer_mcp.utils.rate_tests import ALPHA, POISSON_METHOD
@@ -243,7 +244,7 @@ def classify(row: dict[str, Any], t: float, settings: Any) -> Ev:
         rekey="rekey" in text and (failure or "fail" in text),
         reason=_text(row.get("reason"))[:120] or UNKNOWN_REASON,
         user=user,
-        remip=_text(row.get("remip")) or None,
+        remip=safe_text(row.get("remip")) if _text(row.get("remip")) else None,  # never echoed raw
         ssl_fail=action in SSL_FAIL_ACTIONS,
         action=action,
         status=status,

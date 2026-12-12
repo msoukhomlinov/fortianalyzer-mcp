@@ -63,6 +63,51 @@ class _LogSafeFormatter(logging.Formatter):
         return _log_safe(super().format(record))
 
 
+#: Most entries one exclusion list may hold after files are read, and the largest file read.
+ABUSE_RANGES_MAX_ENTRIES = 10000
+ABUSE_RANGES_MAX_FILE_BYTES = 1_048_576
+
+
+def _read_range_file(setting: str, path: str) -> list[str]:
+    """Addresses and CIDRs of one exclusion file (``#`` comments, blank lines ignored).
+
+    Read once, when the settings load. Every failure names the setting, the file and the line.
+    """
+    from pathlib import Path
+
+    from fortianalyzer_mcp.utils.ipcanon import parse_network
+
+    if not path:
+        raise ValueError(f"{setting}: '@' must be followed by a file path")
+    try:
+        size = Path(path).stat().st_size
+        if size > ABUSE_RANGES_MAX_FILE_BYTES:
+            raise ValueError(
+                f"{setting}: {path} is {size} bytes, over the {ABUSE_RANGES_MAX_FILE_BYTES} limit"
+            )
+        text = Path(path).read_text(encoding="utf-8")
+    except OSError as exc:
+        raise ValueError(f"{setting}: cannot read {path}: {exc.strerror or exc}") from exc
+    except UnicodeDecodeError as exc:
+        raise ValueError(f"{setting}: {path} is not UTF-8 text") from exc
+    out: list[str] = []
+    for n, line in enumerate(text.splitlines(), 1):
+        entry = line.split("#", 1)[0].strip()
+        if not entry:
+            continue
+        try:
+            out.append(str(parse_network(entry)))
+        except ValueError as exc:
+            raise ValueError(
+                f"{setting}: {path} line {n}: {entry!r} is not an IP address or CIDR"
+            ) from exc
+        if len(out) > ABUSE_RANGES_MAX_ENTRIES:
+            raise ValueError(
+                f"{setting}: {path} holds more than {ABUSE_RANGES_MAX_ENTRIES} entries"
+            )
+    return out
+
+
 class Settings(BaseSettings):
     """Application settings loaded from environment variables."""
 
@@ -400,17 +445,17 @@ class Settings(BaseSettings):
     FAZ_ABUSE_OWN_RANGES: Annotated[list[str], NoDecode] = Field(
         default_factory=list,
         description="abuse_candidates: the MSSP's own public addresses or CIDRs, never "
-        "candidates (comma-separated, at most 500).",
+        "candidates (comma-separated, at most 500; '@/path' reads a file, one address or CIDR per line).",
     )
     FAZ_ABUSE_CUSTOMER_RANGES: Annotated[list[str], NoDecode] = Field(
         default_factory=list,
         description="abuse_candidates: customers' public addresses or CIDRs, never "
-        "candidates (comma-separated, at most 500).",
+        "candidates (comma-separated, at most 500; '@/path' reads a file, one address or CIDR per line).",
     )
     FAZ_ABUSE_PARTNER_RANGES: Annotated[list[str], NoDecode] = Field(
         default_factory=list,
         description="abuse_candidates: known partners' addresses or CIDRs, never "
-        "candidates (comma-separated, at most 500).",
+        "candidates (comma-separated, at most 500; '@/path' reads a file, one address or CIDR per line).",
     )
     FAZ_ABUSE_ALLOWLIST: Annotated[list[str], NoDecode] = Field(
         default_factory=list,
@@ -421,7 +466,7 @@ class Settings(BaseSettings):
     FAZ_ABUSE_CDN_RANGES: Annotated[list[str], NoDecode] = Field(
         default_factory=list,
         description="abuse_candidates: CDN and cloud egress addresses or CIDRs the operator "
-        "knows of, excluded as shared infrastructure (comma-separated, at most 500). An "
+        "knows of, excluded as shared infrastructure (comma-separated, at most 500; '@/path' reads a file, one address or CIDR per line). An "
         "offline provider list (#32) adds to this.",
     )
 
@@ -448,24 +493,55 @@ class Settings(BaseSettings):
     )
     @classmethod
     def _check_abuse_ranges(cls, items: list[str], info: object) -> list[str]:
-        import ipaddress
+        from fortianalyzer_mcp.utils.ipcanon import parse_network
 
         name = getattr(info, "field_name", "range list")
         if len(items) > 500:
             raise ValueError(f"{name} lists more than 500 entries")
         out: list[str] = []
         for item in items:
+            if item.startswith("@"):  # "@/path/ranges.txt": one address or CIDR per line
+                out += _read_range_file(name, item[1:].strip())
+                continue
             try:
-                out.append(str(ipaddress.ip_network(item, strict=False)))
+                out.append(str(parse_network(item)))
             except ValueError as exc:
                 raise ValueError(f"{name}: {item!r} is not an IP address or CIDR") from exc
-        return list(dict.fromkeys(out))
+        out = list(dict.fromkeys(out))
+        if len(out) > ABUSE_RANGES_MAX_ENTRIES:
+            raise ValueError(f"{name} holds more than {ABUSE_RANGES_MAX_ENTRIES} entries")
+        return out
 
     @model_validator(mode="after")
     def _check_abuse_bands(self) -> "Settings":
         if self.FAZ_ABUSE_BAND_MEDIUM >= self.FAZ_ABUSE_BAND_HIGH:
             raise ValueError("FAZ_ABUSE_BAND_MEDIUM must be less than FAZ_ABUSE_BAND_HIGH")
         return self
+
+    # abuse_candidates export (#30). Text only: nothing is ever written to a device.
+    FAZ_EXPORT_UNMASKED: bool = Field(
+        default=False,
+        description="abuse_candidates export: with masking on, leave the export text unmasked. "
+        "Default false: the export carries masking tokens and instructions. True lets real "
+        "addresses leave the masking boundary (they reach the model and its logs), so set it "
+        "only when the export is meant to be applied.",
+    )
+
+    FAZ_EXPORT_NAME_PREFIX: str = Field(
+        default="faz-abuse",
+        description="abuse_candidates fortios_cli export: prefix of the address object and "
+        "group names. Letters, digits, '-' and '_' only, at most 40 characters.",
+    )
+
+    @field_validator("FAZ_EXPORT_NAME_PREFIX")
+    @classmethod
+    def _check_export_prefix(cls, v: str) -> str:
+        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,39}", v):
+            raise ValueError(
+                "FAZ_EXPORT_NAME_PREFIX must be 1 to 40 characters: letters, digits, '-' and "
+                "'_', starting with a letter or digit"
+            )
+        return v
 
     # vpn_health skill (#44). Policy, not fact: the operator sets them.
     FAZ_VPN_WINDOW_HOURS: int = Field(
@@ -626,14 +702,14 @@ class Settings(BaseSettings):
     @field_validator("FAZ_AUTH_MGMT_RANGES")
     @classmethod
     def _check_auth_ranges(cls, items: list[str]) -> list[str]:
-        import ipaddress
+        from fortianalyzer_mcp.utils.ipcanon import parse_network
 
         if len(items) > 100:
             raise ValueError("FAZ_AUTH_MGMT_RANGES lists more than 100 entries")
         out: list[str] = []
         for item in items:
             try:
-                out.append(str(ipaddress.ip_network(item, strict=False)))
+                out.append(str(parse_network(item)))
             except ValueError as exc:
                 raise ValueError(
                     f"FAZ_AUTH_MGMT_RANGES: {item!r} is not an IP address or CIDR"

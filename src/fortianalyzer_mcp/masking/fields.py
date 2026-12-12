@@ -394,6 +394,8 @@ FIELD_TYPES: dict[str, str] = {
     "pivot": TEXT,  # investigate_deep impact entities: 'srcip==<value>'
     "pivot_filter": TEXT,  # hunt sweep: same clause shape
     "entity_ref": TEXT,  # investigate_deep: caller's entity, may be a bare IP
+    "export_text": TEXT,  # abuse_candidates export: addresses in prose, csv, cli, feed lines
+    "export_header": TEXT,  # abuse_candidates export header lines
     "headline": TEXT,  # skill summaries; first interpolated an identifier in #89
     # #80: the Security Fabric group name, promoted OUT of
     # DEVICE_IDENTITY_TYPES rather than left there. It is the org/customer

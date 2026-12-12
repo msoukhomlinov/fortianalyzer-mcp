@@ -61,7 +61,6 @@ from __future__ import annotations
 
 import asyncio
 import bisect
-import ipaddress
 import re
 from collections import Counter
 from dataclasses import dataclass, field, replace
@@ -95,6 +94,7 @@ from fortianalyzer_mcp.skills.vpn_health import (
     row_epoch,
 )
 from fortianalyzer_mcp.utils.comparison_windows import Window, build_comparison_windows
+from fortianalyzer_mcp.utils.ipcanon import parse_address, parse_network, safe_text
 from fortianalyzer_mcp.utils.log_coverage import MAX_QUERY_BUDGET
 
 SEVERITY = {"fail": 3, "warn": 2, "unknown": 1, "pass": 0}
@@ -229,7 +229,7 @@ def admin_source(row: dict[str, Any]) -> str | None:
     """``srcip``, else the address in ``ui`` (``https(192.0.2.5)``); None when neither parses."""
     for raw in (row.get("srcip"), (_UI_ADDR.search(str(row.get("ui") or "")) or [None, None])[1]):
         try:
-            return str(ipaddress.ip_address(str(raw).strip()))
+            return str(parse_address(raw))
         except ValueError:
             continue
     return None
@@ -999,7 +999,7 @@ def build_feed(
     classification is on the plaintext address; only addresses ever reach a provider."""
     by: dict[str, list[dict[str, Any]]] = {}
     for r in rows:
-        by.setdefault(r["srcip"], []).append(r)
+        by.setdefault(safe_text(r["srcip"]), []).append(r)  # never echo an unparsable value
     out = []
     for ip, rs in by.items():
         failures = sum(r["failures"] for r in rs)
@@ -1129,7 +1129,7 @@ def _check_params(params: AuthAnomaliesParams) -> Nets:
     items = []
     for i, raw in enumerate(params.management_ranges):
         try:
-            items.append(str(ipaddress.ip_network(raw.strip(), strict=False)))
+            items.append(str(parse_network(raw)))
         except ValueError as exc:
             raise SkillParamError(f"management_ranges[{i}] is not an IP address or CIDR") from exc
     return Nets(items)
