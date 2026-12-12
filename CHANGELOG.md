@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.23.0] - 2026-12-12
+
+GitHub source release. See the 2.22.0 migration instructions below if upgrading from 2.18.0.
+
 ### Docs
 
 - **Docs sweep and one lab probe runbook.** README, `.env.example`, `SCOPING.md`, `docs/architecture.md`, `docs/surface-baseline.md` and the setup and internal-architecture pages now match the code: 22 skills and the `adoms` support column, 75 tools in `full` (76 with `FAZ_SKILLS_ENABLED`), skills as catalogue operations in `dispatch` and `dynamic`, current surface bytes, search recall (0.935 on 108 intents), and every `Settings` variable (added to the README block and `.env.example`: `FORTIANALYZER_CA_BUNDLE`, `MCP_ALLOW_NO_AUTH`, `FAZ_MASKING_ACCEPT_V1_TOKENS`, `FAZ_EXPORT_*`, `FAZ_FANOUT_*`, `FAZ_ALLOW_ALL_ADOMS`). GitHub Actions is recorded as disabled (owner decision), the owner decisions on stateless preview, the refusal shape, the `pyfmg` pin, the audit-log default, per-ADOM masking keys and CI are recorded, and the remaining new deviations are listed as pending owner review. New `docs/probes/RUN-ALL-LAB-PROBES.md` consolidates the #23, #26, #44 and #38 probe plans into one read-only operator runbook, checked by `tests/test_probe_runbook.py`. No code, version or generated-file change.
