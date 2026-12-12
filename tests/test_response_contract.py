@@ -1,4 +1,4 @@
-"""Tests for the query_logs / fetch_more_logs response contract.
+"""Tests for the fortianalyzer_query_logs / fortianalyzer_fetch_more_logs response contract.
 
 Covers the fields and edges added on top of the pagination work: total_is_known,
 offset/limit/next_offset, the deterministic warnings channel, the count==0 guard,
@@ -134,7 +134,7 @@ class TestQueryLogsContractFields:
         assert "returned_limit" not in r
 
     async def test_time_basis_fields_present(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """query_logs surfaces the time-basis source and clock skew."""
+        """fortianalyzer_query_logs surfaces the time-basis source and clock skew."""
         fake = ContractFaz(page=_rows(3), total=3)
         _install(monkeypatch, fake)
 
@@ -210,7 +210,9 @@ class TestWarningsTriggers:
         r = await log_tools.query_logs(adom="root", time_range=CUSTOM_RANGE)
 
         assert r["has_more"] is True
-        assert any("analyze_policy_traffic" in w or "sample_by" in w for w in r["warnings"])
+        assert any(
+            "fortianalyzer_analyze_policy_traffic" in w or "sample_by" in w for w in r["warnings"]
+        )
 
 
 class TestErrorEnvelope:
@@ -224,7 +226,7 @@ class TestErrorEnvelope:
 
         assert r["status"] == "error"
         assert r["error"] == "invalid_time_range"
-        assert r["operation"] == "query_logs"
+        assert r["operation"] == "fortianalyzer_query_logs"
 
     async def test_generic_failure_carries_retry_count(
         self, monkeypatch: pytest.MonkeyPatch
@@ -238,7 +240,7 @@ class TestErrorEnvelope:
 
         assert r["status"] == "error"
         assert r["error"] == "faz_operation_failed"
-        assert r["operation"] == "query_logs"
+        assert r["operation"] == "fortianalyzer_query_logs"
         assert r["adom"] == "root"
         assert r["logtype"] == "traffic"
         assert r["retry_count"] == 2

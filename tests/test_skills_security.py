@@ -109,7 +109,7 @@ class TestTriageFilterSanitization:
         ):
             await handlers.run_triage(TriageParams(alert_id=malicious))
 
-        # First get_alerts call is the filter-first subject lookup.
+        # First fortianalyzer_get_alerts call is the filter-first subject lookup.
         first_filter = get_alerts.call_args_list[0].kwargs["filter"]
         # The raw breakout form must NOT appear...
         assert 'alertid=="1" or 1=="1"' not in first_filter

@@ -14,8 +14,8 @@ to strip out of free text once we know what it masks to:
    (``groupby1``/``groupby2`` are ``"<field>:<value>"``, ``grpby`` is an
    embedded JSON blob, ``target`` is a list of ``{name, value}``,
    ``devvds`` is ``"<devname>[<vdom>]"``, ``breakdowns`` is
-   ``{dimension: [{"value", "hits"}, ...]}`` from ``analyze_policy_traffic``
-   and ``query_logs(sample_by=...)``, the dimension name typing each
+   ``{dimension: [{"value", "hits"}, ...]}`` from ``fortianalyzer_analyze_policy_traffic``
+   and ``fortianalyzer_query_logs(sample_by=...)``, the dimension name typing each
    bucket's ``"value"``). Every real value masked here is recorded in a
    response-scoped raw-to-token map.
 2. **Free-text pass.** ``msg``, ``logdesc``, ``subject``, ``extrainfo``,
@@ -110,6 +110,7 @@ from fortianalyzer_mcp.masking.fpe_engine import (
     begin_v2_verification_budget,
 )
 from fortianalyzer_mcp.masking.unmask import ArgUnmasker, recording_resolved_values
+from fortianalyzer_mcp.naming import public_name
 from fortianalyzer_mcp.utils.responses import TRUNCATION_MARK
 from fortianalyzer_mcp.utils.validation import like_spelling
 
@@ -902,7 +903,7 @@ class OutputMasker:
     def _mask_breakdowns(self, value: Any, mapping: dict[str, str], keep: frozenset[str]) -> Any:
         """``{dimension: [{"value": ..., "hits": N}, ...]}`` (#98).
 
-        ``analyze_policy_traffic`` and ``query_logs(sample_by=...)`` both
+        ``fortianalyzer_analyze_policy_traffic`` and ``fortianalyzer_query_logs(sample_by=...)`` both
         return this shape. The dimension name -- the dict key one level up
         from each bucket -- decides the type of that bucket's ``"value"``,
         the same "field decides the paired value's type" rule ``groupby1``
@@ -1894,7 +1895,7 @@ class OutputMasker:
     ) -> dict[str, Any]:
         """SOAR ``value``/``type``: the IOC itself, typed by its sibling.
 
-        ``get_indicator_enrichment`` and ``get_linked_indicators`` return
+        ``fortianalyzer_get_indicator_enrichment`` and ``fortianalyzer_get_linked_indicators`` return
         the indicator under the key ``value``, which is far too generic to
         allowlist outright: the same name carries a severity band, a count
         and a config setting elsewhere in the API, and typing it globally
@@ -2532,7 +2533,7 @@ class OutputMasker:
 
 #: True while a wrapped tool call is inside its masking boundary. Tools
 #: call other registered tools through their module-level names (e.g.
-#: ``get_top_threats`` -> ``get_fortiview_data``), and those names are the
+#: ``get_top_threats`` -> ``fortianalyzer_get_fortiview_data``), and those names are the
 #: WRAPPED functions, so without a guard the inner result is masked twice:
 #: every token stops round-tripping (unmask yields another token) and a
 #: second pass over a first-pass token can fail closed into a placeholder.
@@ -2707,15 +2708,17 @@ def install_masking(mcp: Any) -> tuple[OutputMasker, ArgUnmasker]:
                         if not read_only:
                             offending = marked_arg_key(fk)
                             if offending is not None:
-                                return refuse_restore(fn.__name__, offending)
-                            return masker.mask_tool_result(await fn(*fa, **fk), fn.__name__)
+                                return refuse_restore(public_name(fn.__name__), offending)
+                            return masker.mask_tool_result(
+                                await fn(*fa, **fk), public_name(fn.__name__)
+                            )
                         with recording_resolved_values() as resolved:
                             try:
                                 real_args = unmasker.unmask_args(fk)
                             except ValidationError as refusal:
-                                return refuse_arguments(fn.__name__, refusal, resolved)
+                                return refuse_arguments(public_name(fn.__name__), refusal, resolved)
                         return masker.mask_tool_result(
-                            await fn(*fa, **real_args), fn.__name__, resolved
+                            await fn(*fa, **real_args), public_name(fn.__name__), resolved
                         )
                     finally:
                         _AT_BOUNDARY.reset(token)
@@ -2732,14 +2735,16 @@ def install_masking(mcp: Any) -> tuple[OutputMasker, ArgUnmasker]:
                     if not read_only:
                         offending = marked_arg_key(fk)
                         if offending is not None:
-                            return refuse_restore(fn.__name__, offending)
-                        return masker.mask_tool_result(fn(*fa, **fk), fn.__name__)
+                            return refuse_restore(public_name(fn.__name__), offending)
+                        return masker.mask_tool_result(fn(*fa, **fk), public_name(fn.__name__))
                     with recording_resolved_values() as resolved:
                         try:
                             real_args = unmasker.unmask_args(fk)
                         except ValidationError as refusal:
-                            return refuse_arguments(fn.__name__, refusal, resolved)
-                    return masker.mask_tool_result(fn(*fa, **real_args), fn.__name__, resolved)
+                            return refuse_arguments(public_name(fn.__name__), refusal, resolved)
+                    return masker.mask_tool_result(
+                        fn(*fa, **real_args), public_name(fn.__name__), resolved
+                    )
                 finally:
                     _AT_BOUNDARY.reset(token)
 

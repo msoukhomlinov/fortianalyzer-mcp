@@ -1,4 +1,4 @@
-"""``faz_guide`` content, delivery and evals.
+"""``fortianalyzer_guide`` content, delivery and evals.
 
 The eval file (``tests/evals/guide_evals.json``) lists, per skill, the
 questions it exists to answer and the facts a correct answer needs. The check
@@ -17,6 +17,7 @@ import pytest
 from fortianalyzer_mcp.guide import faz_guide_result, guide_text
 from fortianalyzer_mcp.guide_skills import SKILLS
 from fortianalyzer_mcp.instructions import SERVER_INSTRUCTIONS
+from fortianalyzer_mcp.naming import install_prefix
 
 EVALS = json.loads((pathlib.Path(__file__).parent / "evals" / "guide_evals.json").read_text())
 CASES = [(skill, case) for skill, cases in EVALS.items() for case in cases]
@@ -62,7 +63,7 @@ def test_guide_does_not_steer_callers_into_a_removed_workaround() -> None:
 def test_the_tool_is_registered_with_always_load_and_no_network() -> None:
     import fortianalyzer_mcp.server as server
 
-    tool = next(t for t in asyncio.run(server.mcp.list_tools()) if t.name == "faz_guide")
+    tool = next(t for t in asyncio.run(server.mcp.list_tools()) if t.name == "fortianalyzer_guide")
     assert tool.meta == {"anthropic/alwaysLoad": True}
     assert tool.annotations.open_world_hint is False
     assert tool.annotations.read_only_hint is True
@@ -77,16 +78,17 @@ def test_discovery_tools_are_always_load() -> None:
 
         def tool(self, **kwargs):
             def deco(fn):
-                self.meta[fn.__name__] = kwargs.get("meta")
+                self.meta[kwargs["name"]] = kwargs.get("meta")
                 return fn
 
             return deco
 
     rec = Recorder()
+    install_prefix(rec)
     server.register_dynamic_tools(rec)  # type: ignore[arg-type]
     assert set(rec.meta) == {
-        "find_fortianalyzer_tool",
-        "execute_advanced_tool",
-        "list_fortianalyzer_categories",
+        "fortianalyzer_find_tool",
+        "fortianalyzer_execute_advanced_tool",
+        "fortianalyzer_list_categories",
     }
     assert all(m == {"anthropic/alwaysLoad": True} for m in rec.meta.values())

@@ -1,4 +1,4 @@
-"""wait_for_task never sleeps past its timeout (#204 item 9).
+"""fortianalyzer_wait_for_task never sleeps past its timeout (#204 item 9).
 
 ``poll_interval`` is clamped at the low end only (that clamp is pinned in
 test_validation_consistency.py). With ``timeout=10, poll_interval=86400`` the

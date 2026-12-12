@@ -128,7 +128,7 @@ def _reject_substring_on_enum(vocabulary: str, field: str, op: str) -> None:
 
     ``coerce_value`` runs before the wildcards are attached, so the pattern ends
     up wrapping the *code* rather than the name the caller wrote. Measured live
-    on 7.6.6, ``list_tasks(filters=[{"field": "state", "op": "contains",
+    on 7.6.6, ``fortianalyzer_list_tasks(filters=[{"field": "state", "op": "contains",
     "value": "running"}])`` echoed ``[["state", "like", "%1%"]]`` -- and
     ``TASK_STATE_CODES`` runs 0..10, so ``%1%`` matches state 1 (running) *and*
     state 10 (unknown), while ``%0%`` matches 0 (pending) and 10.
@@ -166,7 +166,7 @@ def _reject_substring_on_integer(vocabulary: str, field: str, op: str) -> None:
         f"'{field}' as an integer, and a substring match does not text-match an "
         "integer. Use op 'eq' (or gt/gte/lt/lte) with a whole number. For a firmware "
         "version, dvmdb splits it across os_ver, mr and patch -- 7.6 is os_ver eq 7 "
-        'and mr eq 6, which search_devices\' os_version_filter="7.6" builds for you.'
+        'and mr eq 6, which fortianalyzer_search_devices\' os_version_filter="7.6" builds for you.'
     )
 
 
@@ -338,7 +338,7 @@ def compile_to_array(
     returned both devices, and two ``!=`` entries excluded nothing. Entries are
     therefore joined with ``"&&"`` -- ``[c1, "&&", c2, "&&", c3]`` returns the
     intersection, in a flat chain of any length. This is the only place the
-    join happens: ``search_devices`` and ``list_tasks`` pass their narrow
+    join happens: ``fortianalyzer_search_devices`` and ``fortianalyzer_list_tasks`` pass their narrow
     parameters in here as conditions, so those and ``filters`` always end up
     in the same chain.
 

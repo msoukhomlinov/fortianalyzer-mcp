@@ -118,7 +118,7 @@ class FAZTestRunner:
 
     async def test_list_adoms(self) -> TestResult:
         """Test: List all ADOMs."""
-        return await self.run_test("list_adoms", self.client.list_adoms())
+        return await self.run_test("fortianalyzer_list_adoms", self.client.list_adoms())
 
     async def test_get_adom_root(self) -> TestResult:
         """Test: Get root ADOM details."""
@@ -130,12 +130,14 @@ class FAZTestRunner:
 
     async def test_list_devices(self) -> TestResult:
         """Test: List devices in root ADOM."""
-        return await self.run_test("list_devices", self.client.list_devices(adom="root"))
+        return await self.run_test(
+            "fortianalyzer_list_devices", self.client.list_devices(adom="root")
+        )
 
     async def test_list_device_groups(self) -> TestResult:
         """Test: List device groups."""
         return await self.run_test(
-            "list_device_groups", self.client.list_device_groups(adom="root")
+            "fortianalyzer_list_device_groups", self.client.list_device_groups(adom="root")
         )
 
     # =========================================================================
@@ -144,7 +146,7 @@ class FAZTestRunner:
 
     async def test_list_tasks(self) -> TestResult:
         """Test: List tasks."""
-        return await self.run_test("list_tasks", self.client.list_tasks())
+        return await self.run_test("fortianalyzer_list_tasks", self.client.list_tasks())
 
     # =========================================================================
     # LogView Tests
@@ -270,7 +272,8 @@ class FAZTestRunner:
             "end": end_time.strftime("%Y-%m-%d %H:%M:%S"),
         }
         return await self.run_test(
-            "get_alerts", self.client.get_alerts(adom="root", time_range=time_range, limit=10)
+            "fortianalyzer_get_alerts",
+            self.client.get_alerts(adom="root", time_range=time_range, limit=10),
         )
 
     async def test_get_alerts_count(self) -> TestResult:
@@ -390,7 +393,8 @@ class FAZTestRunner:
             "end": end_time.strftime("%Y-%m-%d %H:%M:%S"),
         }
         return await self.run_test(
-            "get_incidents", self.client.get_incidents(adom="root", time_range=time_range, limit=10)
+            "fortianalyzer_get_incidents",
+            self.client.get_incidents(adom="root", time_range=time_range, limit=10),
         )
 
     async def test_get_incidents_count(self) -> TestResult:

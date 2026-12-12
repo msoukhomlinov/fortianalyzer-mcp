@@ -9,6 +9,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **BREAKING: every tool is renamed with the `fortianalyzer_` prefix (version 2.21.0).** All 83 tool names across the three modes change (`get_system_status` -> `fortianalyzer_get_system_status`, `faz_search` -> `fortianalyzer_search`, `find_fortianalyzer_tool` -> `fortianalyzer_find_tool`); the full table is `docs/tool-rename-map.md`. The prefix is applied in one place (`naming.install_prefix`), so no tool can be served unprefixed. `FAZ_WRITE_POLICY` accepts the new names only; an old unprefixed name fails at startup with a message naming the new one. Capability ids in `capabilities.json` are unchanged. The served surface grows by 2.3% in `full` (145,971 -> 149,303 bytes), 353 bytes in `dynamic` and 409 in `dispatch`; the budgets in `tests/conformance` are raised to match (`docs/surface-baseline.md`).
+
+### MIGRATION (2.21.0)
+
+- Rename every tool call, allow-list and client-side tool permission to the new names. In `FAZ_READ_ONLY`/`FAZ_WRITE_POLICY` rules, use for example `fortianalyzer_delete_device:allow`, not `delete_device:allow`; the category patterns (`creates`, `updates`, `destructive`) and `*` are unchanged.
+- Dispatch and dynamic mode: the `tool_name` argument of `fortianalyzer_read`, `fortianalyzer_write`, `fortianalyzer_describe` and `fortianalyzer_execute_advanced_tool` takes the new names; the old ones return an unknown-tool error.
+- Skills (`FAZ_SKILLS_ENABLED`, full mode): the dispatcher is `fortianalyzer_skill`; skill ids are unchanged.
+- Name limits: the longest served name is 42 characters.
+
+### Changed (2.20.0)
+
 - **BREAKING: `FAZ_TOOL_MODE` now defaults to `dispatch` (version 2.20.0).** A server started without `FAZ_TOOL_MODE` lists 5 tools (`faz_search`, `faz_describe`, `faz_read`, `faz_write`, `faz_guide`) instead of all 75. `full` and `dynamic` are unchanged and still selectable. `FAZ_SKILLS_ENABLED` works only in `full` mode; in `dispatch` and `dynamic` it is ignored and the server logs one startup warning naming `FAZ_TOOL_MODE=full`. The server instructions now say that tool names such as `query_logs` are operations to run through `faz_read` or `faz_write` in dispatch mode. **MIGRATION:** operators who want the previous behaviour set `FAZ_TOOL_MODE=full` (environment, `.env` or `docker-compose.yml`). Clients that call tools such as `query_logs` directly must either do that or call them through `faz_read(tool_name, parameters)`.
 
 ### Added

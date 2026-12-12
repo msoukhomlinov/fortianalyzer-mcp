@@ -23,7 +23,7 @@ logger = logging.getLogger(__name__)
 # enum. Identical on 7.6.6 and 8.0.0.
 _VALID_TIMESCALES = {"month", "hour"}
 
-# Names a get_alerts filter may use that are not keys of an alert row, so the
+# Names a fortianalyzer_get_alerts filter may use that are not keys of an alert row, so the
 # alert vocabulary in query/fields.py does not carry them. The endpoint's
 # reference lists event_value, trigger_name, count, comment and flags as
 # filter fields. srcip is in no reference and works: measured, it returns the
@@ -132,7 +132,7 @@ async def get_alerts(
         dict with alerts data and metadata
 
     Example:
-        >>> result = await get_alerts(time_range="24-hour", limit=50)
+        >>> result = await fortianalyzer_get_alerts(time_range="24-hour", limit=50)
         >>> print(f"Found {result.get('count', 0)} alerts")
     """
     try:
@@ -172,7 +172,7 @@ async def get_alerts(
         return error_response(
             error="validation_error",
             message=e,
-            operation="get_alerts",
+            operation="fortianalyzer_get_alerts",
             adom=adom,
         )
     except Exception as e:
@@ -398,7 +398,7 @@ async def get_alert_logs(
         return error_response(
             error="validation_error",
             message=e,
-            operation="get_alert_logs",
+            operation="fortianalyzer_get_alert_logs",
             adom=adom,
         )
     except Exception as e:
@@ -553,7 +553,7 @@ _VALID_HANDLER_TYPES = {"basic", "correlation", "both"}
 def _narrow_handler_list(
     handlers: list[Any], name_filter: str | None, include_rules: bool
 ) -> list[Any]:
-    """Apply get_alert_handlers' name_filter and include_rules to one list."""
+    """Apply fortianalyzer_get_alert_handlers' name_filter and include_rules to one list."""
     if name_filter:
         needle = name_filter.lower()
         handlers = [
@@ -628,9 +628,9 @@ async def get_alert_handlers(
         narrowed because its payload had an unexpected shape.
 
     Example:
-        >>> result = await get_alert_handlers(handler_type="basic")
+        >>> result = await fortianalyzer_get_alert_handlers(handler_type="basic")
         >>> print(result["data"]["basic"])
-        >>> full = await get_alert_handlers(name_filter="botnet", include_rules=True)
+        >>> full = await fortianalyzer_get_alert_handlers(name_filter="botnet", include_rules=True)
     """
     try:
         adom = validate_adom(adom or get_default_adom())

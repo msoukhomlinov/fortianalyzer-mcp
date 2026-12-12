@@ -93,7 +93,7 @@ async def get_ioc_license_state() -> dict[str, Any]:
         dict with license state information
 
     Example:
-        >>> result = await get_ioc_license_state()
+        >>> result = await fortianalyzer_get_ioc_license_state()
         >>> if result["data"]["valid"]:
         ...     print("IOC license is valid")
     """
@@ -141,7 +141,7 @@ async def acknowledge_ioc_events(
         dict with acknowledgment result
 
     Example:
-        >>> result = await acknowledge_ioc_events(
+        >>> result = await fortianalyzer_acknowledge_ioc_events(
         ...     events=[
         ...         IocEventRef(
         ...             endpoint_id="1234",
@@ -205,9 +205,9 @@ async def run_ioc_rescan(
         dict with TID for tracking rescan
 
     Example:
-        >>> result = await run_ioc_rescan(time_range="7-day")
+        >>> result = await fortianalyzer_run_ioc_rescan(time_range="7-day")
         >>> tid = result["tid"]
-        >>> # Check progress with get_ioc_rescan_status
+        >>> # Check progress with fortianalyzer_get_ioc_rescan_status
     """
     try:
         adom = validate_adom(adom or get_default_adom())
@@ -252,14 +252,14 @@ async def get_ioc_rescan_status(
     Check the progress of an IOC rescan operation.
 
     Args:
-        tid: Task ID from run_ioc_rescan
+        tid: Task ID from fortianalyzer_run_ioc_rescan
         adom: ADOM name (default: from config DEFAULT_ADOM)
 
     Returns:
         dict with rescan status
 
     Example:
-        >>> result = await get_ioc_rescan_status(tid=12345)
+        >>> result = await fortianalyzer_get_ioc_rescan_status(tid=12345)
         >>> print(f"Progress: {result['data'].get('percentage', 0)}%")
     """
     try:
@@ -299,7 +299,7 @@ async def get_ioc_rescan_history(
         dict with rescan history
 
     Example:
-        >>> result = await get_ioc_rescan_history()
+        >>> result = await fortianalyzer_get_ioc_rescan_history()
         >>> for scan in result["data"]:
         ...     print(f"{scan['time-begin']}: {scan['status']}")
     """
@@ -359,7 +359,7 @@ async def run_and_wait_ioc_rescan(
         carries its ``tid``.
 
     Example:
-        >>> result = await run_and_wait_ioc_rescan(time_range="7-day")
+        >>> result = await fortianalyzer_run_and_wait_ioc_rescan(time_range="7-day")
         >>> if result["status"] == "success":
         ...     print(f"Found {result['data'].get('hits', 0)} IOC matches")
     """
@@ -441,7 +441,7 @@ async def run_and_wait_ioc_rescan(
                 "tid": tid,
                 "message": (
                     f"{redact(str(e))}. The rescan was started as tid {tid} before this "
-                    f"error: look it up with get_ioc_rescan_status(tid={tid}) before "
+                    f"error: look it up with fortianalyzer_get_ioc_rescan_status(tid={tid}) before "
                     "starting another."
                 ),
             }

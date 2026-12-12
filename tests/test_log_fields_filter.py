@@ -1,4 +1,4 @@
-"""``get_log_fields`` name filtering.
+"""``fortianalyzer_get_log_fields`` name filtering.
 
 The tool is the one place a caller can learn what a logtype lets them filter
 on, and before this it was a raw passthrough: a live 7.6.x traffic response

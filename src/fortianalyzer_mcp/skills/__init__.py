@@ -2,7 +2,7 @@
 
 Opinionated multi-tool orchestrations that sit above the raw tools and
 return validated, structured results. Exposed through a single dispatcher
-tool (``faz_skill``) so the tool surface grows by exactly one entry no
+tool (``fortianalyzer_skill``) so the tool surface grows by exactly one entry no
 matter how many skills exist.
 
 Feature-flagged: nothing in this package is registered unless

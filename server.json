@@ -1,6 +1,6 @@
 {
   "name": "fortianalyzer-mcp",
-  "version": "2.20.0",
+  "version": "2.21.0",
   "description": "MCP server for the FortiAnalyzer JSON-RPC API, powered by the pyfmg SDK",
   "mcpProtocolBaseline": "2026-07-28",
   "transports": {

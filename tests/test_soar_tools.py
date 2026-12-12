@@ -19,11 +19,11 @@ class _FakeClient:
         self.calls: dict[str, dict[str, Any]] = {}
 
     async def get_linked_indicators(self, **kwargs: Any) -> Any:
-        self.calls["get_linked_indicators"] = kwargs
+        self.calls["fortianalyzer_get_linked_indicators"] = kwargs
         return self.payload
 
     async def get_indicator_enrichment(self, **kwargs: Any) -> Any:
-        self.calls["get_indicator_enrichment"] = kwargs
+        self.calls["fortianalyzer_get_indicator_enrichment"] = kwargs
         return self.payload
 
 
@@ -34,7 +34,7 @@ def _patch(monkeypatch: pytest.MonkeyPatch, payload: Any) -> _FakeClient:
 
 
 # --------------------------------------------------------------------- #
-# get_linked_indicators                                                 #
+# fortianalyzer_get_linked_indicators                                                 #
 # --------------------------------------------------------------------- #
 
 
@@ -44,13 +44,13 @@ class TestGetLinkedIndicators:
         result = await soar_tools.get_linked_indicators(incident_id="IN00000019")
         assert result["status"] == "success"
         assert result["data"][0]["value"] == "203.0.113.5"
-        assert fake.calls["get_linked_indicators"]["incident_id"] == "IN00000019"
+        assert fake.calls["fortianalyzer_get_linked_indicators"]["incident_id"] == "IN00000019"
 
     async def test_alert_path(self, monkeypatch: pytest.MonkeyPatch) -> None:
         fake = _patch(monkeypatch, [])
         result = await soar_tools.get_linked_indicators(alert_id="a-1")
         assert result["status"] == "success"
-        assert fake.calls["get_linked_indicators"]["alert_id"] == "a-1"
+        assert fake.calls["fortianalyzer_get_linked_indicators"]["alert_id"] == "a-1"
 
     async def test_requires_exactly_one_subject(self, monkeypatch: pytest.MonkeyPatch) -> None:
         _patch(monkeypatch, [])
@@ -61,7 +61,7 @@ class TestGetLinkedIndicators:
 
 
 # --------------------------------------------------------------------- #
-# get_indicator_enrichment                                              #
+# fortianalyzer_get_indicator_enrichment                                              #
 # --------------------------------------------------------------------- #
 
 
@@ -73,7 +73,7 @@ class TestGetIndicatorEnrichment:
         )
         assert result["status"] == "success"
         assert result["data"]["reputation"] == "Malicious"
-        sent = fake.calls["get_indicator_enrichment"]
+        sent = fake.calls["fortianalyzer_get_indicator_enrichment"]
         assert sent["indicator_value"] == "8.8.8.8"
         assert sent["indicator_type"] == "IP"
         assert sent["detail_level"] == "extended"

@@ -1,7 +1,7 @@
 """A projection must never drop a field another tool takes as input.
 
 These keys are how one tool's output becomes another tool's argument. Curating
-`sessionid` out of the traffic projection breaks `get_pcap_by_session` with no
+`sessionid` out of the traffic projection breaks `fortianalyzer_get_pcap_by_session` with no
 error that traces back to the projection -- the caller just never finds the
 field to pass. Each entry below is a real hand-off in this repo, named by the
 consumer that would break.
@@ -15,27 +15,39 @@ from fortianalyzer_mcp.query.fields import get_vocabulary
 
 #: (vocabulary, row key, the tool that consumes it).
 JOIN_KEYS = [
-    ("traffic", "sessionid", "get_pcap_by_session(session_id=...)"),
-    ("traffic", "policyid", "analyze_policy_traffic(policy_ids=[...])"),
-    ("traffic", "dstport", "analyze_policy_traffic port breakdown"),
-    ("traffic", "proto", "analyze_policy_traffic protocol breakdown"),
-    ("traffic", "service", "analyze_policy_traffic ICMP type/code decoding"),
-    ("attack", "pcapurl", "download_pcap_by_url(pcapurl=...)"),
-    ("attack", "sessionid", "search_and_download_pcaps"),
-    ("alert", "alertid", "get_alert_logs(alert_ids=[...]) / add_alert_comment"),
-    ("alert", "epid", "get_endpoint_vulnerabilities(epids=[...])"),
-    ("alert", "euid", "get_endusers(euids=[...])"),
-    ("incident", "alertid", "get_alert_logs(alert_ids=[...])"),
-    ("incident", "epid", "get_endpoint_vulnerabilities(epids=[...])"),
-    ("incident", "euid", "get_endusers(euids=[...])"),
-    ("endpoint", "epid", "get_endpoint_vulnerabilities(epids=[...])"),
-    ("endpoint", "euid", "get_endusers(euids=[...])"),
-    ("enduser", "euid", "get_endusers(euids=[...])"),
-    ("enduser", "epids", "get_endpoints(epids=[...])"),
-    ("report", "tid", "fetch_report(tid=...) / get_report_data(tid=...) / save_report(tid=...)"),
-    ("device", "sn", "query_logs(device=...) / get_device(...)"),
-    ("device", "name", "get_device(name=...) / delete_device(device=...)"),
-    ("task", "id", "get_task(task_id=...)"),
+    ("traffic", "sessionid", "fortianalyzer_get_pcap_by_session(session_id=...)"),
+    ("traffic", "policyid", "fortianalyzer_analyze_policy_traffic(policy_ids=[...])"),
+    ("traffic", "dstport", "fortianalyzer_analyze_policy_traffic port breakdown"),
+    ("traffic", "proto", "fortianalyzer_analyze_policy_traffic protocol breakdown"),
+    ("traffic", "service", "fortianalyzer_analyze_policy_traffic ICMP type/code decoding"),
+    ("attack", "pcapurl", "fortianalyzer_download_pcap_by_url(pcapurl=...)"),
+    ("attack", "sessionid", "fortianalyzer_search_and_download_pcaps"),
+    (
+        "alert",
+        "alertid",
+        "fortianalyzer_get_alert_logs(alert_ids=[...]) / fortianalyzer_add_alert_comment",
+    ),
+    ("alert", "epid", "fortianalyzer_get_endpoint_vulnerabilities(epids=[...])"),
+    ("alert", "euid", "fortianalyzer_get_endusers(euids=[...])"),
+    ("incident", "alertid", "fortianalyzer_get_alert_logs(alert_ids=[...])"),
+    ("incident", "epid", "fortianalyzer_get_endpoint_vulnerabilities(epids=[...])"),
+    ("incident", "euid", "fortianalyzer_get_endusers(euids=[...])"),
+    ("endpoint", "epid", "fortianalyzer_get_endpoint_vulnerabilities(epids=[...])"),
+    ("endpoint", "euid", "fortianalyzer_get_endusers(euids=[...])"),
+    ("enduser", "euid", "fortianalyzer_get_endusers(euids=[...])"),
+    ("enduser", "epids", "fortianalyzer_get_endpoints(epids=[...])"),
+    (
+        "report",
+        "tid",
+        "fortianalyzer_fetch_report(tid=...) / fortianalyzer_get_report_data(tid=...) / fortianalyzer_save_report(tid=...)",
+    ),
+    ("device", "sn", "fortianalyzer_query_logs(device=...) / fortianalyzer_get_device(...)"),
+    (
+        "device",
+        "name",
+        "fortianalyzer_get_device(name=...) / fortianalyzer_delete_device(device=...)",
+    ),
+    ("task", "id", "fortianalyzer_get_task(task_id=...)"),
 ]
 
 #: Vocabularies deliberately left uncurated: no verified catalogue of what the

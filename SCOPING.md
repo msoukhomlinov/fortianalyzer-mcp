@@ -17,15 +17,15 @@ behaviour and is marked pending owner review in the Exceptions table.
   server's environment, not from each request. This is not the baseline `per-request` model.
 - Tool modes (`FAZ_TOOL_MODE`):
   - `full` (opt-in): every tool, 75, about 38K tokens of schema.
-  - `dynamic`: 4 tools (`list_fortianalyzer_categories`, `find_fortianalyzer_tool`, `execute_advanced_tool`, `faz_guide`).
-  - `dispatch` (default, owner-decided): `faz_search`, `faz_describe`, `faz_read`, `faz_write`, `faz_guide`; reads and
+  - `dynamic`: 4 tools (`fortianalyzer_list_categories`, `fortianalyzer_find_tool`, `fortianalyzer_execute_advanced_tool`, `fortianalyzer_guide`).
+  - `dispatch` (default, owner-decided): `fortianalyzer_search`, `fortianalyzer_describe`, `fortianalyzer_read`, `fortianalyzer_write`, `fortianalyzer_guide`; reads and
     writes are separate tools so a client can gate on annotations.
-- Skills: `FAZ_SKILLS_ENABLED` adds the `faz_skill` dispatcher in `full` only; `dispatch` (default) and `dynamic` ignore it and log one startup warning.
+- Skills: `FAZ_SKILLS_ENABLED` adds the `fortianalyzer_skill` dispatcher in `full` only; `dispatch` (default) and `dynamic` ignore it and log one startup warning.
 - Write policy defaults (owner-decided): destructive tools deny, creates and updates allow. `FAZ_READ_ONLY=true`
   denies every write; `FAZ_WRITE_POLICY=pattern:mode,...` overrides per tool, category or `*`; `preview=true` shows a
   redacted preview without sending.
 - Masking: opt-in reversible format-preserving masking (`MASKING_ENABLED`, `FAZ_MASKING_KEY`), off by default.
-- Guide: `faz_guide` serves the long guidance (tid families, filter grammar, time ranges) as static text; the server
+- Guide: `fortianalyzer_guide` serves the long guidance (tid families, filter grammar, time ranges) as static text; the server
   instructions are about 1.9 KB.
 
 ## Decisions
@@ -49,18 +49,19 @@ item in this epic; every other row is pending owner review and is not approved.
 | Destructive operations default-deny, creates and updates default-allow | Owner choice in this epic; the server's writes are the risk, and creates and updates are routine SOC work | Max Soukhomlinov | 2026-12-12 |
 | Dispatch mode is the default `FAZ_TOOL_MODE` (2.20.0); `full` and `dynamic` stay available | Owner decided the default flips; operators wanting the old behaviour set `FAZ_TOOL_MODE=full` | Max Soukhomlinov | 2026-12-12 |
 | Environment policy (`FAZ_WRITE_POLICY`), preview and the read-only switch | Owner wanted all three in this epic | Max Soukhomlinov | 2026-12-12 |
-| `faz_guide` and trimmed server instructions | Owner wanted both in this epic | Max Soukhomlinov | 2026-12-12 |
+| `fortianalyzer_guide` and trimmed server instructions | Owner wanted both in this epic | Max Soukhomlinov | 2026-12-12 |
 | Preview/apply: stateless preview with no plan handle, ledger or hash | Preview returns the redacted call and policy; apply is the same call without `preview`. No store to keep or expire | pending owner review | 2026-12-12 |
 | Refusal shape: repo `status:"error"` with `OP_NOT_ALLOWED`, `GATE_UNSUPPORTED`, `GATE_DECLINED`, not the skill's `denied` | Kept the existing response contract so callers parse one error shape | pending owner review | 2026-12-12 |
 | Modern-protocol (2026-07-28) clients get `GATE_UNSUPPORTED`; no `input_required` flow | Gate uses form elicitation only; the SDK flow is not driven | pending owner review | 2026-12-12 |
-| `update_incident` reclassified from DESTRUCTIVE to UPDATES, so it is allowed by default | It sends only `status`, `severity` and `last_user` (no free text, nothing removed); the owner decided it is an update | Max Soukhomlinov | 2026-12-12 |
+| `fortianalyzer_update_incident` reclassified from DESTRUCTIVE to UPDATES, so it is allowed by default | It sends only `status`, `severity` and `last_user` (no free text, nothing removed); the owner decided it is an update | Max Soukhomlinov | 2026-12-12 |
 | The surface budget (tool count, bytes, descriptions, text cap) is checked locally with `uv run pytest tests/test_surface_budget.py` and the skill's `surface_audit.py` by hand; no CI job runs it | CI has minimal use in this repo; the check is the owner's to run | pending owner review | 2026-12-12 |
 | Default `FAZ_TOOL_MODE` changed from `full` (about 38K tokens) to `dispatch` | Breaking change, released as 2.20.0 with a migration note | Max Soukhomlinov | 2026-12-12 |
-| Dispatch mode ignores `FAZ_SKILLS_ENABLED` | The four meta-tools replace `faz_skill`; not reconciled | pending owner review | 2026-12-12 |
-| Dynamic mode exposes 4 tools, not the baseline minimum | `faz_guide` was added because the tid table has no other route in that mode | pending owner review | 2026-12-12 |
+| Dispatch mode ignores `FAZ_SKILLS_ENABLED` | The four meta-tools replace `fortianalyzer_skill`; not reconciled | pending owner review | 2026-12-12 |
+| Dynamic mode exposes 4 tools, not the baseline minimum | `fortianalyzer_guide` was added because the tid table has no other route in that mode | pending owner review | 2026-12-12 |
 | No LLM-based evals; deterministic tests only (dispatch recall@5 on 51 intents) | No model access in CI | pending owner review | 2026-12-12 |
 | The write gate is not tested against a real client | Only unit tests with a fake context | pending owner review | 2026-12-12 |
 | `tid` handling in dispatch relies on passthrough, with no dedicated tests | Arguments reach the tool unchanged | pending owner review | 2026-12-12 |
 | SDK pin exception: `pyfmg` is a git dependency pinned by commit, not a registry range | See Decisions | pending owner review | 2026-12-12 |
-| Credential model is server-configured, not `per-request` | One appliance per server instance; credentials come from the environment | pending owner review | 2026-12-12 |
-| `server.json` / `capabilities.json` fail `catalog_check.py` (`CREDENTIAL-MODEL`, `TOOL-PREFIX`); `gate_check.py` cannot run (no `package.json`) | The checker is TypeScript-oriented; tool names are not `fortianalyzer_`-prefixed and renaming 75 tools is a breaking change | pending owner review | 2026-12-12 |
+| Credential model is server-configured, not `per-request`; `catalog_check.py` reports `CREDENTIAL-MODEL` | One appliance per server instance; credentials come from the environment. The owner confirmed a single internal FortiAnalyzer configured via environment | Max Soukhomlinov | 2026-12-12 |
+| Tool names were not `fortianalyzer_`-prefixed (`catalog_check.py` `TOOL-PREFIX`); resolved in 2.21.0 by renaming every tool (`docs/tool-rename-map.md`). Owner decision: breaking changes acceptable in alpha | Fleet naming convention; one prefix rule applied in one place (`naming.py`) | Max Soukhomlinov | 2026-12-12 |
+| `gate_check.py` cannot run (no `package.json`); the checker is TypeScript-oriented | Python project | pending owner review | 2026-12-12 |

@@ -2,7 +2,7 @@
 
 The raw request path read the body with membership tests (``"error" in
 result``, ``"result" not in result``). For a JSON array those test the list's
-items, so ``[]`` read as the documented empty reply and ``get_alerts``
+items, so ``[]`` read as the documented empty reply and ``fortianalyzer_get_alerts``
 answered success with 0 rows. A string body ran the same tests on its
 characters, and ``null`` or a number raised a ``TypeError``. A 200 object
 without ``result`` stays the empty reply (tests/test_raw_request_http_status.py).
@@ -119,7 +119,7 @@ async def test_a_scalar_result_is_still_the_empty_reply(
     client: FortiAnalyzerClient, wire: Wire, body: bytes
 ) -> None:
     """A control, kept on purpose: a scalar ``result`` reads as the empty
-    reply, as before. get_ioc_rescan_history has handled a string result
+    reply, as before. fortianalyzer_get_ioc_rescan_history has handled a string result
     since the first commit ("API may return empty string or status
     message"), JSON-RPC allows a null result for a call that returns
     nothing, and which FortiAnalyzer endpoints answer with a scalar was not

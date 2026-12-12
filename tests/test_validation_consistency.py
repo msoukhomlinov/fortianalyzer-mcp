@@ -4,7 +4,7 @@ Covers the hardening pass that closed the gap between tools that already
 validated ``adom`` (log/dvm/traffic/pcap) and those that interpolated it into
 the JSON-RPC url path unvalidated (report/event/incident/ioc/fortiview/system),
 plus the new incident-id and fortiview view-name checks, the documented
-limit/offset clamps, the wait_for_task poll clamp, and quoted-key redaction.
+limit/offset clamps, the fortianalyzer_wait_for_task poll clamp, and quoted-key redaction.
 
 Fake clients raise if a tool reaches the API with an unvalidated identifier,
 so a regression fails loudly instead of silently passing bad input through.
@@ -146,7 +146,7 @@ class TestIncidentIdValidation:
 
 
 class TestFortiviewViewValidation:
-    """fetch_fortiview validates view_name like its sibling tools."""
+    """fortianalyzer_fetch_fortiview validates view_name like its sibling tools."""
 
     async def test_fetch_fortiview_rejects_bad_view(self, monkeypatch: pytest.MonkeyPatch) -> None:
         _patch_client(monkeypatch, fortiview_tools, RejectingClient())
@@ -213,7 +213,7 @@ class TestLimitOffsetClamps:
 
 
 class TestWaitForTaskClamps:
-    """wait_for_task never tight-loops on a zero/negative poll interval."""
+    """fortianalyzer_wait_for_task never tight-loops on a zero/negative poll interval."""
 
     async def test_poll_interval_clamped_to_one_second(
         self, monkeypatch: pytest.MonkeyPatch

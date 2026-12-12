@@ -240,7 +240,7 @@ class TestReportClient:
             await client.report_get_data(adom="root", tid="report-uuid-001")
 
     async def test_get_running_reports_not_connected(self) -> None:
-        """Test get_running_reports raises when not connected."""
+        """Test fortianalyzer_get_running_reports raises when not connected."""
         from fortianalyzer_mcp.utils.errors import ConnectionError
 
         client = FortiAnalyzerClient(
@@ -316,12 +316,12 @@ class TestReportHistoryProjection:
                 return None
 
             async def get_system_timezone(self) -> None:
-                # get_report_history's default time_range ("30-day") is
+                # fortianalyzer_get_report_history's default time_range ("30-day") is
                 # relative, so _parse_time_range looks up the FAZ TZ.
                 return None
 
             async def report_get_state(self, **kwargs: object) -> list[dict[str, object]]:
-                # The real client call get_report_history's tool body makes
+                # The real client call fortianalyzer_get_report_history's tool body makes
                 # (client.report_get_state, not a client.get_report_history
                 # method -- there is no such client method).
                 return [row]
@@ -381,7 +381,7 @@ class TestReportHistoryProjection:
 class TestSaveReportDamagedArchive:
     """A ZIP that opens but has a damaged member is an error, not a saved report.
 
-    ``save_report`` writes the payload as-is when it is not a ZIP at all. That
+    ``fortianalyzer_save_report`` writes the payload as-is when it is not a ZIP at all. That
     fallback must not catch an archive whose directory reads fine and whose
     damage only shows when a member is extracted. The archives here are built
     with ``zipfile`` and then get one byte changed inside a member's data.
@@ -500,7 +500,7 @@ class TestSaveReportDamagedArchive:
 
 
 class TestSaveReportLimits:
-    """The size limits of ``save_report``.
+    """The size limits of ``fortianalyzer_save_report``.
 
     They are module constants, so a test can lower them instead of writing
     hundreds of MB.

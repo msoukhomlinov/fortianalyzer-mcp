@@ -78,7 +78,7 @@ class TestResolveProjection:
         sixty. Enforcing them on the projection path turned real device fields
         that worked before projection existed -- ``oid``, ``ha_mode``,
         ``os_type``, ``last_checked``, ``devvds`` -- into ValidationErrors, and
-        ``oid`` is named in search_devices' own docstring as a field the
+        ``oid`` is named in fortianalyzer_search_devices' own docstring as a field the
         appliance always adds. A filter interpolates the name into an
         expression, so rejecting an unknown one there is a security decision;
         a projection only chooses which keys come back.
@@ -89,7 +89,7 @@ class TestResolveProjection:
         assert len(warnings) == 1
         assert "oid" in warnings[0]
         # The logview catalogue hint would be a dead end for a dvmdb object.
-        assert "get_log_fields" not in warnings[0]
+        assert "fortianalyzer_get_log_fields" not in warnings[0]
 
     def test_a_malformed_name_is_still_rejected_on_the_projection_path(self) -> None:
         """Permissive is not unguarded: the shape check applies to both paths."""
@@ -105,7 +105,7 @@ class TestResolveProjection:
         keys, warnings = resolve_projection("traffic", ["srcip", "mystery"])
         assert keys == frozenset({"srcip", "mystery"})
         assert len(warnings) == 1
-        assert "get_log_fields" in warnings[0]
+        assert "fortianalyzer_get_log_fields" in warnings[0]
 
 
 class TestProjectRows:

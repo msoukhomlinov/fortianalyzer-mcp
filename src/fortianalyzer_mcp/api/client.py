@@ -414,7 +414,7 @@ class FortiAnalyzerClient:
                     # A non-zero code fails closed: FortiAnalyzer answers an
                     # invalid token with -11 "No permission for the resource"
                     # rather than a distinct auth error, and this server reads
-                    # /sys/status itself (get_system_status,
+                    # /sys/status itself (fortianalyzer_get_system_status,
                     # get_system_timezone), so a token that cannot read it is
                     # not a working configuration either. Twin of
                     # fortimanager-mcp#31.
@@ -1113,7 +1113,7 @@ class FortiAnalyzerClient:
             )
 
         # Handle response format - some APIs return empty responses (no result field)
-        # e.g., get_running_reports when no reports are running returns: {'jsonrpc': '2.0', 'id': 2}
+        # e.g., fortianalyzer_get_running_reports when no reports are running returns: {'jsonrpc': '2.0', 'id': 2}
         if "result" not in result:
             # Empty response - return empty dict with data: [] for consistency
             logger.debug("Response has no 'result' field - returning empty data")
@@ -1717,7 +1717,7 @@ class FortiAnalyzerClient:
 
         FNDN: GET /eventmgmt/adom/{adom}/alerts/count
 
-        The filter vocabulary here is NOT the one ``get_alerts`` takes:
+        The filter vocabulary here is NOT the one ``fortianalyzer_get_alerts`` takes:
         ``ackflag``, ``assigned``, ``mgmt_state``, ``triggername``,
         ``eventtype``, ``severity``, ``eventstatus``, ``tag``. Same concept,
         different spelling — ``triggername`` here, ``trigger_name`` there.
@@ -2361,7 +2361,7 @@ class FortiAnalyzerClient:
         FNDN: GET /incidentmgmt/adom/{adom}/incidents/count
 
         Documents ``incids`` and ``filter`` only; ``time-range`` is
-        undocumented here but verified to filter — see ``get_incidents``
+        undocumented here but verified to filter — see ``fortianalyzer_get_incidents``
         for the measurement.
         """
         params: dict[str, Any] = {"apiver": API_VERSION}
@@ -2396,7 +2396,7 @@ class FortiAnalyzerClient:
         appliance persists it on the incident record, so it stays exposed.
 
         The ADD success response carries ``incid`` at the TOP level (no
-        ``data`` wrapper), unlike get_incident where the record arrives
+        ``data`` wrapper), unlike fortianalyzer_get_incident where the record arrives
         under ``data``. Asymmetric on purpose; do not "fix" one to match
         the other.
         """

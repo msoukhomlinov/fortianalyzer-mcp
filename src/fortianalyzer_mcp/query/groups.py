@@ -29,7 +29,7 @@ if missed:
   ``All_FortiGate``. Forwarding the logview default to a view yields an empty
   top-N with no error. :func:`~fortianalyzer_mcp.tools.fortiview_tools.\
 build_fortiview_device_filter` performs that translation at the FortiView
-  boundary, so both the ``group_by`` dispatch and ``get_fortiview_data``
+  boundary, so both the ``group_by`` dispatch and ``fortianalyzer_get_fortiview_data``
   itself emit ``[{"devname": "All_Device"}]``.
 * The compiled filter has to be re-emitted against the view's own filterable
   vocabulary, which is not provably identical to logview's. Until that is
@@ -80,7 +80,7 @@ class LogGroupSurface:
 #:   top-sources / top-destinations  traffic volume per address -> traffic
 #:   top-applications                "top applications by bandwidth"; app-ctrl
 #:                                   logs carry no byte counts (see
-#:                                   get_fortiview_data's own docstring), so a
+#:                                   fortianalyzer_get_fortiview_data's own docstring), so a
 #:                                   bandwidth ranking reads traffic logs
 #:   policy-hits                     per-firewall-policy hit counts -> traffic
 #:   top-countries                   destination geo of traffic -> traffic
@@ -89,7 +89,7 @@ class LogGroupSurface:
 #: ``top-cloud-applications`` (app-ctrl, Shadow IT) is deliberately unmapped:
 #: no dimension resolves to it unambiguously, and guessing between it and
 #: top-applications for ``group_by="app"`` is exactly the confusion this table
-#: exists to prevent. Reach it through get_fortiview_data by name.
+#: exists to prevent. Reach it through fortianalyzer_get_fortiview_data by name.
 #:
 #: Two dimensions were removed here after live probing on 7.6.7 and 8.0.0
 #: (#109 review) showed the view does not serve what the dimension name
@@ -107,7 +107,7 @@ class LogGroupSurface:
 #:   so the buckets are application groups rather than applications. Unlike
 #:   the websites case there is no honest dimension name to swap in
 #:   (``app_group`` is in no vocabulary), so the dimension is refused and
-#:   ``sample_by=["app"]`` or ``get_fortiview_data(view_name=
+#:   ``sample_by=["app"]`` or ``fortianalyzer_get_fortiview_data(view_name=
 #:   "top-applications")`` are the two honest routes.
 LOG_GROUP_SURFACES: Mapping[str, LogGroupSurface] = {
     "srcip": LogGroupSurface("top-sources", frozenset({"traffic"})),
@@ -136,7 +136,7 @@ LOG_GROUP_SURFACES: Mapping[str, LogGroupSurface] = {
 #:
 #: ``top-countries`` is absent deliberately: no retired wrapper served it, so
 #: there is no measured default to restore and the appliance's own ordering
-#: stands. Callers of ``get_fortiview_data`` are unaffected -- that tool is
+#: stands. Callers of ``fortianalyzer_get_fortiview_data`` are unaffected -- that tool is
 #: the generic passthrough and keeps ``sort_by=None``; these defaults belong
 #: to the dispatch and skill layers that replaced named wrappers.
 VIEW_SORT_DEFAULTS: Mapping[str, str] = {

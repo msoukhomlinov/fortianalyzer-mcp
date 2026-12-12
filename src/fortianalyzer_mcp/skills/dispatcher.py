@@ -1,4 +1,4 @@
-"""The ``faz_skill`` dispatcher tool.
+"""The ``fortianalyzer_skill`` dispatcher tool.
 
 One MCP tool routes to every skill in the catalogue: parameters are
 validated against the skill's pydantic model, the handler runs, and the
@@ -110,7 +110,7 @@ async def faz_skill(skill: str, params: dict[str, Any] | None = None) -> dict[st
         return error_response(
             error="unknown_skill",
             message=f"unknown skill {skill!r}; available: {_SKILL_IDS} (or 'list')",
-            operation="faz_skill",
+            operation="fortianalyzer_skill",
         )
 
     try:
@@ -119,7 +119,7 @@ async def faz_skill(skill: str, params: dict[str, Any] | None = None) -> dict[st
         return error_response(
             error="invalid_skill_params",
             message=_refusal(exc),
-            operation="faz_skill",
+            operation="fortianalyzer_skill",
             skill=skill,
         )
 
@@ -129,7 +129,7 @@ async def faz_skill(skill: str, params: dict[str, Any] | None = None) -> dict[st
         return error_response(
             error="skill_failed",
             message=redact(str(exc)),
-            operation="faz_skill",
+            operation="fortianalyzer_skill",
             skill=skill,
         )
     except SkillParamError as exc:
@@ -140,7 +140,7 @@ async def faz_skill(skill: str, params: dict[str, Any] | None = None) -> dict[st
         return error_response(
             error="invalid_skill_params",
             message=redact(str(exc)),
-            operation="faz_skill",
+            operation="fortianalyzer_skill",
             skill=skill,
         )
     except ValidationError as exc:
@@ -150,7 +150,7 @@ async def faz_skill(skill: str, params: dict[str, Any] | None = None) -> dict[st
         return error_response(
             error="skill_output_invalid",
             message=_refusal(exc),
-            operation="faz_skill",
+            operation="fortianalyzer_skill",
             skill=skill,
         )
     except Exception as exc:
@@ -158,7 +158,7 @@ async def faz_skill(skill: str, params: dict[str, Any] | None = None) -> dict[st
         return error_response(
             error="skill_error",
             message=redact(str(exc)),
-            operation="faz_skill",
+            operation="fortianalyzer_skill",
             skill=skill,
         )
 

@@ -140,49 +140,49 @@ class TestFortiAnalyzerClientOperations:
         return client
 
     async def test_get_system_status(self, mock_client: FortiAnalyzerClient) -> None:
-        """Test get_system_status returns expected data."""
+        """Test fortianalyzer_get_system_status returns expected data."""
         result = await mock_client.get_system_status()
         assert result["Hostname"] == "FAZ-TEST"
         assert result["Version"] == "v7.6.5"
 
     async def test_get_ha_status(self, mock_client: FortiAnalyzerClient) -> None:
-        """Test get_ha_status returns expected data."""
+        """Test fortianalyzer_get_ha_status returns expected data."""
         result = await mock_client.get_ha_status()
         assert result["mode"] == "standalone"
 
     async def test_list_adoms(self, mock_client: FortiAnalyzerClient) -> None:
-        """Test list_adoms returns list of ADOMs."""
+        """Test fortianalyzer_list_adoms returns list of ADOMs."""
         result = await mock_client.list_adoms()
         assert len(result) == 2
         assert result[0]["name"] == "root"
         assert result[1]["name"] == "demo"
 
     async def test_get_adom(self, mock_client: FortiAnalyzerClient) -> None:
-        """Test get_adom returns specific ADOM."""
+        """Test fortianalyzer_get_adom returns specific ADOM."""
         result = await mock_client.get_adom("root")
         assert result["name"] == "root"
 
     async def test_list_devices(self, mock_client: FortiAnalyzerClient) -> None:
-        """Test list_devices returns list of devices."""
+        """Test fortianalyzer_list_devices returns list of devices."""
         result = await mock_client.list_devices(adom="root")
         assert len(result) == 2
         assert result[0]["name"] == "FGT-01"
         assert result[1]["name"] == "FGT-02"
 
     async def test_list_device_groups(self, mock_client: FortiAnalyzerClient) -> None:
-        """Test list_device_groups returns groups."""
+        """Test fortianalyzer_list_device_groups returns groups."""
         result = await mock_client.list_device_groups(adom="root")
         assert len(result) == 1
         assert result[0]["name"] == "All_FortiGate"
 
     async def test_list_tasks(self, mock_client: FortiAnalyzerClient) -> None:
-        """Test list_tasks returns list of tasks."""
+        """Test fortianalyzer_list_tasks returns list of tasks."""
         result = await mock_client.list_tasks()
         assert len(result) == 2
         assert result[0]["title"] == "Log search"
 
     async def test_get_task(self, mock_client: FortiAnalyzerClient) -> None:
-        """Test get_task returns task details."""
+        """Test fortianalyzer_get_task returns task details."""
         result = await mock_client.get_task(1)
         assert result["title"] == "Log search"
 

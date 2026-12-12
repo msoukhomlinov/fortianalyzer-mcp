@@ -78,7 +78,7 @@ class TestAlertClient:
         return mock_client
 
     async def test_get_alerts_success(self, mock_client_with_events: FortiAnalyzerClient) -> None:
-        """Test get_alerts returns alert data."""
+        """Test fortianalyzer_get_alerts returns alert data."""
         result = await mock_client_with_events.get_alerts(
             adom="root",
             time_range={"start": "2024-01-01 00:00:00", "end": "2024-01-02 00:00:00"},
@@ -122,7 +122,7 @@ class TestAlertClient:
         assert result["unacknowledged"] == 50
 
     async def test_get_alerts_not_connected(self) -> None:
-        """Test get_alerts raises when not connected."""
+        """Test fortianalyzer_get_alerts raises when not connected."""
         from fortianalyzer_mcp.utils.errors import ConnectionError
 
         client = FortiAnalyzerClient(
@@ -158,7 +158,7 @@ class TestAlertClient:
             )
 
     async def test_acknowledge_alerts_not_connected(self) -> None:
-        """Test acknowledge_alerts raises when not connected."""
+        """Test fortianalyzer_acknowledge_alerts raises when not connected."""
         from fortianalyzer_mcp.utils.errors import ConnectionError
 
         client = FortiAnalyzerClient(
@@ -174,7 +174,7 @@ class TestAlertClient:
             )
 
     async def test_unacknowledge_alerts_not_connected(self) -> None:
-        """Test unacknowledge_alerts raises when not connected."""
+        """Test fortianalyzer_unacknowledge_alerts raises when not connected."""
         from fortianalyzer_mcp.utils.errors import ConnectionError
 
         client = FortiAnalyzerClient(
@@ -190,7 +190,7 @@ class TestAlertClient:
             )
 
     async def test_get_alert_logs_not_connected(self) -> None:
-        """Test get_alert_logs raises when not connected."""
+        """Test fortianalyzer_get_alert_logs raises when not connected."""
         from fortianalyzer_mcp.utils.errors import ConnectionError
 
         client = FortiAnalyzerClient(
@@ -205,7 +205,7 @@ class TestAlertClient:
             )
 
     async def test_add_alert_comment_not_connected(self) -> None:
-        """Test add_alert_comment raises when not connected."""
+        """Test fortianalyzer_add_alert_comment raises when not connected."""
         from fortianalyzer_mcp.utils.errors import ConnectionError
 
         client = FortiAnalyzerClient(
@@ -223,7 +223,7 @@ class TestAlertClient:
 
 
 class TestAlertHandlers:
-    """get_alert_handlers reader tool + client method (Wave-2 alert_rules)."""
+    """fortianalyzer_get_alert_handlers reader tool + client method (Wave-2 alert_rules)."""
 
     async def test_tool_success_both(self, monkeypatch: pytest.MonkeyPatch) -> None:
         from fortianalyzer_mcp.tools import event_tools
@@ -488,7 +488,7 @@ class TestGetAlertsProjection:
 
         Some FAZ responses collapse a singleton result to a bare object rather
         than a one-item list. The skills layer (handlers.py) relies on
-        get_alerts always handing back a list under "data" -- iterating a
+        fortianalyzer_get_alerts always handing back a list under "data" -- iterating a
         bare dict would walk its keys, not rows.
         """
         self._install(monkeypatch, {"data": dict(self.ROW)})
@@ -534,7 +534,7 @@ class TestGetAlertsFilterFields:
     """#184: FortiAnalyzer answers a filter on a field alerts do not have with
     status success and 0 rows, so a mistyped field reads as "no alerts".
 
-    get_alerts names such a field in a warning. It does not refuse the
+    fortianalyzer_get_alerts names such a field in a warning. It does not refuse the
     filter: the known names are this server's knowledge, and the appliance
     takes at least one name no reference lists (srcip, measured).
     """
@@ -542,7 +542,7 @@ class TestGetAlertsFilterFields:
     def _install(
         self, monkeypatch: pytest.MonkeyPatch, rows: tuple[dict[str, object], ...] = ()
     ) -> list[dict[str, object]]:
-        """A fake client that records what each get_alerts call was sent."""
+        """A fake client that records what each fortianalyzer_get_alerts call was sent."""
         calls: list[dict[str, object]] = []
 
         class FakeClient:

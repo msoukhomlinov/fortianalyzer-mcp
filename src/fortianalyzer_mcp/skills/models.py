@@ -139,7 +139,7 @@ class ReportsResult(BaseModel):
     )
     report_count: int | None = None
     fetched: dict[str, Any] | None = Field(
-        default=None, description="get_report_data result, verbatim (fetch mode)"
+        default=None, description="fortianalyzer_get_report_data result, verbatim (fetch mode)"
     )
     warnings: list[str] = Field(default_factory=list)
 
@@ -168,7 +168,9 @@ class LogSearchResult(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    tid: int | None = Field(description="Search task ID (reusable with fetch_more_logs)")
+    tid: int | None = Field(
+        description="Search task ID (reusable with fortianalyzer_fetch_more_logs)"
+    )
     logtype: str
     rows: list[dict[str, Any]]
     row_count: int

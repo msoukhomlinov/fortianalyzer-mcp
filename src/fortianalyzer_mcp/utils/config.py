@@ -231,7 +231,7 @@ class Settings(BaseSettings):
     # Skills layer (RFC #44) — additive, off by default
     FAZ_SKILLS_ENABLED: bool = Field(
         default=False,
-        description="Register the faz_skill dispatcher tool (beta). "
+        description="Register the fortianalyzer_skill dispatcher tool (beta). "
         "Off by default; no behavior change unless enabled.",
     )
 

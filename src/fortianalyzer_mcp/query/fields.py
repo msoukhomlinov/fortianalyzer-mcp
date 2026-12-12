@@ -12,7 +12,7 @@ A "vocabulary" is one namespace of field names: a logtype (``traffic``,
   canonical name always wins over an alias, so adding an alias can never shadow
   a real field.
 * **coercions** -- enum names mapped to the integer codes the appliance stores.
-  ``search_devices`` and ``list_tasks`` each carried their own inline copy of
+  ``fortianalyzer_search_devices`` and ``fortianalyzer_list_tasks`` each carried their own inline copy of
   one of these; centralising them means every caller translates identically.
 * **complete** -- whether ``canonical`` is the whole truth. ``False`` for
   logtypes on purpose: the appliance publishes hundreds of fields per logtype
@@ -129,7 +129,7 @@ _ATTACK_FIELDS: frozenset[str] = _LOG_COMMON | {
 # Curated projections. Each carries identity (who/where), the discriminator
 # (action/level/severity), the magnitude, the human-readable summary, and --
 # non-negotiably -- the join keys another tool takes as input. Dropping
-# sessionid from traffic breaks get_pcap_by_session with no error that traces
+# sessionid from traffic breaks fortianalyzer_get_pcap_by_session with no error that traces
 # back here; tests/test_projection_join_keys.py is the guard.
 _TRAFFIC_PROJECTION: frozenset[str] = frozenset(
     {
@@ -498,7 +498,7 @@ _ALERT_FIELDS: frozenset[str] = frozenset(
         "groupby2",
         "target",
         # The other keys a live alert row carries, read with fields=["*"] on
-        # 7.6.8 and 8.0.2 (#184). get_alerts warns on a filter field outside
+        # 7.6.8 and 8.0.2 (#184). fortianalyzer_get_alerts warns on a filter field outside
         # this set, so a key the rows carry must be in it. alert_category and
         # alert_subcategory were on the 8.0.2 row only.
         "ackflagn",
@@ -701,7 +701,7 @@ _ENDUSER_ALIASES: Mapping[str, str] = {
 # schedule (api/client.py, report_tools._run_window) rather than row keys.
 # What a report row demonstrably carries is the handle every downstream report
 # tool consumes -- ``tid`` (report_tools' polling loop reads ``report["tid"]``,
-# fetch_report/get_report_data/save_report all take it) -- plus ``title`` and
+# fortianalyzer_fetch_report/fortianalyzer_get_report_data/fortianalyzer_save_report all take it) -- plus ``title`` and
 # ``state``, both of which report_get_state also filters on server-side.
 _REPORT_FIELDS: frozenset[str] = frozenset(
     {
@@ -715,7 +715,7 @@ _REPORT_FIELDS: frozenset[str] = frozenset(
 #: what ``/report/adom/{adom}/reports/state`` emits -- so curating to them
 #: would silently drop every live key nobody here has seen yet. That is the
 #: exact failure the previous set produced (it stripped ``tid``, leaving rows
-#: with no usable handle). Absent a catalogue, ``get_report_history`` returns
+#: with no usable handle). Absent a catalogue, ``fortianalyzer_get_report_history`` returns
 #: full rows plus the uncurated warning, which is this module's prescribed
 #: honest fallback. ``tests/test_projection_join_keys.py`` records report as
 #: uncurated on purpose, so re-curating it without re-checking ``tid`` fails.
@@ -991,7 +991,7 @@ def resolve_field(
         )
 
     if vocab.complete:
-        # Only reachable with enforce_complete=False. The get_log_fields hint
+        # Only reachable with enforce_complete=False. The fortianalyzer_get_log_fields hint
         # below is a logview thing and would be a dead end here.
         return lowered, (
             f"field '{name}' is not in this server's {vocab.name} field set; requesting "
@@ -1002,7 +1002,7 @@ def resolve_field(
     return lowered, (
         f"field '{name}' is not in the known {vocab.name} field set; passing it through "
         f"to FortiAnalyzer. Confirm the spelling with "
-        f'get_log_fields(logtype="{vocab.name}", name_filter="...").'
+        f'fortianalyzer_get_log_fields(logtype="{vocab.name}", name_filter="...").'
     )
 
 
@@ -1088,7 +1088,7 @@ def enum_value_warning(vocabulary: str, canonical_field: str, value: Any) -> str
         f"value '{value}' is not a known '{canonical_field}' value for {vocabulary} "
         f"({', '.join(sorted(members))}); passing it through to FortiAnalyzer. "
         f"A value the appliance does not use matches no rows and returns an "
-        f'empty result with status success. Confirm with get_log_fields(logtype="{vocabulary}").'
+        f'empty result with status success. Confirm with fortianalyzer_get_log_fields(logtype="{vocabulary}").'
     )
 
 

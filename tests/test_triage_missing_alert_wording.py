@@ -50,5 +50,6 @@ async def test_a_failed_details_read_keeps_its_reason() -> None:
     assert result["status"] == "error"
     assert result["error"] == "skill_failed"
     assert result["message"] == (
-        NOT_FOUND + "the details lookup failed (get_alert_details: FortiAnalyzer API error -6)"
+        NOT_FOUND
+        + "the details lookup failed (fortianalyzer_get_alert_details: FortiAnalyzer API error -6)"
     )

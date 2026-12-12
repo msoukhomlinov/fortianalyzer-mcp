@@ -47,7 +47,7 @@ def _ok(**fields: Any) -> dict[str, Any]:
 
 
 def _window(total: int) -> Any:
-    """get_incidents over a window of ``total`` incidents: one page, as the endpoint pages."""
+    """fortianalyzer_get_incidents over a window of ``total`` incidents: one page, as the endpoint pages."""
 
     async def _get_incidents(**kwargs: Any) -> dict[str, Any]:
         page = [{"incid": f"IN{i:08d}"} for i in range(1, total + 1)][: kwargs["limit"]]

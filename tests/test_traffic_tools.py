@@ -1151,7 +1151,7 @@ class TestPerSliceTotalSum:
 
 class TestPolicyPathEnsuresConnection:
     """The bounded policy driver must revive an idle-closed session before
-    querying, like query_logs — otherwise the first policy query after the
+    querying, like fortianalyzer_query_logs — otherwise the first policy query after the
     streamable-HTTP session drops fails with 'Not connected'."""
 
     async def test_driver_calls_ensure_connected_before_querying(

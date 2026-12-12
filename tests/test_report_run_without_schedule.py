@@ -1,4 +1,4 @@
-"""run_report and run_and_wait_report never create a report schedule (#181).
+"""fortianalyzer_run_report and fortianalyzer_run_and_wait_report never create a report schedule (#181).
 
 Both tools are annotated READ_ONLY. They used to call
 client.create_report_schedule, a ``set`` on
@@ -50,7 +50,7 @@ CUSTOM_RANGE = "2026-06-27 00:00:00|2026-06-28 00:00:00"
 BOTH_TOOLS = pytest.mark.parametrize(
     "tool",
     [report_tools.run_report, report_tools.run_and_wait_report],
-    ids=["run_report", "run_and_wait_report"],
+    ids=["fortianalyzer_run_report", "fortianalyzer_run_and_wait_report"],
 )
 
 

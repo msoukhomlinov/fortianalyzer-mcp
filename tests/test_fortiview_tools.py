@@ -259,7 +259,7 @@ class TestFortiViewProjection:
     ROWS = [{"srcip": "10.0.0.1", "bandwidth": 100, "sessions": 4}]
 
     class FakeClient:
-        """get_fortiview_data starts a task then polls fetch until 100%."""
+        """fortianalyzer_get_fortiview_data starts a task then polls fetch until 100%."""
 
         def __init__(self, rows: list[dict[str, object]]) -> None:
             self.rows = rows
@@ -315,7 +315,7 @@ class TestFortiViewProjection:
 
 
 class TestFortiViewWrapperEquivalence:
-    """Each removed wrapper was get_fortiview_data with a fixed view_name."""
+    """Each removed wrapper was fortianalyzer_get_fortiview_data with a fixed view_name."""
 
     VIEW_FOR_REMOVED_TOOL = {
         "get_top_sources": "top-sources",

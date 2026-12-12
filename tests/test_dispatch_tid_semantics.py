@@ -1,6 +1,6 @@
 """A tid that came out of a dispatched start call keeps its direct-call semantics.
 
-``faz_read`` runs ``query_logs`` / ``run_fortiview`` / ``run_report`` and then
+``fortianalyzer_read`` runs ``fortianalyzer_query_logs`` / ``fortianalyzer_run_fortiview`` / ``fortianalyzer_run_report`` and then
 their consuming tools through the shared ``_run_operation``. Each family's
 rule must survive that hop: a log handle is reusable, an appliance tid is
 one-shot, a report tid is a uuid string that is never coerced to a number.
@@ -21,6 +21,7 @@ import fortianalyzer_mcp.tools.fortiview_tools as fortiview_tools
 import fortianalyzer_mcp.tools.log_tools as log_tools
 import fortianalyzer_mcp.tools.report_tools as report_tools
 from fortianalyzer_mcp import server
+from fortianalyzer_mcp.naming import install_prefix
 from tests.test_log_pagination import CUSTOM_RANGE, FakeFaz, _rows
 
 REPORT_TID = "97c1a1c2-d11a-11f0-9ae2-bc2411fc5515"
@@ -29,8 +30,9 @@ REPORT_TID = "97c1a1c2-d11a-11f0-9ae2-bc2411fc5515"
 @pytest.fixture
 def faz_read() -> Any:
     private = MCPServer("dispatch-tid-test")
+    install_prefix(private)
     server.register_dispatch_tools(private)
-    return {t.name: t for t in private._tool_manager.list_tools()}["faz_read"].fn
+    return {t.name: t for t in private._tool_manager.list_tools()}["fortianalyzer_read"].fn
 
 
 @pytest.fixture(autouse=True)
@@ -49,16 +51,16 @@ async def test_a_log_handle_from_query_logs_pages_through_faz_read(
     monkeypatch.setattr(log_tools, "get_faz_client", lambda: fake)
 
     first = await faz_read(
-        tool_name="query_logs",
+        tool_name="fortianalyzer_query_logs",
         parameters={"adom": "root", "time_range": CUSTOM_RANGE, "limit": 10, "fields": ["*"]},
     )
     handle = first["tid"]
     assert first["status"] == "success" and handle in log_tools._SEARCH_REGISTRY
 
     page = {"tid": handle, "offset": 10, "limit": 10}
-    second = await faz_read(tool_name="fetch_more_logs", parameters=page)
+    second = await faz_read(tool_name="fortianalyzer_fetch_more_logs", parameters=page)
     # Reusable: the same handle pages again, and a direct call returns the same page.
-    again = await faz_read(tool_name="fetch_more_logs", parameters=page)
+    again = await faz_read(tool_name="fortianalyzer_fetch_more_logs", parameters=page)
     direct = await log_tools.fetch_more_logs(**page)
 
     assert [r["id"] for r in second["logs"]] == list(range(10, 20))
@@ -69,7 +71,7 @@ async def test_a_log_handle_from_query_logs_pages_through_faz_read(
 
 
 async def test_an_unknown_log_handle_is_a_structured_error(faz_read: Any) -> None:
-    result = await faz_read(tool_name="fetch_more_logs", parameters={"tid": 424242})
+    result = await faz_read(tool_name="fortianalyzer_fetch_more_logs", parameters={"tid": 424242})
     assert result["status"] == "error" and result["error"] == "tid_invalid_or_expired"
 
 
@@ -100,17 +102,19 @@ async def test_a_fortiview_tid_is_one_shot_through_faz_read(
     fake = FortiViewFake()
     monkeypatch.setattr(fortiview_tools, "_get_client", lambda: fake)
 
-    started = await faz_read(tool_name="run_fortiview", parameters={"view_name": "top-sources"})
+    started = await faz_read(
+        tool_name="fortianalyzer_run_fortiview", parameters={"view_name": "top-sources"}
+    )
     assert started["status"] == "success" and started["tid"] == 7
 
     args = {"tid": started["tid"], "view_name": "top-sources"}
-    first = await faz_read(tool_name="fetch_fortiview", parameters=args)
+    first = await faz_read(tool_name="fortianalyzer_fetch_fortiview", parameters=args)
     assert first["status"] == "success" and first["complete"] is True
     assert first["data"] == [{"srcip": "10.0.0.1", "bandwidth": 5}]
-    assert fake.fetched == [7]  # an int, as run_fortiview returned it
+    assert fake.fetched == [7]  # an int, as fortianalyzer_run_fortiview returned it
 
     # Spent: dispatching it again fails exactly as a direct call does.
-    second = await faz_read(tool_name="fetch_fortiview", parameters=args)
+    second = await faz_read(tool_name="fortianalyzer_fetch_fortiview", parameters=args)
     direct = await fortiview_tools.fetch_fortiview(**args)
     assert second["status"] == "error" and second == direct
 
@@ -136,12 +140,14 @@ async def test_a_report_tid_stays_a_uuid_string_through_faz_read(
     fake = ReportFake()
     monkeypatch.setattr(report_tools, "_get_client", lambda: fake)
 
-    started = await faz_read(tool_name="run_report", parameters={"layout": "10042"})
+    started = await faz_read(tool_name="fortianalyzer_run_report", parameters={"layout": "10042"})
     assert started["status"] == "success" and started["tid"] == REPORT_TID
 
     # Not one-shot: status can be polled repeatedly with the same string.
     for _ in range(2):
-        out = await faz_read(tool_name="fetch_report", parameters={"tid": started["tid"]})
+        out = await faz_read(
+            tool_name="fortianalyzer_fetch_report", parameters={"tid": started["tid"]}
+        )
         assert out["status"] == "success" and out["data"]["percentage"] == 40
     assert fake.fetched == [REPORT_TID, REPORT_TID]
 
@@ -179,7 +185,7 @@ class Rp:
 
 
 async def read(name, params):
-    answer = await server.mcp.call_tool("faz_read", {"tool_name": name, "parameters": params})
+    answer = await server.mcp.call_tool("fortianalyzer_read", {"tool_name": name, "parameters": params})
     return json.loads(answer.content[0].text)
 
 
@@ -189,11 +195,11 @@ async def main():
     fv._get_client = lambda: Fv()
     rt._get_client = lambda: Rp()
     r = "2024-01-01 00:00:00|2024-01-02 00:00:00"
-    first = await read("query_logs", {"adom": "root", "time_range": r, "limit": 10, "fields": ["*"]})
-    more = await read("fetch_more_logs", {"tid": first["tid"], "offset": 10, "limit": 10})
-    view = await read("fetch_fortiview", {"tid": (await read("run_fortiview", {"view_name": "top-sources"}))["tid"], "view_name": "top-sources"})
-    started = await read("run_report", {"layout": "10042"})
-    rep = await read("fetch_report", {"tid": started["tid"]})
+    first = await read("fortianalyzer_query_logs", {"adom": "root", "time_range": r, "limit": 10, "fields": ["*"]})
+    more = await read("fortianalyzer_fetch_more_logs", {"tid": first["tid"], "offset": 10, "limit": 10})
+    view = await read("fortianalyzer_fetch_fortiview", {"tid": (await read("fortianalyzer_run_fortiview", {"view_name": "top-sources"}))["tid"], "view_name": "top-sources"})
+    started = await read("fortianalyzer_run_report", {"layout": "10042"})
+    rep = await read("fortianalyzer_fetch_report", {"tid": started["tid"]})
     print(json.dumps({"first": first, "more": more, "view": view, "rep": rep, "rtid": started["tid"]}))
 
 asyncio.run(main())

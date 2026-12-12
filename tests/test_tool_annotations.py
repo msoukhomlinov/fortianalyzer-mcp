@@ -50,46 +50,46 @@ from fortianalyzer_mcp.tool_annotations import (
 
 #: Every tool that changes FortiAnalyzer state, and the category it must
 #: carry. Adding a mutating tool means adding it here in the same commit;
-#: that is the point of the list. Local-filesystem writers (``save_report``
+#: that is the point of the list. Local-filesystem writers (``fortianalyzer_save_report``
 #: and the PCAP downloaders) are deliberately absent -- see
 #: ``docs/adr/0003-mcp-tool-annotations.md`` for why they count as readers.
 EXPECTED_MUTATING = {
     # dvm_tools
-    "add_device": CREATES,
-    "add_devices_bulk": CREATES,
-    "delete_device": DESTRUCTIVE,
-    "delete_devices_bulk": DESTRUCTIVE,
+    "fortianalyzer_add_device": CREATES,
+    "fortianalyzer_add_devices_bulk": CREATES,
+    "fortianalyzer_delete_device": DESTRUCTIVE,
+    "fortianalyzer_delete_devices_bulk": DESTRUCTIVE,
     # event_tools
-    "acknowledge_alerts": UPDATES,
-    "unacknowledge_alerts": UPDATES,
-    "add_alert_comment": CREATES,
+    "fortianalyzer_acknowledge_alerts": UPDATES,
+    "fortianalyzer_unacknowledge_alerts": UPDATES,
+    "fortianalyzer_add_alert_comment": CREATES,
     # incident_tools
-    "create_incident": CREATES,
-    "update_incident": UPDATES,
+    "fortianalyzer_create_incident": CREATES,
+    "fortianalyzer_update_incident": UPDATES,
     # ioc_tools
-    "acknowledge_ioc_events": UPDATES,
-    "run_ioc_rescan": CREATES,
-    "run_and_wait_ioc_rescan": CREATES,
+    "fortianalyzer_acknowledge_ioc_events": UPDATES,
+    "fortianalyzer_run_ioc_rescan": CREATES,
+    "fortianalyzer_run_and_wait_ioc_rescan": CREATES,
     # log_tools
-    "cancel_log_search": DESTRUCTIVE,
+    "fortianalyzer_cancel_log_search": DESTRUCTIVE,
     # system_tools
-    "update_api_ratelimit": DESTRUCTIVE,
+    "fortianalyzer_update_api_ratelimit": DESTRUCTIVE,
 }
 
 #: Dynamic mode only. Dispatches to any tool by name, so it is a writer by
 #: reachability rather than by its own body.
-EXPECTED_MUTATING_DYNAMIC = {"execute_advanced_tool": UNCONSTRAINED}
+EXPECTED_MUTATING_DYNAMIC = {"fortianalyzer_execute_advanced_tool": UNCONSTRAINED}
 
 #: The only tools that never leave the process, hence the only ones with
 #: ``openWorldHint=False``.
-EXPECTED_LOCAL = {"faz_guide", "find_fortianalyzer_tool", "list_fortianalyzer_categories"}
+EXPECTED_LOCAL = {"fortianalyzer_guide", "fortianalyzer_find_tool", "fortianalyzer_list_categories"}
 
 #: The whole dynamic-mode surface. See ``test_dynamic_mode_surface_stays_minimal``.
 EXPECTED_DYNAMIC_SURFACE = {
-    "faz_guide",
-    "find_fortianalyzer_tool",
-    "execute_advanced_tool",
-    "list_fortianalyzer_categories",
+    "fortianalyzer_guide",
+    "fortianalyzer_find_tool",
+    "fortianalyzer_execute_advanced_tool",
+    "fortianalyzer_list_categories",
 }
 
 #: Python-side attribute names. mcp 2.x renamed these to snake_case while
@@ -163,7 +163,7 @@ def _load_tools(mode: str) -> dict[str, Any]:
     ``sys.modules``, so the mode has to be set before a forced reload of
     every one of them. Masking is disabled: it patches ``mcp.tool`` and is
     orthogonal to what is asserted here, and leaving it on would demand a
-    key in the environment. Skills are enabled so ``faz_skill`` is covered.
+    key in the environment. Skills are enabled so ``fortianalyzer_skill`` is covered.
     """
     import fortianalyzer_mcp.utils.config as config
 
@@ -277,16 +277,16 @@ def test_full_mode_registers_the_whole_surface(full_tools: dict[str, Any]) -> No
     wrappers (``get_top_sources``, ``get_top_destinations``,
     ``get_top_applications``, ``get_top_threats``, ``get_top_websites``,
     ``get_top_cloud_applications``, ``get_policy_hits``), each a fixed
-    ``view_name`` call to ``get_fortiview_data`` and nothing else, minus the
+    ``view_name`` call to ``fortianalyzer_get_fortiview_data`` and nothing else, minus the
     three retired log-search wrappers (``search_traffic_logs``,
     ``search_security_logs``, ``search_event_logs``), each a hand-built
-    filter string now expressed as ``filters`` on ``query_logs``. A tool
+    filter string now expressed as ``filters`` on ``fortianalyzer_query_logs``. A tool
     added or removed is expected to update this number together with the
     lists above.
     """
     assert len(full_tools) == 76, f"full mode registered {len(full_tools)} tools"
-    assert "faz_skill" in full_tools, "skills dispatcher did not register"
-    assert "faz_guide" in full_tools, "guide tool did not register"
+    assert "fortianalyzer_skill" in full_tools, "skills dispatcher did not register"
+    assert "fortianalyzer_guide" in full_tools, "guide tool did not register"
 
 
 def test_full_mode_mutating_set_is_frozen(full_tools: dict[str, Any]) -> None:
@@ -317,7 +317,7 @@ def test_full_mode_mutating_categories_match(full_tools: dict[str, Any]) -> None
 
 
 def test_dynamic_mode_mutating_set_is_frozen(dynamic_tools: dict[str, Any]) -> None:
-    """Dynamic mode's write surface is execute_advanced_tool alone."""
+    """Dynamic mode's write surface is fortianalyzer_execute_advanced_tool alone."""
     actual = {
         name for name, tool in dynamic_tools.items() if tool.annotations.read_only_hint is not True
     }

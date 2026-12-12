@@ -20,26 +20,58 @@ CUSTOM_RANGE = "2024-01-01 00:00:00|2024-01-02 00:00:00"
 
 #: (module, removed tool name, the call that replaces it).
 REMOVED = [
-    (log_tools, "search_traffic_logs", "query_logs(logtype='traffic', filters=[...])"),
-    (log_tools, "search_security_logs", "query_logs(logtype='attack', filters=[...])"),
-    (log_tools, "search_event_logs", "query_logs(logtype='event', filters=[...])"),
-    (fortiview_tools, "get_top_sources", "get_fortiview_data(view_name='top-sources')"),
-    (fortiview_tools, "get_top_destinations", "get_fortiview_data('top-destinations')"),
-    (fortiview_tools, "get_top_applications", "get_fortiview_data('top-applications')"),
-    (fortiview_tools, "get_top_threats", "get_fortiview_data('top-threats')"),
-    (fortiview_tools, "get_top_websites", "get_fortiview_data('top-websites')"),
+    (
+        log_tools,
+        "search_traffic_logs",
+        "fortianalyzer_query_logs(logtype='traffic', filters=[...])",
+    ),
+    (
+        log_tools,
+        "search_security_logs",
+        "fortianalyzer_query_logs(logtype='attack', filters=[...])",
+    ),
+    (log_tools, "search_event_logs", "fortianalyzer_query_logs(logtype='event', filters=[...])"),
+    (
+        fortiview_tools,
+        "get_top_sources",
+        "fortianalyzer_get_fortiview_data(view_name='top-sources')",
+    ),
+    (
+        fortiview_tools,
+        "get_top_destinations",
+        "fortianalyzer_get_fortiview_data('top-destinations')",
+    ),
+    (
+        fortiview_tools,
+        "get_top_applications",
+        "fortianalyzer_get_fortiview_data('top-applications')",
+    ),
+    (fortiview_tools, "get_top_threats", "fortianalyzer_get_fortiview_data('top-threats')"),
+    (fortiview_tools, "get_top_websites", "fortianalyzer_get_fortiview_data('top-websites')"),
     (
         fortiview_tools,
         "get_top_cloud_applications",
-        "get_fortiview_data('top-cloud-applications')",
+        "fortianalyzer_get_fortiview_data('top-cloud-applications')",
     ),
-    (fortiview_tools, "get_policy_hits", "get_fortiview_data(view_name='policy-hits')"),
-    (traffic_tools, "get_policy_traffic_profile", "analyze_policy_traffic(sample_by=[...])"),
-    (traffic_tools, "get_policy_port_analysis", "analyze_policy_traffic(sample_by=['port'])"),
+    (
+        fortiview_tools,
+        "get_policy_hits",
+        "fortianalyzer_get_fortiview_data(view_name='policy-hits')",
+    ),
+    (
+        traffic_tools,
+        "get_policy_traffic_profile",
+        "fortianalyzer_analyze_policy_traffic(sample_by=[...])",
+    ),
+    (
+        traffic_tools,
+        "get_policy_port_analysis",
+        "fortianalyzer_analyze_policy_traffic(sample_by=['port'])",
+    ),
     (
         traffic_tools,
         "get_policy_protocol_summary",
-        "analyze_policy_traffic(sample_by=['proto'])",
+        "fortianalyzer_analyze_policy_traffic(sample_by=['proto'])",
     ),
 ]
 

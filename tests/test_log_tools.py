@@ -205,7 +205,7 @@ class TestQueryLogsStructuredFilters:
     CUSTOM_RANGE = "2024-01-01 00:00:00|2024-01-02 00:00:00"
 
     class _Faz:
-        """Just enough client for the window resolution query_logs does first."""
+        """Just enough client for the window resolution fortianalyzer_query_logs does first."""
 
         async def ensure_connected(self) -> None:
             return None
@@ -282,7 +282,7 @@ class TestQueryLogsStructuredFilters:
             filters=[FilterCondition(field="mystery_field", op="eq", value="x")],
         )
 
-        assert any("get_log_fields" in w for w in result["warnings"])
+        assert any("fortianalyzer_get_log_fields" in w for w in result["warnings"])
 
     async def test_invalid_condition_returns_a_validation_error(self) -> None:
         result = await log_tools.query_logs(
@@ -594,7 +594,9 @@ class TestQueryLogsAggregationModes:
         )
 
         assert result["breakdowns"]["notafield"] == []
-        assert any("notafield" in w and "get_log_fields" in w for w in result["warnings"])
+        assert any(
+            "notafield" in w and "fortianalyzer_get_log_fields" in w for w in result["warnings"]
+        )
 
     async def test_sample_by_rejects_a_name_not_shaped_like_a_field(self) -> None:
         result = await log_tools.query_logs(
@@ -697,7 +699,7 @@ class TestQueryLogsAggregationModes:
     async def test_a_malformed_dimension_gets_the_same_code_as_the_sibling_tool(
         self,
     ) -> None:
-        """analyze_policy_traffic picked its code by sniffing the message for
+        """fortianalyzer_analyze_policy_traffic picked its code by sniffing the message for
         the word "field", so resolve_field's shape rejection came back as
         unknown_field there and validation_error here -- one malformed input,
         two machine codes, and machine codes are a contract."""
@@ -727,7 +729,7 @@ class TestQueryLogsAggregationModes:
     async def test_total_hits_never_drops_below_observed(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """total_hits is documented as a floor. analyze_policy_traffic has
+        """total_hits is documented as a floor. fortianalyzer_analyze_policy_traffic has
         clamped this since v2.4.1; this path had no equivalent, so an
         appliance that under-reported total-count published a floor that sat
         below the rows it had just returned (#109 review)."""
@@ -849,13 +851,13 @@ class TestQueryLogsAggregationModes:
 class TestQueryLogsGroupByDispatch:
     """The group_by success path: FortiView dispatch and its resolved window.
 
-    query_logs resolves its own window via the log-clock-anchored
+    fortianalyzer_query_logs resolves its own window via the log-clock-anchored
     resolve_time_window and must thread that exact {start, end} into the
-    FortiView call -- not let get_fortiview_data's own FAZ-system-tz "now"
+    FortiView call -- not let fortianalyzer_get_fortiview_data's own FAZ-system-tz "now"
     anchor re-resolve it a second, potentially different way. These tests
     mock at the fortiview_tools boundary (_get_fortiview_data_impl, the
     function log_tools calls directly) rather than the client, so the
-    assertions can inspect the exact kwargs query_logs passed across that
+    assertions can inspect the exact kwargs fortianalyzer_query_logs passed across that
     boundary.
     """
 
@@ -913,7 +915,7 @@ class TestQueryLogsGroupByDispatch:
         assert calls[0]["tr"] == self.RESOLVED_WINDOW
         assert calls[0]["tr"] == result["time_range"]
         assert calls[0]["field_names"] == ["*"]
-        # The token query_logs hands over. What the appliance actually receives
+        # The token fortianalyzer_query_logs hands over. What the appliance actually receives
         # is one layer further down and is asserted in
         # TestQueryLogsGroupByDeviceFilter -- this assertion alone passed while
         # build_device_filter was re-encoding the token as devid: All_Device.
@@ -1009,7 +1011,7 @@ class TestQueryLogsGroupByDispatch:
 
         assert result["status"] == "error"
         assert result["error"] == "search_timeout"
-        assert result["operation"] == "query_logs"
+        assert result["operation"] == "fortianalyzer_query_logs"
         assert "retry_count" in result
         assert "timed out" in result["message"]
 
@@ -1192,7 +1194,7 @@ class TestQueryLogsGroupByDeviceFilter:
     The device token is translated twice on the ``group_by`` path -- once by
     ``GroupPlan.all_devices_group`` and once by
     ``build_fortiview_device_filter`` -- and only the second one produces the
-    payload FortiAnalyzer sees. Asserting the string ``query_logs`` handed to
+    payload FortiAnalyzer sees. Asserting the string ``fortianalyzer_query_logs`` handed to
     ``_get_fortiview_data_impl`` (as ``TestQueryLogsGroupByDispatch`` does)
     passed cleanly while that helper re-encoded ``All_Device`` through
     logview's ``build_device_filter`` as ``[{"devid": "All_Device"}]`` -- a
@@ -1257,7 +1259,7 @@ class TestQueryLogsGroupByDeviceFilter:
     async def test_every_all_devices_spelling_is_translated(
         self, monkeypatch: pytest.MonkeyPatch, token: str
     ) -> None:
-        """query_logs' own docstring advertises All_FortiGate; forwarded
+        """fortianalyzer_query_logs' own docstring advertises All_FortiGate; forwarded
         verbatim it is an empty top-N with no error."""
         faz = self._install(monkeypatch)
 

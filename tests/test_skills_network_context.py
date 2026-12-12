@@ -3,9 +3,9 @@
 Same conventions as ``test_skills_wave2.py``: the underlying FortiView
 tool functions are patched at their defining module with ``autospec=True``
 (the handler imports them lazily per call), and the dispatcher path is
-exercised end-to-end through ``faz_skill``. All four sections (top
+exercised end-to-end through ``fortianalyzer_skill``. All four sections (top
 destinations/sources, geo, VPN) route through the single
-``get_fortiview_data`` reader, so every test patches that one function and
+``fortianalyzer_get_fortiview_data`` reader, so every test patches that one function and
 dispatches responses on its ``view_name`` kwarg.
 """
 
@@ -40,7 +40,7 @@ def ok(**fields: Any) -> dict[str, Any]:
 
 
 def by_view(**responses: dict[str, Any]) -> Any:
-    """Side effect for ``get_fortiview_data``, dispatching on view_name.
+    """Side effect for ``fortianalyzer_get_fortiview_data``, dispatching on view_name.
 
     Keys use underscores (python identifiers); view names use hyphens.
     """

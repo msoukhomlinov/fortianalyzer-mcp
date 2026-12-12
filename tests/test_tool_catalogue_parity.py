@@ -5,7 +5,7 @@ not import every tool module -- which would register all of them and destroy
 the minimal surface the mode exists for. The cost of hand-maintenance is drift,
 and it had already drifted: the catalogue reported 72 tools against 85
 registered, omitted the pcap/soar/ueba tools that dispatch could nonetheless
-execute, and listed neither get_api_ratelimit nor update_api_ratelimit.
+execute, and listed neither fortianalyzer_get_api_ratelimit nor fortianalyzer_update_api_ratelimit.
 
 This test converts that drift into a failing suite.
 
@@ -16,7 +16,7 @@ tests that diff it against ``_registered_tool_names()`` assume that is what
 session-wide ``FAZ_TOOL_MODE=dynamic`` it holds dynamic mode's 3 discovery
 tools and, beside them, every tool of the modules the test files import at
 collection, whose ``@mcp.tool()`` decorators register on that same
-process-global singleton: 77 in a full run. ``execute_advanced_tool`` takes
+process-global singleton: 77 in a full run. ``fortianalyzer_execute_advanced_tool`` takes
 off the list only what its own import adds (#204), and in a test session the
 modules are imported before it runs. The three tests below are skipped under
 ``FAZ_TOOL_MODE=dynamic`` -- not because dynamic mode is broken, but because
@@ -26,7 +26,7 @@ forced into dynamic mode.
 
 **``FAZ_SKILLS_ENABLED=true`` needs no such skip.** Skills only ever adds
 exactly one extra, known name --
-``faz_skill`` -- to the registered set, deterministically, whether it got
+``fortianalyzer_skill`` -- to the registered set, deterministically, whether it got
 there via the flag or via a test file importing the dispatcher directly.
 ``_registered_tool_names()`` below simply subtracts it before comparing, so
 these tests stay meaningful (and still catch anything *else* unexpectedly
@@ -62,7 +62,7 @@ def _registered_tool_names() -> set[str]:
     *modules*, never the tool functions, so using it here would compare the
     catalogue against the wrong thing and pass while saying nothing.
 
-    ``faz_skill`` is subtracted unconditionally, not compared. It registers
+    ``fortianalyzer_skill`` is subtracted unconditionally, not compared. It registers
     on this same singleton whenever ``FAZ_SKILLS_ENABLED=true`` -- and, more
     perilously, whenever *anything* imports
     ``fortianalyzer_mcp.skills.dispatcher`` at all, which is how the eleven
@@ -70,7 +70,7 @@ def _registered_tool_names() -> set[str]:
     ``tests.conftest.import_dispatcher_isolated``, which de-registers it
     again for exactly this reason, though a stray future import elsewhere
     could still leave it registered). Dynamic mode never supports skills and
-    ``TOOL_CATALOGUE`` deliberately never lists ``faz_skill``, so it is the
+    ``TOOL_CATALOGUE`` deliberately never lists ``fortianalyzer_skill``, so it is the
     one name this comparison is always defined to disregard rather than an
     unexplained extra -- whether or not it happens to be present makes no
     difference to whether the *rest* of the registered set matches the
@@ -81,7 +81,7 @@ def _registered_tool_names() -> set[str]:
     import fortianalyzer_mcp.server as server
 
     names = {tool.name for tool in asyncio.run(server.mcp.list_tools())}
-    return names - {"faz_skill", "faz_guide"}
+    return names - {"fortianalyzer_skill", "fortianalyzer_guide"}
 
 
 def _catalogue_names() -> set[str]:
@@ -149,7 +149,7 @@ def test_consolidated_tools_are_absent_from_the_catalogue(removed: str) -> None:
 
 
 def test_the_replacement_is_present() -> None:
-    assert "analyze_policy_traffic" in _catalogue_names()
+    assert "fortianalyzer_analyze_policy_traffic" in _catalogue_names()
 
 
 #: Docs that advertise the tool surface to a human reader. They drifted through
@@ -199,10 +199,10 @@ def _non_tool_names() -> frozenset[str]:
 
     return frozenset(
         {
-            "faz_skill",
-            "find_fortianalyzer_tool",
-            "list_fortianalyzer_categories",
-            "execute_advanced_tool",
+            "fortianalyzer_skill",
+            "fortianalyzer_find_tool",
+            "fortianalyzer_list_categories",
+            "fortianalyzer_execute_advanced_tool",
             "get_faz_client",
             "get_default_adom",
         }
@@ -244,9 +244,9 @@ def test_shipped_docs_only_list_tools_that_exist(doc: str) -> None:
     assert not stale, f"{doc} lists tools that are not registered: {stale}"
 
 
-#: A written-out query_logs call with a quoted group_by value, the way the
+#: A written-out fortianalyzer_query_logs call with a quoted group_by value, the way the
 #: demo steps write them.
-_GROUP_BY_CALL_RE = re.compile(r'query_logs\(([^()]*\bgroup_by="[^"]+"[^()]*)\)')
+_GROUP_BY_CALL_RE = re.compile(r'fortianalyzer_query_logs\(([^()]*\bgroup_by="[^"]+"[^()]*)\)')
 
 
 @pytest.mark.parametrize("doc", SHIPPED_DOCS)
@@ -255,7 +255,7 @@ def test_shipped_docs_only_suggest_group_by_calls_the_code_accepts(doc: str) -> 
 
     Both are refused with unsupported_group_dimension, so a reader following
     the step got an error. Each such call goes through resolve_group_plan
-    with the logtype it names, or query_logs's default logtype when it names
+    with the logtype it names, or fortianalyzer_query_logs's default logtype when it names
     none.
     """
     import inspect
@@ -272,6 +272,6 @@ def test_shipped_docs_only_suggest_group_by_calls_the_code_accepts(doc: str) -> 
         try:
             resolve_group_plan(logtype[0], dimension)
         except UnsupportedGroupDimension:
-            refused.append(f"query_logs({args})")
+            refused.append(f"fortianalyzer_query_logs({args})")
 
     assert not refused, f"{doc} suggests group_by calls the code refuses: {refused}"

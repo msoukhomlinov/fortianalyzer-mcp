@@ -35,7 +35,7 @@ class TestResolveField:
         canonical, warning = resolve_field("traffic", "some_unlisted_field")
         assert canonical == "some_unlisted_field"
         assert warning is not None
-        assert "get_log_fields" in warning
+        assert "fortianalyzer_get_log_fields" in warning
 
     def test_unknown_field_on_complete_vocabulary_raises(self) -> None:
         with pytest.raises(ValidationError) as exc:
@@ -192,7 +192,7 @@ class TestCuratedSetsAgreeWithTheLiveFixtures:
         """The regression this class exists for.
 
         ``skills/handlers.py`` records that live FAZ alerts carry ``ackflag``.
-        With only ``acknowledged`` curated, ``get_alerts()`` returned no
+        With only ``acknowledged`` curated, ``fortianalyzer_get_alerts()`` returned no
         acknowledgement state at all against a real appliance -- a default
         that silently drops the field an analyst triages on.
         """

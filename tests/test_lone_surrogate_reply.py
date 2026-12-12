@@ -30,6 +30,7 @@ import fortianalyzer_mcp.server as server_module
 import fortianalyzer_mcp.tools.log_tools as log_tools
 import fortianalyzer_mcp.tools.system_tools as system_tools
 from fortianalyzer_mcp.api.client import FortiAnalyzerClient
+from fortianalyzer_mcp.naming import install_prefix
 from fortianalyzer_mcp.tool_annotations import READ_ONLY
 
 WINDOW = "2024-01-01 00:00:00|2024-01-02 00:00:00"
@@ -86,6 +87,7 @@ async def _call(server: MCPServer, tool: str, args: dict[str, Any]) -> dict[str,
 def unmasked() -> MCPServer:
     """The two tools on a server without masking, as a default deployment runs them."""
     server = MCPServer("masking-off")
+    install_prefix(server)
     for tool in (log_tools.query_logs, system_tools.get_system_status):
         server.tool(annotations=READ_ONLY)(getattr(tool, "__wrapped__", tool))
     return server
@@ -110,7 +112,7 @@ class TestMaskingOff:
         client = _client(row=b'{"srcip": "192.0.2.10", "action": "deny\\ud800"}')
         monkeypatch.setattr(server_module, "faz_client", client)
 
-        out = await _call(unmasked, "query_logs", {"time_range": WINDOW})
+        out = await _call(unmasked, "fortianalyzer_query_logs", {"time_range": WINDOW})
 
         assert out["status"] == "success", out
         assert out["logs"] == [{"srcip": "192.0.2.10", "action": "deny\ufffd"}]
@@ -122,7 +124,7 @@ class TestMaskingOff:
         client = _client(status=b'{"Version": "v7.6.5", "Platform Type": "FAZVM64\\ud800"}')
         monkeypatch.setattr(server_module, "faz_client", client)
 
-        out = await _call(unmasked, "get_system_status", {})
+        out = await _call(unmasked, "fortianalyzer_get_system_status", {})
 
         assert out["status"] == "success", out
         assert out["data"] == {"Version": "v7.6.5", "Platform Type": "FAZVM64\ufffd"}
@@ -133,7 +135,7 @@ class TestMaskingOff:
         client = _client(status=b'{"Version": "v7.6.5", "Note\\udc00": "a"}')
         monkeypatch.setattr(server_module, "faz_client", client)
 
-        out = await _call(unmasked, "get_system_status", {})
+        out = await _call(unmasked, "fortianalyzer_get_system_status", {})
 
         assert out["data"] == {"Version": "v7.6.5", "Note\ufffd": "a"}
 
@@ -147,7 +149,7 @@ class TestMaskingOff:
         )
         monkeypatch.setattr(server_module, "faz_client", client)
 
-        out = await _call(unmasked, "get_system_status", {})
+        out = await _call(unmasked, "fortianalyzer_get_system_status", {})
 
         assert out["data"]["Platform Type"] == "FAZVM64\ufffd \U0001f600"
 
@@ -159,7 +161,7 @@ class TestMaskingOff:
         error += b'"url": "/sys/status"}]}'
         monkeypatch.setattr(server_module, "faz_client", _client(replace={"/sys/status": error}))
 
-        out = await _call(unmasked, "get_system_status", {})
+        out = await _call(unmasked, "fortianalyzer_get_system_status", {})
 
         assert out["status"] == "error", out
         assert out["message"].startswith("invalid value\ufffd ")
@@ -172,7 +174,7 @@ class TestMaskingOff:
         client = _client(replace={"/logview/adom/root/logsearch/4242": error})
         monkeypatch.setattr(server_module, "faz_client", client)
 
-        out = await _call(unmasked, "query_logs", {"time_range": WINDOW})
+        out = await _call(unmasked, "fortianalyzer_query_logs", {"time_range": WINDOW})
 
         assert out["status"] == "error", out
         assert out["message"].startswith("invalid value\ufffd ")
@@ -201,7 +203,9 @@ class TestMaskingOn:
         row = b'{"srcip": "192.0.2.10", "' + key.encode() + b'": "' + sent + b'"}'
         monkeypatch.setattr(server_module, "faz_client", _client(row=row))
 
-        out = await _call(masked, "query_logs", {"time_range": WINDOW, "fields": ["srcip", key]})
+        out = await _call(
+            masked, "fortianalyzer_query_logs", {"time_range": WINDOW, "fields": ["srcip", key]}
+        )
 
         assert out["status"] == "success", out
         (logged,) = out["logs"]
@@ -214,7 +218,7 @@ class TestMaskingOn:
         client = _client(status=b'{"Version": "v7.6.5", "Platform Type": "FAZVM64\\ud800"}')
         monkeypatch.setattr(server_module, "faz_client", client)
 
-        out = await _call(masked, "get_system_status", {})
+        out = await _call(masked, "fortianalyzer_get_system_status", {})
 
         assert out["status"] == "success", out
         assert out["data"]["Platform Type"] == "FAZVM64\ufffd"
@@ -227,7 +231,7 @@ class TestMaskingOn:
         row = b'{"srcip": "192.0.2.10", "user": "j\\ud800doe"}'
         monkeypatch.setattr(server_module, "faz_client", _client(row=row))
 
-        out = await _call(masked, "query_logs", {"time_range": WINDOW})
+        out = await _call(masked, "fortianalyzer_query_logs", {"time_range": WINDOW})
 
         assert out["status"] == "success", out
         assert out["logs"][0]["user"].startswith("masked-unrepresentable-")
@@ -277,7 +281,9 @@ class TestWhereTheSurrogateStands:
     ) -> None:
         monkeypatch.setattr(server_module, "faz_client", _client(row=row))
 
-        out = await _call(unmasked, "query_logs", {"time_range": WINDOW, "fields": ["*"]})
+        out = await _call(
+            unmasked, "fortianalyzer_query_logs", {"time_range": WINDOW, "fields": ["*"]}
+        )
 
         assert out["status"] == "success", out
         assert out["logs"] == [expected]
@@ -310,7 +316,9 @@ class TestWhereTheSurrogateStands:
         client = _client(replace={"/logview/adom/root/logsearch/4242": sent}, headers=headers)
         monkeypatch.setattr(server_module, "faz_client", client)
 
-        out = await _call(unmasked, "query_logs", {"time_range": WINDOW, "fields": ["action"]})
+        out = await _call(
+            unmasked, "fortianalyzer_query_logs", {"time_range": WINDOW, "fields": ["action"]}
+        )
 
         assert out["status"] == "success", out
         assert out["logs"] == [{"action": "deny\ufffd"}]
@@ -339,8 +347,8 @@ class TestTheReplyIsNotWrittenOutToBeChecked:
     @pytest.mark.parametrize(
         ("tool", "args"),
         [
-            ("query_logs", {"time_range": WINDOW}),
-            ("get_system_status", {}),
+            ("fortianalyzer_query_logs", {"time_range": WINDOW}),
+            ("fortianalyzer_get_system_status", {}),
         ],
         ids=["raw-path", "pyfmg-path"],
     )

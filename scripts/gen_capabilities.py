@@ -20,12 +20,13 @@ DOMAIN = "fortianalyzer"
 _LIST = """
 import asyncio, json
 from fortianalyzer_mcp.server import mcp
-print(json.dumps([{"name": t.name, "description": t.description or "", "ann": t.annotations.model_dump(by_alias=False) if t.annotations else {}} for t in asyncio.run(mcp.list_tools())]))
+from fortianalyzer_mcp.naming import LEGACY
+print(json.dumps([{"name": t.name, "legacy": LEGACY[t.name], "description": t.description or "", "ann": t.annotations.model_dump(by_alias=False) if t.annotations else {}} for t in asyncio.run(mcp.list_tools())]))
 """
 
 
-def _tools(mode: str) -> list[dict]:
-    env = {**os.environ, "FAZ_TOOL_MODE": mode, "FAZ_SKILLS_ENABLED": "false"}
+def _tools(mode: str, skills: bool = False) -> list[dict]:
+    env = {**os.environ, "FAZ_TOOL_MODE": mode, "FAZ_SKILLS_ENABLED": str(skills).lower()}
     env.setdefault("FORTIANALYZER_HOST", "ci-dummy.local")
     env.setdefault("FORTIANALYZER_API_TOKEN", "placeholder-not-a-real-token")
     out = subprocess.run(
@@ -47,7 +48,8 @@ def build() -> dict:
             if name in caps:
                 caps[name]["modes"].append(mode)
                 continue
-            verb, _, rest = name.partition("_")
+            # the id comes from the pre-2.21 function name, so ids stay stable across the rename
+            verb, _, rest = t["legacy"].partition("_")
             read = bool(ann.get("read_only_hint"))
             caps[name] = {
                 "id": f"{DOMAIN}.{(rest or 'tool').replace('_', '-')}.{verb}",
@@ -72,7 +74,9 @@ def build() -> dict:
         "genericCapabilityLayer": {
             "enabled": True,
             "optIn": True,
-            "modes": {m: [c["toolName"] for c in caps.values() if m in c["modes"]] for m in MODES[1:]},
+            "modes": {
+                m: [c["toolName"] for c in caps.values() if m in c["modes"]] for m in MODES[1:]
+            },
         },
         "schemas": {},
     }

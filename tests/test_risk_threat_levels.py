@@ -10,7 +10,7 @@ builds with the counts the bare form gives on 8.0.2.
 Now the level is read from ``severity`` when a row has it, else ``level_s``,
 else ``threatlevel``; a row with none of them is named in a warning; and the
 view is asked with the endpoint address as a one-host network. The rows run
-through the real ``get_fortiview_data`` on a fake client, so the filter is
+through the real ``fortianalyzer_get_fortiview_data`` on a fake client, so the filter is
 pinned where the appliance would receive it.
 """
 

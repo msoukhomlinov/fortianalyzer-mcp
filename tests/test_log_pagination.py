@@ -1,6 +1,6 @@
 """Tests for log search pagination, tid lifecycle, and reuse.
 
-These exercise query_logs / fetch_more_logs / cancel_log_search through a
+These exercise fortianalyzer_query_logs / fortianalyzer_fetch_more_logs / fortianalyzer_cancel_log_search through a
 stateful in-memory FortiAnalyzer fake that models the *real* appliance
 contract discovered on the lab FAZ (7.6.x), under the poll-before-fetch rule:
 
@@ -482,7 +482,7 @@ class TestFetchMoreLogs:
     async def test_pagination_offset_limit_regression(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """Regression: query_logs(limit=10) -> fetch_more_logs(offset=5, limit=5)."""
+        """Regression: fortianalyzer_query_logs(limit=10) -> fortianalyzer_fetch_more_logs(offset=5, limit=5)."""
         fake = FakeFaz(_rows(25))
         _install(monkeypatch, fake)
 
@@ -506,7 +506,7 @@ class TestFetchMoreLogs:
     async def test_timeout_is_forwarded_to_page_runner(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """fetch_more_logs(timeout=180) forwards 180 into _run_logsearch_page."""
+        """fortianalyzer_fetch_more_logs(timeout=180) forwards 180 into _run_logsearch_page."""
         fake = FakeFaz(_rows(25))
         _install(monkeypatch, fake)
 
@@ -528,7 +528,7 @@ class TestFetchMoreLogs:
         assert seen["timeout"] == 180
 
     async def test_reuses_query_context_from_handle(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """fetch_more_logs reuses the ADOM and filter recorded for the handle."""
+        """fortianalyzer_fetch_more_logs reuses the ADOM and filter recorded for the handle."""
         fake = FakeFaz(_rows(25))
         _install(monkeypatch, fake)
 
@@ -657,7 +657,7 @@ class TestCancelLogSearch:
 
         assert bad["status"] == "error"
         assert bad["error"] == "adom_mismatch"
-        assert bad["operation"] == "cancel_log_search"
+        assert bad["operation"] == "fortianalyzer_cancel_log_search"
         assert fake.cancelled == []
         assert tid in log_tools._SEARCH_REGISTRY
 
@@ -786,7 +786,7 @@ class TestReconnectOnce:
     async def test_fetch_more_logs_reconnects_when_session_dropped(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """fetch_more_logs also revives a dropped session before paging."""
+        """fortianalyzer_fetch_more_logs also revives a dropped session before paging."""
         fake = FakeFaz(_rows(25))
         _install(monkeypatch, fake)
 

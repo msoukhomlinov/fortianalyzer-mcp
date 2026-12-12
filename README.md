@@ -38,7 +38,7 @@ This MCP server provides a comprehensive interface to FortiAnalyzer's capabiliti
 | **IOC Analysis** | Run IOC rescans, check license status, view rescan history |
 | **Device Management** | List/add/delete devices, manage device groups and VDOMs |
 | **System** | System status, HA status, ADOM management, task monitoring |
-| **Skills Layer** *(beta)* | `faz_skill` dispatcher: 16 opinionated multi-tool orchestrations across data-access, enrichment, and analysis tiers (incident correlation, triage, threat-intel, asset/identity lookups, risk scoring, full investigation, deep root-cause investigation, proactive hunting) with validated, versioned output schemas — off by default |
+| **Skills Layer** *(beta)* | `fortianalyzer_skill` dispatcher: 16 opinionated multi-tool orchestrations across data-access, enrichment, and analysis tiers (incident correlation, triage, threat-intel, asset/identity lookups, risk scoring, full investigation, deep root-cause investigation, proactive hunting) with validated, versioned output schemas — off by default |
 | **Data Masking** *(beta)* | Reversible FPE masking of IOC/PII fields (IPs, MACs, hostnames, usernames, domains, emails) in tool outputs, with automatic unmasking of tokens in tool arguments — off by default |
 
 ## Requirements
@@ -409,46 +409,46 @@ three; see CHANGELOG.md for the migration table.
 
 | Tool | Description |
 |------|-------------|
-| `get_system_status` | Get FortiAnalyzer system status and version info |
-| `get_ha_status` | Get High Availability cluster status |
-| `list_adoms` | List all Administrative Domains |
-| `get_adom` | Get specific ADOM details |
-| `list_devices` | List devices in an ADOM |
-| `get_device` | Get specific device information |
-| `list_tasks` | List background tasks |
-| `get_task` | Get task details by ID |
-| `wait_for_task` | Wait for a task to complete |
-| `get_api_ratelimit` | Get API rate limiting configuration (FAZ 7.6.5+) |
-| `update_api_ratelimit` | Update API rate limits (FAZ 7.6.5+) |
+| `fortianalyzer_get_system_status` | Get FortiAnalyzer system status and version info |
+| `fortianalyzer_get_ha_status` | Get High Availability cluster status |
+| `fortianalyzer_list_adoms` | List all Administrative Domains |
+| `fortianalyzer_get_adom` | Get specific ADOM details |
+| `fortianalyzer_list_devices` | List devices in an ADOM |
+| `fortianalyzer_get_device` | Get specific device information |
+| `fortianalyzer_list_tasks` | List background tasks |
+| `fortianalyzer_get_task` | Get task details by ID |
+| `fortianalyzer_wait_for_task` | Wait for a task to complete |
+| `fortianalyzer_get_api_ratelimit` | Get API rate limiting configuration (FAZ 7.6.5+) |
+| `fortianalyzer_update_api_ratelimit` | Update API rate limits (FAZ 7.6.5+) |
 
 ### Device Management Tools (8 tools)
 
 | Tool | Description |
 |------|-------------|
-| `list_device_groups` | List device groups in an ADOM |
-| `list_device_vdoms` | List VDOMs for a device |
-| `add_device` | Add a new device to FortiAnalyzer |
-| `delete_device` | Remove a device from FortiAnalyzer |
-| `add_devices_bulk` | Add multiple devices at once |
-| `delete_devices_bulk` | Remove multiple devices at once |
-| `get_device_info` | Get detailed device information |
-| `search_devices` | Search devices with filters |
+| `fortianalyzer_list_device_groups` | List device groups in an ADOM |
+| `fortianalyzer_list_device_vdoms` | List VDOMs for a device |
+| `fortianalyzer_add_device` | Add a new device to FortiAnalyzer |
+| `fortianalyzer_delete_device` | Remove a device from FortiAnalyzer |
+| `fortianalyzer_add_devices_bulk` | Add multiple devices at once |
+| `fortianalyzer_delete_devices_bulk` | Remove multiple devices at once |
+| `fortianalyzer_get_device_info` | Get detailed device information |
+| `fortianalyzer_search_devices` | Search devices with filters |
 
 ### Log Tools (9 tools)
 
 | Tool | Description |
 |------|-------------|
-| `query_logs` | Query logs, or aggregate them: rows plus a reusable pagination handle, or `group_by` / `sample_by` / `count_only` (see below) |
-| `get_log_search_progress` | Check log search progress |
-| `fetch_more_logs` | Fetch another page for a `query_logs` handle (re-runs the query at a new offset) |
-| `cancel_log_search` | Release a pagination handle |
-| `get_log_stats` | Get log statistics |
-| `get_log_fields` | Get available log fields for a log type |
-| `get_logfiles_state` | Get log file state information |
-| `search_log_file` | Search one device's raw log file, for when `query_logs` finds nothing while the device is logging (FortiManager with the FortiAnalyzer feature) |
-| `get_pcap_file` | Download PCAP file for an IPS event |
+| `fortianalyzer_query_logs` | Query logs, or aggregate them: rows plus a reusable pagination handle, or `group_by` / `sample_by` / `count_only` (see below) |
+| `fortianalyzer_get_log_search_progress` | Check log search progress |
+| `fortianalyzer_fetch_more_logs` | Fetch another page for a `fortianalyzer_query_logs` handle (re-runs the query at a new offset) |
+| `fortianalyzer_cancel_log_search` | Release a pagination handle |
+| `fortianalyzer_get_log_stats` | Get log statistics |
+| `fortianalyzer_get_log_fields` | Get available log fields for a log type |
+| `fortianalyzer_get_logfiles_state` | Get log file state information |
+| `fortianalyzer_search_log_file` | Search one device's raw log file, for when `fortianalyzer_query_logs` finds nothing while the device is logging (FortiManager with the FortiAnalyzer feature) |
+| `fortianalyzer_get_pcap_file` | Download PCAP file for an IPS event |
 
-> **Aggregating instead of paging rows.** `query_logs` takes three mutually
+> **Aggregating instead of paging rows.** `fortianalyzer_query_logs` takes three mutually
 > exclusive aggregation parameters, and the names carry the guarantee:
 >
 > - `group_by="srcip"` — **exact**, because the appliance counted it. Only
@@ -475,22 +475,22 @@ three; see CHANGELOG.md for the migration table.
 >
 > The three former `search_traffic_logs` / `search_security_logs` /
 > `search_event_logs` helpers are gone: pass `logtype` plus structured
-> `filters` to `query_logs` instead.
+> `filters` to `fortianalyzer_query_logs` instead.
 
-> **Paginating log results:** call `query_logs(..., limit=N)`, then page with
-> `fetch_more_logs(tid=<handle>, offset=next_offset, limit=...)`. The returned
+> **Paginating log results:** call `fortianalyzer_query_logs(..., limit=N)`, then page with
+> `fortianalyzer_fetch_more_logs(tid=<handle>, offset=next_offset, limit=...)`. The returned
 > `tid` is a reusable pagination handle — FortiAnalyzer logsearch task ids are
-> single-use, so `fetch_more_logs` re-runs the same query at the new offset
+> single-use, so `fortianalyzer_fetch_more_logs` re-runs the same query at the new offset
 > (results are stably ordered for a fixed time window). Both tools return
 > `total` / `total_is_known`, `has_more`, `next_offset` (the offset for the next
 > page, or `null` when exhausted), `offset`/`limit`, and a `warnings` list (set
 > when the limit was clamped, the total is unknown, the timezone is undetected,
 > or the result set is large enough that aggregating with `group_by`/`sample_by`
 > is a better fit). A 0-result search is a clean `status:"success"` with `count:0` and
-> `has_more:false`. Call `cancel_log_search(tid=<handle>)` when finished; an
+> `has_more:false`. Call `fortianalyzer_cancel_log_search(tid=<handle>)` when finished; an
 > expired/unknown handle returns `error:"tid_invalid_or_expired"`.
 >
-> **Totals across pages (`total` vs `page_total`):** because `fetch_more_logs`
+> **Totals across pages (`total` vs `page_total`):** because `fortianalyzer_fetch_more_logs`
 > re-runs the search for each page, FortiAnalyzer may report a different
 > `total-count` from one page to the next even for the same fixed window (rows
 > indexed after page 0). To keep the headline figure stable, `total` is the
@@ -502,7 +502,7 @@ three; see CHANGELOG.md for the migration table.
 > figure drove `has_more` (`stable_total`, `best_effort_max_observed_total`,
 > `best_effort_page_total`, or `full_page_heuristic`); it answers a different
 > question than `total_count_stability` and the two may legitimately differ. A
-> handle is bound to the ADOM `query_logs` ran under — paging it with a different
+> handle is bound to the ADOM `fortianalyzer_query_logs` ran under — paging it with a different
 > `adom` returns `error:"adom_mismatch"`. When a broad/high-volume window reports
 > `drifted`, treat the total as **non-exact**: the window is **not
 > snapshot-consistent**, so row offsets may shift and individual rows can be
@@ -514,8 +514,8 @@ three; see CHANGELOG.md for the migration table.
 > `7-day`, `30-day`, `90-day`) or a custom
 > `"YYYY-MM-DD HH:MM:SS|YYYY-MM-DD HH:MM:SS"` window. Timestamps are interpreted
 > in the FAZ system timezone reported as `timezone`. For a 7-day or 30-day
-> investigation, set `time_range="7-day"` / `"30-day"` on `query_logs` or
-> `analyze_policy_traffic` and add the filters you need
+> investigation, set `time_range="7-day"` / `"30-day"` on `fortianalyzer_query_logs` or
+> `fortianalyzer_analyze_policy_traffic` and add the filters you need
 > (`action==accept`/`deny`, `policyid==N`, `srcip`/`dstip`/`dstport`, …).
 >
 > **Errors:** every tool error returns one envelope —
@@ -524,25 +524,25 @@ three; see CHANGELOG.md for the migration table.
 >
 > **Filters:** prefer the structured `filters` list — its field names are
 > validated and its operator spelling is handled for you. The raw `filter=`
-> argument on `query_logs` is a caller-controlled expert escape hatch and is
+> argument on `fortianalyzer_query_logs` is a caller-controlled expert escape hatch and is
 > **not** parsed for injection safety — pass trusted input only.
 
 ### Report Tools (9 tools)
 
 | Tool | Description |
 |------|-------------|
-| `list_report_templates` | List available report templates |
-| `list_report_layouts` | List available report layouts |
-| `run_report` | Start a report generation |
-| `fetch_report` | Check report generation status |
-| `get_report_data` | Download completed report data |
-| `get_running_reports` | List currently running reports |
-| `get_report_history` | Get report generation history |
-| `run_and_wait_report` | Run report and wait for completion |
-| `save_report` | Download and save report to disk |
+| `fortianalyzer_list_report_templates` | List available report templates |
+| `fortianalyzer_list_report_layouts` | List available report layouts |
+| `fortianalyzer_run_report` | Start a report generation |
+| `fortianalyzer_fetch_report` | Check report generation status |
+| `fortianalyzer_get_report_data` | Download completed report data |
+| `fortianalyzer_get_running_reports` | List currently running reports |
+| `fortianalyzer_get_report_history` | Get report generation history |
+| `fortianalyzer_run_and_wait_report` | Run report and wait for completion |
+| `fortianalyzer_save_report` | Download and save report to disk |
 
-> **Running a report:** `run_report` and `run_and_wait_report` run a *layout*
-> (`list_report_layouts`), not a template. Templates are the base a layout is
+> **Running a report:** `fortianalyzer_run_report` and `fortianalyzer_run_and_wait_report` run a *layout*
+> (`fortianalyzer_list_report_layouts`), not a template. Templates are the base a layout is
 > created from, and they can't be run. The `time_range` and `device` you pass
 > apply to that run only: they travel in the run request, so a layout with a
 > schedule keeps its schedule unchanged, and a layout without one runs without
@@ -555,63 +555,63 @@ three; see CHANGELOG.md for the migration table.
 
 | Tool | Description |
 |------|-------------|
-| `run_fortiview` | Start a FortiView analytics query |
-| `fetch_fortiview` | Fetch FortiView query results |
-| `get_fortiview_data` | Run FortiView and get results (auto-wait) |
+| `fortianalyzer_run_fortiview` | Start a FortiView analytics query |
+| `fortianalyzer_fetch_fortiview` | Fetch FortiView query results |
+| `fortianalyzer_get_fortiview_data` | Run FortiView and get results (auto-wait) |
 
 The seven `get_top_*` / `get_policy_hits` wrappers are gone; they differed from
-`get_fortiview_data` only in a hard-coded `view_name`. Pass the view yourself:
+`fortianalyzer_get_fortiview_data` only in a hard-coded `view_name`. Pass the view yourself:
 `top-sources`, `top-destinations`, `top-applications`, `top-websites`,
 `top-threats`, `top-cloud-applications`, `top-countries`, `site-to-site-ipsec`,
 `policy-hits`, `policy-line`. Note their defaults differed — `get_top_threats`
-and `get_policy_hits` defaulted to `24-hour`, `get_fortiview_data` defaults to
+and `get_policy_hits` defaulted to `24-hour`, `fortianalyzer_get_fortiview_data` defaults to
 `1-hour` — so pass `time_range` explicitly when migrating a call. An
 **unfiltered** view is exact; a **filtered** one is not verified (FortiAnalyzer
 does not reject filter fields it does not know, so an ignored filter would
-return an unfiltered top-N that looks exact). Use `query_logs(sample_by=[...],
+return an unfiltered top-N that looks exact). Use `fortianalyzer_query_logs(sample_by=[...],
 filters=[...])` when the answer must be filtered.
 
 ### Event/Alert Tools (9 tools)
 
 | Tool | Description |
 |------|-------------|
-| `get_alerts` | Get security alerts |
-| `get_alert_count` | Get alert count |
-| `acknowledge_alerts` | Mark alerts as acknowledged |
-| `unacknowledge_alerts` | Remove acknowledgment from alerts |
-| `get_alert_logs` | Get logs associated with alerts |
-| `get_alert_details` | Get detailed alert information |
-| `add_alert_comment` | Add comment to an alert |
-| `get_alert_incident_stats` | Get alert and incident statistics |
-| `get_alert_handlers` | List configured alert handlers (detection rules) |
+| `fortianalyzer_get_alerts` | Get security alerts |
+| `fortianalyzer_get_alert_count` | Get alert count |
+| `fortianalyzer_acknowledge_alerts` | Mark alerts as acknowledged |
+| `fortianalyzer_unacknowledge_alerts` | Remove acknowledgment from alerts |
+| `fortianalyzer_get_alert_logs` | Get logs associated with alerts |
+| `fortianalyzer_get_alert_details` | Get detailed alert information |
+| `fortianalyzer_add_alert_comment` | Add comment to an alert |
+| `fortianalyzer_get_alert_incident_stats` | Get alert and incident statistics |
+| `fortianalyzer_get_alert_handlers` | List configured alert handlers (detection rules) |
 
 ### Incident Management Tools (6 tools)
 
 | Tool | Description |
 |------|-------------|
-| `get_incidents` | List incidents |
-| `get_incident` | Get specific incident details |
-| `get_incident_count` | Get incident count |
-| `create_incident` | Create a new incident |
-| `update_incident` | Update incident status/details |
-| `get_incident_stats` | Get incident statistics |
+| `fortianalyzer_get_incidents` | List incidents |
+| `fortianalyzer_get_incident` | Get specific incident details |
+| `fortianalyzer_get_incident_count` | Get incident count |
+| `fortianalyzer_create_incident` | Create a new incident |
+| `fortianalyzer_update_incident` | Update incident status/details |
+| `fortianalyzer_get_incident_stats` | Get incident statistics |
 
 ### IOC Tools (6 tools)
 
 | Tool | Description |
 |------|-------------|
-| `get_ioc_license_state` | Check IOC license status |
-| `acknowledge_ioc_events` | Acknowledge IOC events |
-| `run_ioc_rescan` | Start an IOC rescan |
-| `get_ioc_rescan_status` | Check rescan progress |
-| `get_ioc_rescan_history` | Get rescan history |
-| `run_and_wait_ioc_rescan` | Run rescan and wait for completion |
+| `fortianalyzer_get_ioc_license_state` | Check IOC license status |
+| `fortianalyzer_acknowledge_ioc_events` | Acknowledge IOC events |
+| `fortianalyzer_run_ioc_rescan` | Start an IOC rescan |
+| `fortianalyzer_get_ioc_rescan_status` | Check rescan progress |
+| `fortianalyzer_get_ioc_rescan_history` | Get rescan history |
+| `fortianalyzer_run_and_wait_ioc_rescan` | Run rescan and wait for completion |
 
 ### Traffic Analysis Tools (1 tool)
 
 | Tool | Description |
 |------|-------------|
-| `analyze_policy_traffic` | Per-policy bounded traffic breakdown; `sample_by` picks the dimensions (default `["port", "service", "app"]`), `top_n=0` returns every bucket |
+| `fortianalyzer_analyze_policy_traffic` | Per-policy bounded traffic breakdown; `sample_by` picks the dimensions (default `["port", "service", "app"]`), `top_n=0` returns every bucket |
 
 It replaces `get_policy_traffic_profile` (the default `sample_by`),
 `get_policy_port_analysis` (`sample_by=["port"], top_n=0`) and
@@ -635,28 +635,28 @@ the summed per-slice total.
 
 | Tool | Description |
 |------|-------------|
-| `search_ips_logs` | Search IPS/attack logs with filters (severity, attack, CVE, IPs) |
-| `get_pcap_by_session` | Download PCAP file for a specific session ID |
-| `download_pcap_by_url` | Download PCAP using pcapurl from search results |
-| `search_and_download_pcaps` | Search and automatically download all matching PCAPs |
-| `list_available_pcaps` | List IPS events that have PCAP files available |
+| `fortianalyzer_search_ips_logs` | Search IPS/attack logs with filters (severity, attack, CVE, IPs) |
+| `fortianalyzer_get_pcap_by_session` | Download PCAP file for a specific session ID |
+| `fortianalyzer_download_pcap_by_url` | Download PCAP using pcapurl from search results |
+| `fortianalyzer_search_and_download_pcaps` | Search and automatically download all matching PCAPs |
+| `fortianalyzer_list_available_pcaps` | List IPS events that have PCAP files available |
 
 ### SOAR Tools (2 tools)
 
 | Tool | Description |
 |------|-------------|
-| `get_indicator_enrichment` | Stored threat-intel reputation for an indicator (needs SOAR licensed) |
-| `get_linked_indicators` | Indicators linked to an alert or incident |
+| `fortianalyzer_get_indicator_enrichment` | Stored threat-intel reputation for an indicator (needs SOAR licensed) |
+| `fortianalyzer_get_linked_indicators` | Indicators linked to an alert or incident |
 
 ### UEBA Tools (5 tools)
 
 | Tool | Description |
 |------|-------------|
-| `get_endpoints` | UEBA endpoint records |
-| `get_endpoint_vulnerabilities` | CVE records attributed to an endpoint |
-| `get_endpoint_stats` | Estate-scale endpoint statistics (risk denominators) |
-| `get_endusers` | UEBA end-user records |
-| `get_enduser_stats` | Estate-scale end-user statistics |
+| `fortianalyzer_get_endpoints` | UEBA endpoint records |
+| `fortianalyzer_get_endpoint_vulnerabilities` | CVE records attributed to an endpoint |
+| `fortianalyzer_get_endpoint_stats` | Estate-scale endpoint statistics (risk denominators) |
+| `fortianalyzer_get_endusers` | UEBA end-user records |
+| `fortianalyzer_get_enduser_stats` | Estate-scale end-user statistics |
 
 ## Usage Examples
 
@@ -684,8 +684,8 @@ the summed per-slice total.
 "List the most accessed websites today"
 ```
 
-(Claude reaches for `get_fortiview_data(view_name=...)` or
-`query_logs(group_by=...)` for these.)
+(Claude reaches for `fortianalyzer_get_fortiview_data(view_name=...)` or
+`fortianalyzer_query_logs(group_by=...)` for these.)
 
 ### Alert Management
 
@@ -715,11 +715,11 @@ the summed per-slice total.
 
 ## Skills Layer (beta)
 
-**Two different things are called skills here.** `faz_guide` is the always-on guide: static outcome playbooks (tid families, filter grammar, log search, result shaping, time ranges) that carry the rules the short server instructions point to; it reads nothing from FortiAnalyzer and is available in every mode. `faz_skill`, below, is executable: composite read-only orchestrations. They are kept apart on purpose: composites that bound several reads into one task-shaped call are the pattern the tool-surface guidance favours, so `faz_skill` stays as is (off by default, `full` mode only, read-only contract, writes still pass the write policy), and its 16 skills are not rewritten as guide text because a playbook would make the model repeat the fan-out call by call. Guide text is limited to what a tool cannot enforce.
+**Two different things are called skills here.** `fortianalyzer_guide` is the always-on guide: static outcome playbooks (tid families, filter grammar, log search, result shaping, time ranges) that carry the rules the short server instructions point to; it reads nothing from FortiAnalyzer and is available in every mode. `fortianalyzer_skill`, below, is executable: composite read-only orchestrations. They are kept apart on purpose: composites that bound several reads into one task-shaped call are the pattern the tool-surface guidance favours, so `fortianalyzer_skill` stays as is (off by default, `full` mode only, read-only contract, writes still pass the write policy), and its 16 skills are not rewritten as guide text because a playbook would make the model repeat the fan-out call by call. Guide text is limited to what a tool cannot enforce.
 
-With `FAZ_SKILLS_ENABLED=true`, one additional tool is registered: `faz_skill(skill, params)` — a dispatcher for opinionated multi-tool orchestrations that return validated, versioned structured results (`schema_version` in every response). Off by default; no behavior change unless enabled.
+With `FAZ_SKILLS_ENABLED=true`, one additional tool is registered: `fortianalyzer_skill(skill, params)` — a dispatcher for opinionated multi-tool orchestrations that return validated, versioned structured results (`schema_version` in every response). Off by default; no behavior change unless enabled.
 
-This is **Waves 1–3** of the skills roadmap — **16 skills**. Wave 3 adds behavioral analysis (`investigate_deep`, `hunt`) on top of two new UEBA `/stats` readers (`get_endpoint_stats`, `get_enduser_stats`) that supply estate-scale denominators; see [RFC #44](https://github.com/rstierli/fortianalyzer-mcp/issues/44). The 16, grouped by tier:
+This is **Waves 1–3** of the skills roadmap — **16 skills**. Wave 3 adds behavioral analysis (`investigate_deep`, `hunt`) on top of two new UEBA `/stats` readers (`fortianalyzer_get_endpoint_stats`, `fortianalyzer_get_enduser_stats`) that supply estate-scale denominators; see [RFC #44](https://github.com/rstierli/fortianalyzer-mcp/issues/44). The 16, grouped by tier:
 
 | Skill | Tier | What it does |
 |---|---|---|
@@ -742,104 +742,104 @@ This is **Waves 1–3** of the skills roadmap — **16 skills**. Wave 3 adds beh
 
 Every skill returns a versioned pydantic result (`schema_version` in every response), takes `extra="forbid"` params, and is read-only. Enrichment/context sections degrade independently to a documented `FeatureGap` marker when a data source is unlicensed or unavailable — only a failed *subject* fails the skill.
 
-In normal use you describe the task in natural language and the model builds the `faz_skill` call; the JSON forms below are what that produces (all parameters except the ones noted are optional, with sensible defaults).
+In normal use you describe the task in natural language and the model builds the `fortianalyzer_skill` call; the JSON forms below are what that produces (all parameters except the ones noted are optional, with sensible defaults).
 
 **`incidents`** — incidents in a window with correlated alerts:
 ```jsonc
-faz_skill(skill="incidents")                                    // last 7 days, up to 50
-faz_skill(skill="incidents", params={"time_range": "24-hour", "filter": "severity==high"})
-faz_skill(skill="incidents", params={"limit": 100, "include_alerts": false})  // faster, no correlation
+fortianalyzer_skill(skill="incidents")                                    // last 7 days, up to 50
+fortianalyzer_skill(skill="incidents", params={"time_range": "24-hour", "filter": "severity==high"})
+fortianalyzer_skill(skill="incidents", params={"limit": 100, "include_alerts": false})  // faster, no correlation
 ```
 
 **`reports`** — list report history or fetch one:
 ```jsonc
-faz_skill(skill="reports")                                      // list the last 7 days of reports
-faz_skill(skill="reports", params={"action": "list", "title": "Weekly Security"})
-faz_skill(skill="reports", params={"action": "fetch", "tid": 528613989, "output_format": "PDF"})
+fortianalyzer_skill(skill="reports")                                      // list the last 7 days of reports
+fortianalyzer_skill(skill="reports", params={"action": "list", "title": "Weekly Security"})
+fortianalyzer_skill(skill="reports", params={"action": "fetch", "tid": 528613989, "output_format": "PDF"})
 ```
 
 **`log_search`** — one filter-based search, verbatim rows:
 ```jsonc
-faz_skill(skill="log_search", params={"filter": "srcip==10.0.0.5", "time_range": "1-hour"})
-faz_skill(skill="log_search", params={"logtype": "ips", "filter": "severity==critical", "limit": 200})
+fortianalyzer_skill(skill="log_search", params={"filter": "srcip==10.0.0.5", "time_range": "1-hour"})
+fortianalyzer_skill(skill="log_search", params={"logtype": "ips", "filter": "severity==critical", "limit": 200})
 ```
 
 **`triage`** — evidence + assessment for exactly one subject (`alert_id` **or** `incident_id`):
 ```jsonc
-faz_skill(skill="triage", params={"incident_id": "IN00000019"})
-faz_skill(skill="triage", params={"alert_id": "202606121000000041", "context_time_range": "7-day"})
+fortianalyzer_skill(skill="triage", params={"incident_id": "IN00000019"})
+fortianalyzer_skill(skill="triage", params={"alert_id": "202606121000000041", "context_time_range": "7-day"})
 ```
 
 **`incident_summary`** — structured writeup of one incident (`incident_id` required):
 ```jsonc
-faz_skill(skill="incident_summary", params={"incident_id": "IN00000019"})
-faz_skill(skill="incident_summary", params={"incident_id": "IN00000019", "time_range": "30-day", "max_alerts": 25})
+fortianalyzer_skill(skill="incident_summary", params={"incident_id": "IN00000019"})
+fortianalyzer_skill(skill="incident_summary", params={"incident_id": "IN00000019", "time_range": "30-day", "max_alerts": 25})
 ```
 
 **`asset_lookup` / `identity_lookup` / `alert_rules`** — UEBA and detection-rule data access:
 ```jsonc
-faz_skill(skill="asset_lookup", params={"hostname": "ws-finance"})       // endpoints + attributed CVEs
-faz_skill(skill="asset_lookup", params={"epids": [4561], "include_vulnerabilities": true})
-faz_skill(skill="identity_lookup", params={"username": "roland", "detail_level": "extended"})
-faz_skill(skill="alert_rules", params={"handler_type": "correlation"})
+fortianalyzer_skill(skill="asset_lookup", params={"hostname": "ws-finance"})       // endpoints + attributed CVEs
+fortianalyzer_skill(skill="asset_lookup", params={"epids": [4561], "include_vulnerabilities": true})
+fortianalyzer_skill(skill="identity_lookup", params={"username": "roland", "detail_level": "extended"})
+fortianalyzer_skill(skill="alert_rules", params={"handler_type": "correlation"})
 ```
 
 **`threat_intel`** — stored SOAR reputation (needs SOAR licensed); explicit indicators or those linked to a subject:
 ```jsonc
-faz_skill(skill="threat_intel", params={"indicators": [{"value": "203.0.113.7", "type": "IP"}]})
-faz_skill(skill="threat_intel", params={"incident_id": "IN00000019", "detail_level": "extended"})
+fortianalyzer_skill(skill="threat_intel", params={"indicators": [{"value": "203.0.113.7", "type": "IP"}]})
+fortianalyzer_skill(skill="threat_intel", params={"incident_id": "IN00000019", "detail_level": "extended"})
 ```
 With `detail_level="extended"`, each indicator carries a `sources[]` breakdown normalizing every reputation engine — e.g. FortiGuard-CTS verdict alongside the VirusTotal detection ratio — while the verbatim per-engine payload stays under `record.enrichment-detail`.
 
 **`identity_profile` / `app_usage` / `network_context` / `risk_assessment`** — enrichment bundles:
 ```jsonc
-faz_skill(skill="identity_profile", params={"euid": 3})                  // user + endpoints + auth activity
-faz_skill(skill="app_usage", params={"time_range": "24-hour"})          // apps/websites/cloud + DLP
-faz_skill(skill="network_context", params={"time_range": "7-day"})      // top dests/sources + geo + IPsec
-faz_skill(skill="risk_assessment", params={"euid": 3})                   // transparent composite 0-100 score
+fortianalyzer_skill(skill="identity_profile", params={"euid": 3})                  // user + endpoints + auth activity
+fortianalyzer_skill(skill="app_usage", params={"time_range": "24-hour"})          // apps/websites/cloud + DLP
+fortianalyzer_skill(skill="network_context", params={"time_range": "7-day"})      // top dests/sources + geo + IPsec
+fortianalyzer_skill(skill="risk_assessment", params={"euid": 3})                   // transparent composite 0-100 score
 ```
 
 **`investigate`** — one consolidated view of a subject, composed from the skills above (`alert_id` **or** `incident_id`):
 ```jsonc
-faz_skill(skill="investigate", params={"incident_id": "IN00000019"})
-faz_skill(skill="investigate", params={"alert_id": "202606121000000041", "detail_level": "extended"})
+fortianalyzer_skill(skill="investigate", params={"incident_id": "IN00000019"})
+fortianalyzer_skill(skill="investigate", params={"alert_id": "202606121000000041", "detail_level": "extended"})
 ```
 
 **`investigate_deep`** — deep reactive investigation with a backward root-cause chain + forward blast-radius (`incident_id` **or** `alert_id`, or a forward-only `entity`):
 ```jsonc
-faz_skill(skill="investigate_deep", params={"incident_id": "IN00000019"})
-faz_skill(skill="investigate_deep", params={"entity": "epid:1001", "impact_logtypes": ["traffic", "dns"]})  // forward-only
+fortianalyzer_skill(skill="investigate_deep", params={"incident_id": "IN00000019"})
+fortianalyzer_skill(skill="investigate_deep", params={"entity": "epid:1001", "impact_logtypes": ["traffic", "dns"]})  // forward-only
 ```
 
 **`hunt`** — proactive hunt (sweep) and/or an entity behaviour profile (exactly one subject: `indicator`, `entity`, or `filter`/`ttp`):
 ```jsonc
-faz_skill(skill="hunt", params={"indicator": {"value": "203.0.113.7", "type": "IP"}})   // sweep the estate for an IOC
-faz_skill(skill="hunt", params={"entity": "epid:1001"})                                  // percentile-calibrated behaviour profile
-faz_skill(skill="hunt", params={"filter": "srcip==10.0.0.5 and dstport==4444", "ttp": "C2 beacon"})  // hypothesis hunt
+fortianalyzer_skill(skill="hunt", params={"indicator": {"value": "203.0.113.7", "type": "IP"}})   // sweep the estate for an IOC
+fortianalyzer_skill(skill="hunt", params={"entity": "epid:1001"})                                  // percentile-calibrated behaviour profile
+fortianalyzer_skill(skill="hunt", params={"filter": "srcip==10.0.0.5 and dstport==4444", "ttp": "C2 beacon"})  // hypothesis hunt
 ```
 
 ### How an analyst uses skills
 
-The point of skills is that the analyst works in **intent** — plain questions — and the model builds the right `faz_skill` call. No memorizing tools or JSON. A real first-tier triage of one incident:
+The point of skills is that the analyst works in **intent** — plain questions — and the model builds the right `fortianalyzer_skill` call. No memorizing tools or JSON. A real first-tier triage of one incident:
 
 > **"An incident just fired — IN00000020. What am I looking at?"**
-> → `faz_skill(skill="investigate", params={"incident_id": "IN00000020"})`
+> → `fortianalyzer_skill(skill="investigate", params={"incident_id": "IN00000020"})`
 >
 > One call returns the triage assessment, the triggering alert, the affected asset, identity context, and the threat landscape. The analyst instantly sees: *a smart TV on the guest VLAN, a DNS query to a "botnet C&C" that is actually a Netflix image CDN, already blocked at the firewall.*
 
 > **"That domain looks like a CDN, not real C&C. Is anything they hit actually malicious?"**
-> → `faz_skill(skill="threat_intel", params={"incident_id": "IN00000020"})`
+> → `fortianalyzer_skill(skill="threat_intel", params={"incident_id": "IN00000020"})`
 >
 > Multi-source reputation (FortiGuard + VirusTotal, normalized) separates a truly-bad indicator from a noisy categorization — so the analyst does not chase a false positive.
 
 > **"Is that host doing anything unusual on the network, and is the perimeter healthy?"**
-> → `faz_skill(skill="network_context")`
+> → `fortianalyzer_skill(skill="network_context")`
 >
 > Top talkers, geo spread, and site-to-site VPN tunnel health in one structured result.
 
-Three plain-English questions replace ~15 raw tool calls (`get_incident`, `get_alerts`, `get_alert_logs`, `get_endpoints`, `get_indicator_enrichment`, `run_fortiview` ×N, poll, correlate). Every skill returns a **validated, versioned** result with honest gaps (`"no UEBA user for this euid"`, `"VPN widened to 90-day"`), so the analyst trusts what is present and knows what is missing.
+Three plain-English questions replace ~15 raw tool calls (`fortianalyzer_get_incident`, `fortianalyzer_get_alerts`, `fortianalyzer_get_alert_logs`, `fortianalyzer_get_endpoints`, `fortianalyzer_get_indicator_enrichment`, `fortianalyzer_run_fortiview` ×N, poll, correlate). Every skill returns a **validated, versioned** result with honest gaps (`"no UEBA user for this euid"`, `"VPN widened to 90-day"`), so the analyst trusts what is present and knows what is missing.
 
-- `faz_skill(skill="list")` (alias `"describe"`) returns the machine-readable catalogue including each skill's parameter and output JSON schema.
+- `fortianalyzer_skill(skill="list")` (alias `"describe"`) returns the machine-readable catalogue including each skill's parameter and output JSON schema.
 - All skills are read-only and additive — zero changes to the existing tools.
 - Requires FortiAnalyzer **7.6.7+**. Requires `FAZ_TOOL_MODE=full`; ignored (with a startup warning) in `dispatch` (the default) and `dynamic`.
 - Skill ids and output schemas are a stable contract; breaking changes bump `schema_version`.
@@ -850,7 +850,7 @@ Wave 3 adds two analysis skills that go past a single-subject bundle: `hunt` (pr
 
 **Profile one host for abnormal behaviour** — is `epid:1001` acting up?
 ```jsonc
-faz_skill(skill="hunt", params={"entity": "epid:1001"})
+fortianalyzer_skill(skill="hunt", params={"entity": "epid:1001"})
 ```
 ```jsonc
 {
@@ -885,7 +885,7 @@ The verdict is percentile-calibrated: `epid:1001` is not flagged because its raw
 
 **Sweep the estate for an IOC** — has anything talked to this IP?
 ```jsonc
-faz_skill(skill="hunt", params={"indicator": {"value": "203.0.113.7", "type": "IP"}})
+fortianalyzer_skill(skill="hunt", params={"indicator": {"value": "203.0.113.7", "type": "IP"}})
 ```
 ```jsonc
 {
@@ -923,7 +923,7 @@ Each sweep search returns one page of at most `sweep_limit` rows. When a page fi
 
 **Trace an incident backward and forward** — the full picture of `IN00000001`.
 ```jsonc
-faz_skill(skill="investigate_deep", params={"incident_id": "IN00000001"})
+fortianalyzer_skill(skill="investigate_deep", params={"incident_id": "IN00000001"})
 ```
 ```jsonc
 {
@@ -983,7 +983,7 @@ With `MASKING_ENABLED=true` (requires `FAZ_MASKING_KEY`), sensitive identifiers 
 
 ## Write policy
 
-Every tool that changes FortiAnalyzer (14 of them, the ones annotated `CREATES`, `UPDATES` or `DESTRUCTIVE`) is allowed, gated or denied by the server, whichever way it is reached: full mode, `execute_advanced_tool` in dynamic mode, or a skill. The policy comes from the tool's annotation, so a new write tool is guarded without further work.
+Every tool that changes FortiAnalyzer (14 of them, the ones annotated `CREATES`, `UPDATES` or `DESTRUCTIVE`) is allowed, gated or denied by the server, whichever way it is reached: full mode, `fortianalyzer_execute_advanced_tool` in dynamic mode, or a skill. The policy comes from the tool's annotation, so a new write tool is guarded without further work.
 
 | Variable | Meaning |
 |---|---|
@@ -992,9 +992,11 @@ Every tool that changes FortiAnalyzer (14 of them, the ones annotated `CREATES`,
 
 Unset, destructive tools are `deny` and creates and updates are `allow`. A denied call answers `OP_NOT_ALLOWED` and sends nothing to FortiAnalyzer. A `gate` call asks the person once through MCP form elicitation; a caller that cannot be asked answers `GATE_UNSUPPORTED`, a refusal `GATE_DECLINED`, and nothing is sent either way. The server never asks on its own. Pass `preview=true` to any write tool to get a structured preview of the change (nothing is applied).
 
-**Migrating to 2.19.0 (breaking).** `delete_device`, `delete_devices_bulk`, `update_api_ratelimit` and `cancel_log_search` were open before and are denied now. To keep the old behaviour set `FAZ_WRITE_POLICY=destructive:allow`; to allow one tool, `FAZ_WRITE_POLICY=delete_device:allow`; for read-only analysts `FAZ_READ_ONLY=true`. Unattended callers (cron, workflow engines) should use `allow` or `deny` only, never `gate`.
+**Migrating to 2.19.0 (breaking).** `fortianalyzer_delete_device`, `fortianalyzer_delete_devices_bulk`, `fortianalyzer_update_api_ratelimit` and `fortianalyzer_cancel_log_search` were open before and are denied now. To keep the old behaviour set `FAZ_WRITE_POLICY=destructive:allow`; to allow one tool, `FAZ_WRITE_POLICY=fortianalyzer_delete_device:allow`; for read-only analysts `FAZ_READ_ONLY=true`. Unattended callers (cron, workflow engines) should use `allow` or `deny` only, never `gate`.
 
 ## Tool Modes
+
+Every tool is served as `fortianalyzer_<name>` (since 2.21.0, breaking). `faz_search` is now `fortianalyzer_search`, `find_fortianalyzer_tool` is `fortianalyzer_find_tool`; `docs/tool-rename-map.md` lists all old and new names.
 
 **Migrating to 2.20.0 (breaking).** The default `FAZ_TOOL_MODE` is now `dispatch` (5 tools) instead of `full` (75). To keep the previous behaviour set `FAZ_TOOL_MODE=full`. The skills layer (`FAZ_SKILLS_ENABLED`) works only in `full` mode.
 
@@ -1008,7 +1010,7 @@ FAZ_TOOL_MODE=full
 
 ### Dynamic Mode
 
-Only discovery tools are loaded initially, reducing context usage by ~90%. Use `find_fortianalyzer_tool()` to discover available tools and `execute_advanced_tool()` to run them.
+Only discovery tools are loaded initially, reducing context usage by ~90%. Use `fortianalyzer_find_tool()` to discover available tools and `fortianalyzer_execute_advanced_tool()` to run them.
 
 ```bash
 FAZ_TOOL_MODE=dynamic
@@ -1018,16 +1020,16 @@ Note: the skills layer is not available in dynamic mode (beta limitation); `FAZ_
 
 ### Dispatch Mode
 
-The default since 2.20.0. Four slim meta-tools plus `faz_guide` replace the whole catalogue (about 1.3K tokens, against about 1.1K for dynamic and 36K for full):
+The default since 2.20.0. Four slim meta-tools plus `fortianalyzer_guide` replace the whole catalogue (about 1.3K tokens, against about 1.1K for dynamic and 36K for full):
 
 | Tool | Annotation | Use |
 |---|---|---|
-| `faz_search(query, limit)` | read-only, local | Ranked search over the operation catalogue; never empty (a miss returns the category outline) |
-| `faz_describe(tool_name)` | read-only, local | Exact input schema of one operation, and whether it reads or writes |
-| `faz_read(tool_name, parameters)` | read-only | Run a read operation; refuses a write operation (`NOT_A_READ_OPERATION`) |
-| `faz_write(tool_name, parameters, preview)` | not read-only, destructive | Run a write operation under the write policy; refuses a read operation (`NOT_A_WRITE_OPERATION`) |
+| `fortianalyzer_search(query, limit)` | read-only, local | Ranked search over the operation catalogue; never empty (a miss returns the category outline) |
+| `fortianalyzer_describe(tool_name)` | read-only, local | Exact input schema of one operation, and whether it reads or writes |
+| `fortianalyzer_read(tool_name, parameters)` | read-only | Run a read operation; refuses a write operation (`NOT_A_READ_OPERATION`) |
+| `fortianalyzer_write(tool_name, parameters, preview)` | not read-only, destructive | Run a write operation under the write policy; refuses a read operation (`NOT_A_WRITE_OPERATION`) |
 
-`faz_write` is annotated by reachability (it can reach `delete_device`), as `execute_advanced_tool` is. Every write goes through the same write policy as the other modes: `FAZ_READ_ONLY`, `FAZ_WRITE_POLICY`, `preview=true`, gate confirmation, destructive tools denied by default. Masking and unmasking are unchanged. `FAZ_SKILLS_ENABLED` is ignored in dispatch mode (and in dynamic mode): the server logs one warning at startup and `faz_skill` is not registered. Set `FAZ_TOOL_MODE=full` to use skills.
+`fortianalyzer_write` is annotated by reachability (it can reach `fortianalyzer_delete_device`), as `fortianalyzer_execute_advanced_tool` is. Every write goes through the same write policy as the other modes: `FAZ_READ_ONLY`, `FAZ_WRITE_POLICY`, `preview=true`, gate confirmation, destructive tools denied by default. Masking and unmasking are unchanged. `FAZ_SKILLS_ENABLED` is ignored in dispatch mode (and in dynamic mode): the server logs one warning at startup and `fortianalyzer_skill` is not registered. Set `FAZ_TOOL_MODE=full` to use skills.
 
 ```bash
 FAZ_TOOL_MODE=dispatch
@@ -1059,7 +1061,7 @@ fortianalyzer-mcp/
 │   │   └── traffic_tools.py   # Policy traffic analysis tools
 │   ├── skills/                # Skills layer (beta, FAZ_SKILLS_ENABLED)
 │   │   ├── catalog.py         # Skill registry + machine-readable catalogue
-│   │   ├── dispatcher.py      # The faz_skill dispatcher tool
+│   │   ├── dispatcher.py      # The fortianalyzer_skill dispatcher tool
 │   │   ├── handlers.py        # Skill orchestrations over the raw tools
 │   │   └── models.py          # Pydantic parameter/output schemas (versioned)
 │   ├── masking/               # Reversible data masking (beta, MASKING_ENABLED)
@@ -1148,7 +1150,7 @@ LOG_LEVEL=DEBUG fortianalyzer-mcp
 - For production, use a valid (CA-trusted) SSL certificate on the FAZ
 
 **Report Generation Issues**
-- Ensure the report layout exists (use `list_report_layouts`); a template id can't be run
+- Ensure the report layout exists (use `fortianalyzer_list_report_layouts`); a template id can't be run
 - A report covers the schedule's period instead of the one you asked for: upgrade to 2.18.0 or later (#198)
 - Verify the ADOM has the required data for the report
 - Check FortiAnalyzer has sufficient disk space

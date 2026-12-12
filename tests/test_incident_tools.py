@@ -74,7 +74,7 @@ class TestIncidentClient:
     async def test_get_incidents_success(
         self, mock_client_with_incidents: FortiAnalyzerClient
     ) -> None:
-        """Test get_incidents returns incident data."""
+        """Test fortianalyzer_get_incidents returns incident data."""
         result = await mock_client_with_incidents.get_incidents(
             adom="root",
             time_range={"start": "2024-01-01 00:00:00", "end": "2024-01-02 00:00:00"},
@@ -134,7 +134,7 @@ class TestIncidentClient:
         assert result["total"] == 25
 
     async def test_get_incidents_not_connected(self) -> None:
-        """Test get_incidents raises when not connected."""
+        """Test fortianalyzer_get_incidents raises when not connected."""
         from fortianalyzer_mcp.utils.errors import ConnectionError
 
         client = FortiAnalyzerClient(
@@ -146,7 +146,7 @@ class TestIncidentClient:
             await client.get_incidents(adom="root")
 
     async def test_get_incident_not_connected(self) -> None:
-        """Test get_incident raises when not connected."""
+        """Test fortianalyzer_get_incident raises when not connected."""
         from fortianalyzer_mcp.utils.errors import ConnectionError
 
         client = FortiAnalyzerClient(
@@ -170,7 +170,7 @@ class TestIncidentClient:
             await client.get_incidents_count(adom="root")
 
     async def test_create_incident_not_connected(self) -> None:
-        """Test create_incident raises when not connected."""
+        """Test fortianalyzer_create_incident raises when not connected."""
         from fortianalyzer_mcp.utils.errors import ConnectionError
 
         client = FortiAnalyzerClient(
@@ -214,7 +214,7 @@ class TestIncidentClient:
         for absent in ("status", "description", "epid", "euid", "name"):
             assert absent not in sent
         # The ADD response carries incid at the TOP level, no data wrapper
-        # (asymmetric with get_incident, which unwraps data). Keep it raw.
+        # (asymmetric with fortianalyzer_get_incident, which unwraps data). Keep it raw.
         assert result["incid"] == "IN00000042"
 
     async def test_create_incident_sends_optional_params_when_given(
@@ -247,7 +247,7 @@ class TestIncidentClient:
         assert sent["name"] == "Suspicious Login Activity"
 
     async def test_update_incident_not_connected(self) -> None:
-        """Test update_incident raises when not connected."""
+        """Test fortianalyzer_update_incident raises when not connected."""
         from fortianalyzer_mcp.utils.errors import ConnectionError
 
         client = FortiAnalyzerClient(
@@ -263,7 +263,7 @@ class TestIncidentClient:
             )
 
     async def test_get_incident_stats_not_connected(self) -> None:
-        """Test get_incident_stats raises when not connected."""
+        """Test fortianalyzer_get_incident_stats raises when not connected."""
         from fortianalyzer_mcp.utils.errors import ConnectionError
 
         client = FortiAnalyzerClient(
@@ -333,7 +333,7 @@ class TestGetIncidentsProjection:
 
         Some FAZ responses collapse a singleton result to a bare object rather
         than a one-item list. The skills layer (handlers.py) relies on
-        get_incidents always handing back a list under "data" -- iterating a
+        fortianalyzer_get_incidents always handing back a list under "data" -- iterating a
         bare dict would walk its keys, not rows.
         """
         self._install(monkeypatch, {"data": dict(self.ROW)})

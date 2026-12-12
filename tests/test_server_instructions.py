@@ -9,13 +9,13 @@ The fact these tests exist to protect is the **tid taxonomy**. Five tool
 families return something spelled ``tid``, and the values are not
 interchangeable:
 
-* ``query_logs`` -> an int that is a *reusable pagination handle*, not the
+* ``fortianalyzer_query_logs`` -> an int that is a *reusable pagination handle*, not the
   appliance task id (the appliance reaps that after one fetch).
-* ``run_fortiview`` -> an int appliance task id, one-shot, and only valid
+* ``fortianalyzer_run_fortiview`` -> an int appliance task id, one-shot, and only valid
   when re-paired with the same ``view_name``.
-* ``run_report`` -> a UUID *string*, not an int.
-* ``run_ioc_rescan`` -> an int appliance task id of a different job type.
-* ``search_ips_logs`` -> a vestigial echo of a reaped id; not usable at all.
+* ``fortianalyzer_run_report`` -> a UUID *string*, not an int.
+* ``fortianalyzer_run_ioc_rescan`` -> an int appliance task id of a different job type.
+* ``fortianalyzer_search_ips_logs`` -> a vestigial echo of a reaped id; not usable at all.
 
 A caller that generalises "I hold a tid, so I can page it" from the first
 to any of the others gets confusing failures. That is the misuse this
@@ -35,11 +35,14 @@ import pytest
 #: tools that consume it. Every name here must appear in the instructions:
 #: a family absent from the taxonomy is a family a caller will guess about.
 TID_FAMILIES = {
-    "query_logs": ("fetch_more_logs", "cancel_log_search"),
-    "run_fortiview": ("fetch_fortiview",),
-    "run_report": ("fetch_report", "get_report_data"),
-    "run_ioc_rescan": ("get_ioc_rescan_status",),
-    "search_ips_logs": (),
+    "fortianalyzer_query_logs": (
+        "fortianalyzer_fetch_more_logs",
+        "fortianalyzer_cancel_log_search",
+    ),
+    "fortianalyzer_run_fortiview": ("fortianalyzer_fetch_fortiview",),
+    "fortianalyzer_run_report": ("fortianalyzer_fetch_report", "fortianalyzer_get_report_data"),
+    "fortianalyzer_run_ioc_rescan": ("fortianalyzer_get_ioc_rescan_status",),
+    "fortianalyzer_search_ips_logs": (),
 }
 
 #: The FortiAnalyzer filter grammar the server itself emits. The raw
@@ -76,7 +79,7 @@ def served_instructions() -> str:
 
 @pytest.fixture(scope="module")
 def instructions(served_instructions: str) -> str:
-    """What a client can read up front plus what ``faz_guide`` serves.
+    """What a client can read up front plus what ``fortianalyzer_guide`` serves.
 
     The long facts moved out of the handshake into the guide (phase 3); the
     facts these tests freeze must still be reachable, from either place.
@@ -111,7 +114,7 @@ def test_instructions_name_every_tid_consumer(instructions: str, consumer: str) 
 
 
 def test_instructions_mark_the_logsearch_tid_as_a_reusable_handle(instructions: str) -> None:
-    """The query_logs tid must be distinguished from an appliance task id.
+    """The fortianalyzer_query_logs tid must be distinguished from an appliance task id.
 
     This is the single most misusable fact in the server: the value is a
     local pagination handle, so it survives repeated use, while every
@@ -121,13 +124,13 @@ def test_instructions_mark_the_logsearch_tid_as_a_reusable_handle(instructions: 
 
 
 def test_instructions_mark_the_ips_tid_as_unusable(instructions: str) -> None:
-    """search_ips_logs' tid is shape-identical to a handle but is inert."""
+    """fortianalyzer_search_ips_logs' tid is shape-identical to a handle but is inert."""
     lowered = instructions.lower()
     assert "vestigial" in lowered or "not usable" in lowered
 
 
 def test_instructions_state_the_report_tid_is_a_string(instructions: str) -> None:
-    """run_report breaks the int assumption every other family sets."""
+    """fortianalyzer_run_report breaks the int assumption every other family sets."""
     assert "uuid" in instructions.lower()
 
 
@@ -142,24 +145,24 @@ def test_instructions_point_large_result_sets_at_the_aggregation_tools(
 ) -> None:
     """A caller facing 100k rows should be steered off raw paging.
 
-    analyze_policy_traffic (successor to the retired policy trio) and
-    query_logs's own group_by/sample_by pre-aggregate server-side and are
+    fortianalyzer_analyze_policy_traffic (successor to the retired policy trio) and
+    fortianalyzer_query_logs's own group_by/sample_by pre-aggregate server-side and are
     honest about exactness; paging 100k rows through an LLM context is never
     the right answer to a volume question.
     """
-    assert "analyze_policy_traffic" in instructions
+    assert "fortianalyzer_analyze_policy_traffic" in instructions
 
 
 def test_instructions_document_the_field_trim_escape_hatch(instructions: str) -> None:
-    """list_adoms/list_devices default to every field; say so.
+    """fortianalyzer_list_adoms/fortianalyzer_list_devices default to every field; say so.
 
     The ``fields`` parameter has always existed on both. A reviewer with
-    live access still concluded ``list_devices`` had none, which is
+    live access still concluded ``fortianalyzer_list_devices`` had none, which is
     precisely the cost of leaving it undocumented here.
     """
     assert "fields" in instructions
-    assert "list_adoms" in instructions
-    assert "list_devices" in instructions
+    assert "fortianalyzer_list_adoms" in instructions
+    assert "fortianalyzer_list_devices" in instructions
 
 
 @pytest.mark.parametrize("op", STRUCTURED_FILTER_OPS)
@@ -173,13 +176,13 @@ def test_filters_parameter_is_named(instructions: str) -> None:
 
 
 def test_in_is_documented_for_the_array_dialect_tools(instructions: str) -> None:
-    """``in`` used to hard-error on search_devices/list_tasks, and the guide
+    """``in`` used to hard-error on fortianalyzer_search_devices/fortianalyzer_list_tasks, and the guide
     told callers to issue one call per value. It now compiles to an ``"||"``
     group (#146), so the guide has to say how it combines with the ``"&&"``
     chain, and must stop steering callers into the per-value workaround.
     """
-    assert "search_devices" in instructions
-    assert "list_tasks" in instructions
+    assert "fortianalyzer_search_devices" in instructions
+    assert "fortianalyzer_list_tasks" in instructions
     assert 'joined with "||"' in instructions
     assert "one call per value" not in instructions
 
@@ -302,8 +305,8 @@ def test_the_projection_tool_list_matches_the_tools_that_actually_take_fields(
     """The guide named the surface wrong in both directions before this.
 
     It claimed "Every read tool takes `fields`" when 15 of ~85 do -- and the
-    ones an LLM reaches for most (get_top_*, list_tasks, get_alert_details,
-    get_incident) still do not. An overclaim here is worse than silence: it
+    ones an LLM reaches for most (get_top_*, fortianalyzer_list_tasks, fortianalyzer_get_alert_details,
+    fortianalyzer_get_incident) still do not. An overclaim here is worse than silence: it
     sends the model to spend a call discovering a parameter that is not there.
 
     Derived from the tool signatures rather than from a second hand-written
@@ -342,7 +345,7 @@ def test_the_log_clock_anchor_names_the_tools_that_use_it(instructions: str) -> 
 
     Only the tools that call resolve_time_window do that. The others end the
     window at this server's clock, so with the newest log three days old,
-    query_logs and get_alerts given the same "1-hour" cover different hours.
+    fortianalyzer_query_logs and fortianalyzer_get_alerts given the same "1-hour" cover different hours.
     Derived from the tool bodies, so a tool that starts or stops calling
     resolve_time_window fails this test until the guide's sentence on the
     log clock names exactly those tools.
@@ -377,11 +380,14 @@ def test_the_log_clock_anchor_names_the_tools_that_use_it(instructions: str) -> 
     assert "Where a relative window ends" in section
     clause = section.split("Where a relative window ends")[1].split("newest ingested log")[0]
     named = {name for name in TOOL_CATALOGUE_NAMES if re.search(rf"\b{name}\b", clause)}
-    # fetch_more_logs pages a query_logs handle and reuses that handle's
-    # window, so the guide names it beside query_logs although it does not
+    # fortianalyzer_fetch_more_logs pages a fortianalyzer_query_logs handle and reuses that handle's
+    # window, so the guide names it beside fortianalyzer_query_logs although it does not
     # call resolve_time_window itself.
     assert "fetch_more_logs" not in anchored
-    assert named - {"fetch_more_logs"} == anchored, (
+    from fortianalyzer_mcp.naming import public_name
+
+    anchored = {public_name(name) for name in anchored}
+    assert named - {"fortianalyzer_fetch_more_logs"} == anchored, (
         f"the guide names {sorted(named)} on the log clock; the code anchors {sorted(anchored)}"
     )
 
@@ -390,7 +396,7 @@ def test_response_size_and_projection_do_not_contradict_each_other(instructions:
     """Two sections, six lines apart, said opposite things about the default.
 
     ``## Projection`` said the default is curated; ``## Response size`` said
-    list_adoms and list_devices "return every field by default". Both were
+    fortianalyzer_list_adoms and fortianalyzer_list_devices "return every field by default". Both were
     true of different tools, which is exactly what made the pair read as a
     contradiction. The reconciliation is that the tools with no curated
     default are named as such in both places.
@@ -398,15 +404,18 @@ def test_response_size_and_projection_do_not_contradict_each_other(instructions:
     assert "return every field by default" not in instructions
     projection = instructions.split("## Projection")[1].split("## Choosing")[0]
     assert "no curated default" in projection
-    assert "list_adoms and list_devices have no curated default" in instructions
+    assert (
+        "fortianalyzer_list_adoms and fortianalyzer_list_devices have no curated default"
+        in instructions
+    )
 
 
 AGGREGATION_PARAMETERS = ("group_by", "sample_by", "count_only", "top_n")
 
 CONSOLIDATED_TOOLS = (
-    "get_fortiview_data",
-    "analyze_policy_traffic",
-    "query_logs",
+    "fortianalyzer_get_fortiview_data",
+    "fortianalyzer_analyze_policy_traffic",
+    "fortianalyzer_query_logs",
 )
 
 REMOVED_TOOL_NAMES = (
@@ -478,8 +487,8 @@ def test_the_group_by_filter_rule_matches_the_code(instructions: str) -> None:
         "instructions": instructions,
         "README.md": _readme(),
         "INTERNAL_ARCHITECTURE.md": architecture.read_text(),
-        "query_logs": log_tools.query_logs.__doc__ or "",
-        "get_fortiview_data": fortiview_tools.get_fortiview_data.__doc__ or "",
+        "fortianalyzer_query_logs": log_tools.query_logs.__doc__ or "",
+        "fortianalyzer_get_fortiview_data": fortiview_tools.get_fortiview_data.__doc__ or "",
     }
     for where, text in texts.items():
         flat = " ".join(text.lower().split())
@@ -535,7 +544,7 @@ def test_instructions_head_carries_the_hard_rules(served_instructions: str) -> N
         "OP_NOT_ALLOWED",
         "GATE_UNSUPPORTED",
         "never valid in another",
-        "faz_guide",
+        "fortianalyzer_guide",
     ):
         assert token in head, f"{token!r} is not in the first 512 characters"
 
@@ -543,7 +552,7 @@ def test_instructions_head_carries_the_hard_rules(served_instructions: str) -> N
 def test_instructions_stay_inside_the_size_budget(served_instructions: str) -> None:
     """Under the 3,500-character target (clients truncate at 4,096).
 
-    The long tables belong in faz_guide; a paste of one back here fails this.
+    The long tables belong in fortianalyzer_guide; a paste of one back here fails this.
     """
     assert len(served_instructions) <= 3500, len(served_instructions)
 

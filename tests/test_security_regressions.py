@@ -100,7 +100,7 @@ class TestDeviceCredentialSanitization:
 
 
 class TestIncidentInputValidation:
-    """create_incident/update_incident must reject invalid severity/status."""
+    """fortianalyzer_create_incident/fortianalyzer_update_incident must reject invalid severity/status."""
 
     async def test_create_incident_rejects_invalid_severity(self) -> None:
         result = await incident_tools.create_incident(

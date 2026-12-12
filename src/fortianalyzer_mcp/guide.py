@@ -1,4 +1,4 @@
-"""``faz_guide``: outcome playbooks served on request.
+"""``fortianalyzer_guide``: outcome playbooks served on request.
 
 No arguments returns the index (one line per skill). ``skill`` returns that
 skill; ``skill`` plus ``section`` returns one ``##`` section of it. Static text

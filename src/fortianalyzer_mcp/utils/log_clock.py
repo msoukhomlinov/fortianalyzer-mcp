@@ -107,7 +107,7 @@ def _device_name(device: str | None) -> str | None:
 async def _serials_of(client: Any, adom: str, name: str) -> list[str]:
     """The serials a device name logs under.
 
-    Read from ``logstats`` the way ``search_log_file`` reads them:
+    Read from ``logstats`` the way ``fortianalyzer_search_log_file`` reads them:
     ``data.devs[]`` with ``devid`` and ``devname``, measured on 8.0.2 for
     standalone devices. That an HA pair lists one entry per member, so that
     a name has several serials, is assumed.
@@ -328,7 +328,7 @@ async def resolve_time_window(
 
     Relative presets are anchored on the detected LogView clock. Custom absolute
     ranges (``"start|end"``) are passed through verbatim; their reported timezone
-    is the FAZ system tz when ``faz_tz_for_custom`` (query_logs convention) or
+    is the FAZ system tz when ``faz_tz_for_custom`` (fortianalyzer_query_logs convention) or
     ``"unknown"`` otherwise (policy-analysis convention).
 
     Raises:

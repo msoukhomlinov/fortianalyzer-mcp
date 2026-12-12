@@ -184,7 +184,7 @@ class TestFieldResolution:
         result, warnings = compile_to_string([_c("weird_field", "eq", "x")], "traffic")
         assert result == "weird_field==x"
         assert len(warnings) == 1
-        assert "get_log_fields" in warnings[0]
+        assert "fortianalyzer_get_log_fields" in warnings[0]
 
     def test_malicious_field_name_is_rejected(self) -> None:
         """The value slot is quoted; the field slot must be shape-gated.

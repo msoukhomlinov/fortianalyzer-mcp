@@ -1,6 +1,6 @@
 """Policy traffic analysis tools for FortiAnalyzer.
 
-Provides `analyze_policy_traffic`: fans out over up to MAX_POLICY_IDS firewall
+Provides `fortianalyzer_analyze_policy_traffic`: fans out over up to MAX_POLICY_IDS firewall
 policies under a shared bounded-scan budget and reports independent
 per-dimension breakdowns (port, service, app, ...) for each. It replaces three
 tools that differed only in which breakdowns they produced
@@ -318,7 +318,7 @@ async def _query_policy_logs_bounded(
     total-count is a floor (#148); the sum is then a floor too and is reported
     with ``total_hits_is_lower_bound`` instead of as known (#202). Measured on
     7.6.8 over 7 days: one policy summed 18,744 over four full slices where
-    ``query_logs(count_only=True)`` counted 40,312, another 24,507 where it
+    ``fortianalyzer_query_logs(count_only=True)`` counted 40,312, another 24,507 where it
     counted 201,329. ``all_slices_exact`` is True only when every slice reported a
     total equal to the rows it returned and below the fetch limit (every slice was
     fully scanned); that is what makes a result "complete". A slice that timed out,
@@ -385,7 +385,7 @@ async def _query_policy_logs_bounded(
         }
 
 
-# analyze_policy_traffic's per-policy fan-out target. Collapsing the three
+# fortianalyzer_analyze_policy_traffic's per-policy fan-out target. Collapsing the three
 # get_policy_* tools into one retired the generic aggregate-callback driver
 # that used to own this name -- it only ever had those three tools as
 # callers -- so the name now labels the per-policy bounded-query runner it
@@ -450,7 +450,7 @@ def _bounded_metadata(
     if total_hits_is_lower_bound:
         metadata["recommendation"] = (
             "total_hits is a lower bound: at least one slice's page filled. For the "
-            "window's count use query_logs(count_only=True) with this policy's filter; "
+            "window's count use fortianalyzer_query_logs(count_only=True) with this policy's filter; "
             "narrow the window for exact breakdowns."
         )
     elif not is_exact:
@@ -486,7 +486,7 @@ async def analyze_policy_traffic(
     quoting any number. When it is False, `analysis_mode` is "bounded_sample"
     and `total_hits` is a floor, not a total.
 
-    Use query_logs(sample_by=[...]) instead when you want one aggregate set for
+    Use fortianalyzer_query_logs(sample_by=[...]) instead when you want one aggregate set for
     one query; this tool fans out across up to MAX_POLICY_IDS policies under a
     shared query budget and reports each separately.
 
@@ -508,7 +508,7 @@ async def analyze_policy_traffic(
         `breakdowns` plus the bounded metadata block (`is_exact`,
         `analysis_mode`, `total_hits`, `total_hits_is_known`,
         `total_hits_is_lower_bound` (a slice's page filled, so `total_hits`
-        is a floor: use query_logs(count_only=True) for the count),
+        is a floor: use fortianalyzer_query_logs(count_only=True) for the count),
         `total_hit_source`, `observed_hits`, `slices_scanned`,
         `truncated_slices`, `log_limit_per_slice`, `recommendation`), the
         echoed `filter`, and `query_time_seconds` / `adom` / `time_range` /
@@ -518,13 +518,13 @@ async def analyze_policy_traffic(
         failed reports `error`/`message` instead of `breakdowns`.
 
     Example:
-        >>> result = await analyze_policy_traffic(
+        >>> result = await fortianalyzer_analyze_policy_traffic(
         ...     policy_ids=[1, 5, 10],
         ...     time_range="7-day",
         ...     action="accept",
         ... )
     """
-    operation = "analyze_policy_traffic"
+    operation = "fortianalyzer_analyze_policy_traffic"
     dimensions = list(sample_by) if sample_by else ["port", "service", "app"]
     adom_value: str | None = adom
 
@@ -552,7 +552,7 @@ async def analyze_policy_traffic(
         # The two failure modes get two codes, decided structurally rather
         # than by sniffing the message for the word "field". The sniff read
         # resolve_field's shape rejection ("'x' cannot be a FortiAnalyzer
-        # field name") as unknown_field, while query_logs called the identical
+        # field name") as unknown_field, while fortianalyzer_query_logs called the identical
         # input validation_error -- one malformed input, two machine codes,
         # and machine codes are a contract (#109 review).
         resolved_dimensions: list[str] = []
@@ -590,7 +590,7 @@ async def analyze_policy_traffic(
 
     try:
         # Revive an idle-closed streamable-HTTP session before any FAZ call,
-        # like query_logs; otherwise the first policy query after the session
+        # like fortianalyzer_query_logs; otherwise the first policy query after the session
         # drops fails with a raw "Not connected" error.
         await _get_client().ensure_connected()
 

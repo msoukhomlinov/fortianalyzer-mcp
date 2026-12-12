@@ -20,7 +20,7 @@ class TestDVMTools:
         return mock_client
 
     async def test_list_devices_success(self, mock_client_configured: FortiAnalyzerClient) -> None:
-        """Test list_devices returns device list."""
+        """Test fortianalyzer_list_devices returns device list."""
         result = await mock_client_configured.list_devices(adom="root")
         assert len(result) == 2
         assert result[0]["name"] == "FGT-01"
@@ -29,19 +29,19 @@ class TestDVMTools:
     async def test_list_devices_with_fields(
         self, mock_client_configured: FortiAnalyzerClient
     ) -> None:
-        """Test list_devices with field filter."""
+        """Test fortianalyzer_list_devices with field filter."""
         result = await mock_client_configured.list_devices(adom="root", fields=["name", "ip"])
         assert len(result) == 2
 
     async def test_get_device_success(self, mock_client_configured: FortiAnalyzerClient) -> None:
-        """Test get_device returns device details."""
+        """Test fortianalyzer_get_device returns device details."""
         result = await mock_client_configured.get_device("FGT-01", adom="root")
         assert result["name"] == "FGT-01"
 
     async def test_list_device_vdoms_success(
         self, mock_client_configured: FortiAnalyzerClient
     ) -> None:
-        """Test list_device_vdoms returns VDOMs."""
+        """Test fortianalyzer_list_device_vdoms returns VDOMs."""
         result = await mock_client_configured.list_device_vdoms(device="FGT-01", adom="root")
         assert len(result) == 1
         assert result[0]["name"] == "root"
@@ -49,13 +49,13 @@ class TestDVMTools:
     async def test_list_device_groups_success(
         self, mock_client_configured: FortiAnalyzerClient
     ) -> None:
-        """Test list_device_groups returns groups."""
+        """Test fortianalyzer_list_device_groups returns groups."""
         result = await mock_client_configured.list_device_groups(adom="root")
         assert len(result) == 1
         assert result[0]["name"] == "All_FortiGate"
 
     async def test_add_device_success(self, mock_client_configured: FortiAnalyzerClient) -> None:
-        """Test add_device creates device."""
+        """Test fortianalyzer_add_device creates device."""
         device = {
             "name": "FGT-NEW",
             "ip": "192.168.1.100",
@@ -66,7 +66,7 @@ class TestDVMTools:
         assert result is not None
 
     async def test_delete_device_success(self, mock_client_configured: FortiAnalyzerClient) -> None:
-        """Test delete_device removes device."""
+        """Test fortianalyzer_delete_device removes device."""
         result = await mock_client_configured.delete_device(adom="root", device="FGT-01")
         assert result is not None
 
@@ -97,7 +97,7 @@ class TestSearchDevicesStructuredFilters:
     """filters compiles to the array dialect and composes with the old params."""
 
     class FakeClient:
-        """Captures the filter and projection search_devices hands to the client."""
+        """Captures the filter and projection fortianalyzer_search_devices hands to the client."""
 
         def __init__(self) -> None:
             self.captured: list[list[Any]] | None = None
@@ -233,7 +233,7 @@ class TestSearchDevicesStructuredFilters:
         assert result["filter_applied"] is None
 
     async def test_fields_projection_is_forwarded(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """list_devices slims responses with fields=[...]; search_devices must too."""
+        """fortianalyzer_list_devices slims responses with fields=[...]; fortianalyzer_search_devices must too."""
         fake = self._install(monkeypatch)
 
         await dvm_tools.search_devices(fields=["name", "os_ver"])
@@ -243,7 +243,7 @@ class TestSearchDevicesStructuredFilters:
     async def test_validation_error_returns_the_standard_envelope(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """Error handlers normalised on the query_logs contract must not crash here."""
+        """Error handlers normalised on the fortianalyzer_query_logs contract must not crash here."""
         self._install(monkeypatch)
 
         result = await dvm_tools.search_devices(
@@ -252,7 +252,7 @@ class TestSearchDevicesStructuredFilters:
 
         assert result["status"] == "error"
         assert result["error"] == "validation_error"
-        assert result["operation"] == "search_devices"
+        assert result["operation"] == "fortianalyzer_search_devices"
         assert result["retry_count"] == 0
 
     async def test_unknown_device_field_is_rejected_locally(

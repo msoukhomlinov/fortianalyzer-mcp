@@ -63,7 +63,7 @@ def resolve_projection(
         a filter interpolates the name into an expression, so an unrecognised
         one is an injection surface. A projection only ever selects keys, and
         the dvmdb sets here are small enough that enforcing them blocked
-        reads of real appliance fields (``oid``, which ``search_devices``' own
+        reads of real appliance fields (``oid``, which ``fortianalyzer_search_devices``' own
         docstring says the appliance always adds, plus ``ha_mode``,
         ``os_type``, ``last_checked``, ``devvds``) that worked before
         projection existed. Unknown names come back with a warning instead.

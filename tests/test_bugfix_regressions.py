@@ -4,7 +4,7 @@ Covers: MCP_ALLOWED_HOSTS env parsing, numeric task-state handling,
 device-filter serial-vs-hostname classification, report custom time windows
 and unknown presets, string progress-percentage coercion, tid-less launches
 returning errors, non-idempotent write retry suppression, negative timezone
-caching, IPS-search unknown totals, and the search_devices connection-status
+caching, IPS-search unknown totals, and the fortianalyzer_search_devices connection-status
 map.
 """
 
@@ -400,7 +400,7 @@ class TestTidlessLaunchIsError:
 
 
 class TestFetchFortiviewProgress:
-    """fetch_fortiview surfaces completion state instead of silent partials."""
+    """fortianalyzer_fetch_fortiview surfaces completion state instead of silent partials."""
 
     async def test_partial_fetch_flagged(self, monkeypatch: pytest.MonkeyPatch) -> None:
         class FakeClient:
@@ -519,7 +519,10 @@ class TestUnreachableFazOneConnectPerCall:
 
     @pytest.mark.parametrize(
         ("module", "tool"),
-        [(event_tools, "get_alerts"), (incident_tools, "get_incidents")],
+        [
+            (event_tools, "fortianalyzer_get_alerts"),
+            (incident_tools, "fortianalyzer_get_incidents"),
+        ],
     )
     async def test_one_connect_attempt_and_an_error_envelope(
         self, monkeypatch: pytest.MonkeyPatch, module: Any, tool: str
@@ -534,14 +537,14 @@ class TestUnreachableFazOneConnectPerCall:
         monkeypatch.setattr(client, "connect", unreachable)
         _patch_client(monkeypatch, module, client)
 
-        result = await getattr(module, tool)()
+        result = await getattr(module, tool.removeprefix("fortianalyzer_"))()
 
         assert result["status"] == "error"
         assert len(attempts) == 1
 
 
 class TestSearchIpsLogsUnknownTotal:
-    """search_ips_logs must not fabricate total=len(logs) when FAZ omits it."""
+    """fortianalyzer_search_ips_logs must not fabricate total=len(logs) when FAZ omits it."""
 
     async def test_unknown_total_reported_honestly(self, monkeypatch: pytest.MonkeyPatch) -> None:
         import fortianalyzer_mcp.tools.pcap_tools as pcap_tools

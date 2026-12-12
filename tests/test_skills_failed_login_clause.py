@@ -190,7 +190,7 @@ class TestIdentityProfile:
 
 
 class TestTheFiltersReachTheApplianceAsWritten:
-    """The skill tests above patch ``query_logs``. These run the real tool.
+    """The skill tests above patch ``fortianalyzer_query_logs``. These run the real tool.
 
     A nested clause with ``or`` inside ``and`` has to arrive at the log search
     exactly as the skill wrote it, and the masking layer, which reads every

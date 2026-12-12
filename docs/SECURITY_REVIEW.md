@@ -84,7 +84,7 @@ self.password = password  # Stored as plain string
 
 ```python
 # Example from log_tools.py:168
-async def query_logs(
+async def fortianalyzer_query_logs(
     adom: str = "root",  # No validation
     logtype: str = "traffic",  # No validation
     ...
@@ -111,7 +111,7 @@ def validate_adom(adom: str) -> str:
 
 ```python
 @mcp.tool()
-async def save_report(
+async def fortianalyzer_save_report(
     tid: str,
     output_dir: str = "~/Downloads",  # User-controlled path
     ...
@@ -174,7 +174,7 @@ json_request = {
 **File:** `src/fortianalyzer_mcp/tools/log_tools.py:107`
 
 ```python
-async def query_logs(
+async def fortianalyzer_query_logs(
     ...
     timeout: int = DEFAULT_SEARCH_TIMEOUT,  # User can specify very large values
 ):
