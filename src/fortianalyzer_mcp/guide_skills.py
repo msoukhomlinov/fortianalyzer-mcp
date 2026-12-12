@@ -511,7 +511,9 @@ files: FAZ_ABUSE_OWN_RANGES=@/path.
 
 Use `fortianalyzer_skill_enrich_ips` through `fortianalyzer_read` or
 `fortianalyzer_skill` with skill `enrich_ips`. Pass `ips` (1–100 strings, including
-masked tokens) and one `adom`. With masking on, use current tokens and keep
+masked tokens) and one `adom`. Use full or dispatch mode for token replay.
+The dynamic executor rejects masked arguments because it can also run writes.
+With masking on, use current tokens and keep
 FAZ_MASKING_ACCEPT_V1_TOKENS=false. Legacy tokens look like real IPs.
 Omit `providers` for all enabled local sources.
 Select from `dbip_country`, `dbip_asn`, `drop`, `asn_drop`, `feodo`, `tor`,
