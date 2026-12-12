@@ -8,13 +8,18 @@ from fortianalyzer_mcp.tools import log_tools
 from tests.estate import AFTER, AFTER_RANGE, BEFORE, GAP, SCANNER, epoch
 
 
-def test_connect_to_a_public_address_is_refused() -> None:
-    with pytest.raises(RuntimeError, match="must not use the network"):
-        socket.create_connection(("203.0.113.5", 443), timeout=1)
+def test_connect_is_refused() -> None:
+    with socket.socket() as sock, pytest.raises(RuntimeError, match=r"socket\.connect\(\) to"):
+        sock.connect(("203.0.113.5", 443))
+
+
+def test_connect_ex_is_refused() -> None:
+    with socket.socket() as sock, pytest.raises(RuntimeError, match=r"socket\.connect_ex\(\) to"):
+        sock.connect_ex(("203.0.113.5", 443))
 
 
 def test_dns_lookup_is_refused() -> None:
-    with pytest.raises(RuntimeError, match="DNS lookup"):
+    with pytest.raises(RuntimeError, match=r"socket\.getaddrinfo\(\) DNS lookup of 'example\.com'"):
         socket.getaddrinfo("example.com", 443)
 
 

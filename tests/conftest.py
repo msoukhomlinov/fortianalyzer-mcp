@@ -731,10 +731,10 @@ def _no_network(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch)
             "wire fixture, or mark the test @pytest.mark.allow_network."
         )
 
-    def guarded(real: Any) -> Any:
+    def guarded(real: Any, what: str) -> Any:
         def inner(self: socket.socket, address: Any) -> Any:
             if self.family in (socket.AF_INET, socket.AF_INET6) and not local(address[0]):
-                refuse("connect to", address)
+                refuse(what, address)
             return real(self, address)
 
         return inner
@@ -743,9 +743,13 @@ def _no_network(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch)
 
     def getaddrinfo(host: Any, *args: Any, **kwargs: Any) -> Any:
         if not local(host):
-            refuse("DNS lookup of", host)
+            refuse("socket.getaddrinfo() DNS lookup of", host)
         return real_getaddrinfo(host, *args, **kwargs)
 
-    monkeypatch.setattr(socket.socket, "connect", guarded(socket.socket.connect))
-    monkeypatch.setattr(socket.socket, "connect_ex", guarded(socket.socket.connect_ex))
+    monkeypatch.setattr(
+        socket.socket, "connect", guarded(socket.socket.connect, "socket.connect() to")
+    )
+    monkeypatch.setattr(
+        socket.socket, "connect_ex", guarded(socket.socket.connect_ex, "socket.connect_ex() to")
+    )
     monkeypatch.setattr(socket, "getaddrinfo", getaddrinfo)
