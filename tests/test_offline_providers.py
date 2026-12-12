@@ -112,7 +112,7 @@ async def test_gate_and_source_attribution(snapshots, monkeypatch):
         pytest.fail("Nonpublic addresses caused a file lookup")
 
     with monkeypatch.context() as patch:
-        patch.setattr(files, "_load", fail)
+        patch.setattr(files, "load_index", fail)
         result = await enrich([str(V4), str(V6)], adom="test", providers=offline_providers())
     assert not result["providers_used"]
     # This address has no mapping in the documentation-only fixtures.
@@ -168,3 +168,44 @@ async def test_file_and_line_count_limits(snapshots, monkeypatch):
     monkeypatch.setattr(files, "MAX_BYTES", 1)
     output = await enrich(["8.8.8.8"], adom="test", providers=[provider("drop")])
     assert output["disabled"] == {"drop": "invalid_file"}
+
+
+@pytest.mark.parametrize("name", ["drop", "asn_drop"])
+def test_local_refresh_enforces_interval_even_for_old_source(
+    snapshots, tmp_path, monkeypatch, name
+):
+    from fortianalyzer_mcp.enrichment.providers import __main__ as cli
+
+    target = snapshots / f"{name}.txt"
+    target.unlink()
+    incoming = tmp_path / "new.txt"
+    incoming.write_text("64497\n" if name == "asn_drop" else "198.51.100.0/24\n")
+    age(incoming, 5)
+    cli.refresh(name, incoming)
+    assert target.read_bytes() == incoming.read_bytes()
+    assert target.stat().st_mtime_ns == incoming.stat().st_mtime_ns
+    changed = target.stat().st_ctime
+    with pytest.raises(ValueError, match="an hour"):
+        cli.refresh(name, incoming)
+    monkeypatch.setattr(cli.time, "time", lambda: changed + 3600)
+    cli.refresh(name, incoming)
+
+
+def test_invalid_or_locked_refresh_preserves_previous_copy(snapshots, tmp_path):
+    from fortianalyzer_mcp.enrichment.providers.__main__ import refresh
+
+    target = snapshots / "tor.txt"
+    before = target.read_bytes()
+    incoming = tmp_path / "new.txt"
+    incoming.write_text("192.0.2.1\ninvalid\n")
+    with pytest.raises(ValueError):
+        refresh("tor", incoming)
+    locked = snapshots / ".tor.txt.refreshing"
+    assert not locked.exists()
+    locked.write_bytes(b"pending")
+    with pytest.raises(FileExistsError):
+        refresh("tor", incoming)
+    assert locked.read_bytes() == b"pending"
+    assert target.read_bytes() == before
+    with pytest.raises(ValueError, match="unknown"):
+        refresh("../tor", incoming)

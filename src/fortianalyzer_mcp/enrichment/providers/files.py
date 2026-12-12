@@ -10,7 +10,7 @@ from operator import itemgetter
 from pathlib import Path
 from stat import S_ISREG
 from threading import Lock
-from typing import Any
+from typing import Any, NamedTuple
 
 from fortianalyzer_mcp.utils.ipcanon import parse_address, parse_network
 
@@ -65,11 +65,18 @@ def _parse(name: str, row: list[str]) -> tuple[int, Interval]:
     return start.version, (int(start), int(end), values)
 
 
-def version(path: Path) -> tuple[int, int, int, int]:
+class FileVersion(NamedTuple):
+    inode: int
+    mtime_ns: int
+    size: int
+    ctime_ns: int
+
+
+def version(path: Path) -> FileVersion:
     stat = path.stat()
     if not S_ISREG(stat.st_mode) or not 0 < stat.st_size <= MAX_BYTES:
         raise ValueError("expected a nonempty regular file")
-    return stat.st_ino, stat.st_mtime_ns, stat.st_size, stat.st_ctime_ns
+    return FileVersion(stat.st_ino, stat.st_mtime_ns, stat.st_size, stat.st_ctime_ns)
 
 
 # Serialise cold loads so concurrent requests cannot build copies of a large country file.
@@ -77,7 +84,7 @@ _locks: defaultdict[str, Lock] = defaultdict(Lock)
 _indexes: dict[str, tuple["Snapshot", Index]] = {}
 
 
-def _load(name: str, path: Path, snapshot: tuple[int, int, int, int]) -> Index:
+def load_index(name: str, path: Path, snapshot: FileVersion) -> Index:
     table: Index = {}
     with path.open(encoding="utf-8-sig", newline="") as stream:
         for number, line in enumerate(iter(lambda: stream.readline(MAX_LINE + 1), ""), 1):
@@ -104,7 +111,7 @@ def _load(name: str, path: Path, snapshot: tuple[int, int, int, int]) -> Index:
 class Snapshot:
     name: str
     path: Path
-    version: tuple[int, int, int, int] = field(init=False)
+    version: FileVersion = field(init=False)
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "version", version(self.path))
@@ -113,14 +120,14 @@ class Snapshot:
 
     @property
     def published(self) -> date:
-        return datetime.fromtimestamp(self.version[1] / 1_000_000_000, UTC).date()
+        return datetime.fromtimestamp(self.version.mtime_ns / 1_000_000_000, UTC).date()
 
     def read(self) -> Index:
         with _locks[self.name]:
             cached = _indexes.get(self.name)
             if cached and cached[0] == self:
                 return cached[1]
-            table = _load(self.name, self.path, self.version)
+            table = load_index(self.name, self.path, self.version)
             _indexes[self.name] = (self, table)
             return table
 

@@ -22,6 +22,7 @@ class OfflineProvider:
     attribution: str
     kind = "offline"
     disabled_reason: str = "disabled"
+    path: Path | None = None
     snapshot: files.Snapshot | None = None
     asn_file: files.Snapshot | None = None
     newer_release: date | None = None
@@ -114,6 +115,7 @@ def offline_providers() -> list[Provider]:
             continue
         folder = Path(s.FAZ_ENRICH_DATA_DIR)
         path = folder / (name + (".txt" if data == "list_membership" else ".csv"))
+        source.path = path
         try:
             snapshot = files.Snapshot(name, path)
             if name == "asn_drop":
@@ -121,7 +123,7 @@ def offline_providers() -> list[Provider]:
             if name.startswith("maxmind_"):
                 marker = path.with_suffix(".newer")
                 if marker.exists():
-                    if files.version(marker)[2] > 12:
+                    if files.version(marker).size > 12:
                         raise ValueError("invalid release date")
                     with marker.open(encoding="ascii") as stream:
                         release = date.fromisoformat(stream.read(13).strip())
