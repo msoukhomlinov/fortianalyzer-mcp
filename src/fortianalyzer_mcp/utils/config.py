@@ -188,9 +188,9 @@ class Settings(BaseSettings):
     )
 
     # Tool Loading Mode
-    FAZ_TOOL_MODE: Literal["full", "dynamic"] = Field(
+    FAZ_TOOL_MODE: Literal["full", "dynamic", "dispatch"] = Field(
         default="full",
-        description="Tool loading mode: 'full' loads all tools, 'dynamic' loads meta-tools only",
+        description="Tool loading mode: 'full' loads all tools, 'dynamic' loads meta-tools only, 'dispatch' loads search/describe/read/write",
     )
 
     # Reversible data masking (RFC #40) — additive, off by default

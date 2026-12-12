@@ -30,6 +30,7 @@ Skills (faz_guide skill=<name>, optional section=<heading>; no arguments lists t
 Routing: raw log rows -> query_logs; top-N and counts -> query_logs group_by/sample_by/count_only; per-policy breakdowns -> analyze_policy_traffic; FortiView columns -> get_fortiview_data; IPS events with PCAP -> search_ips_logs; unsure which field exists -> get_log_fields(name_filter=...). Prefer `filters` (structured) over the raw `filter` string; they are mutually exclusive. Prefer the wrappers that hide a two-step run/fetch: get_fortiview_data, run_and_wait_report, run_and_wait_ioc_rescan.
 Check `is_exact` before quoting a sample_by number. list_adoms and list_devices have no curated default: pass `fields`. Errors carry `status`; branch on it first.
 In dynamic mode: find_fortianalyzer_tool, then execute_advanced_tool(tool_name, parameters).
+In dispatch mode: faz_search, faz_describe, then faz_read or faz_write(tool_name, parameters).
 """
 
 #: Appended to the guide only when masking is switched on.

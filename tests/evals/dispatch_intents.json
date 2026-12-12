@@ -1,0 +1,308 @@
+[
+ {
+  "intent": "what version is the FortiAnalyzer running",
+  "expected": [
+   "get_system_status"
+  ]
+ },
+ {
+  "intent": "is the analyzer cluster healthy and which node is primary",
+  "expected": [
+   "get_ha_status"
+  ]
+ },
+ {
+  "intent": "show me all the ADOMs",
+  "expected": [
+   "list_adoms"
+  ]
+ },
+ {
+  "intent": "details of the root administrative domain",
+  "expected": [
+   "get_adom"
+  ]
+ },
+ {
+  "intent": "which firewalls are registered",
+  "expected": [
+   "list_devices"
+  ]
+ },
+ {
+  "intent": "detailed information on one managed firewall",
+  "expected": [
+   "get_device"
+  ]
+ },
+ {
+  "intent": "find devices whose platform contains VM",
+  "expected": [
+   "search_devices"
+  ]
+ },
+ {
+  "intent": "what vdoms does this firewall have",
+  "expected": [
+   "list_device_vdoms"
+  ]
+ },
+ {
+  "intent": "list device groups",
+  "expected": [
+   "list_device_groups"
+  ]
+ },
+ {
+  "intent": "onboard a new FortiGate to the analyzer",
+  "expected": [
+   "add_device"
+  ]
+ },
+ {
+  "intent": "remove a firewall from management",
+  "expected": [
+   "delete_device"
+  ]
+ },
+ {
+  "intent": "search traffic logs for a source IP",
+  "expected": [
+   "query_logs"
+  ]
+ },
+ {
+  "intent": "get the next page of log results",
+  "expected": [
+   "fetch_more_logs"
+  ]
+ },
+ {
+  "intent": "cancel a running log search",
+  "expected": [
+   "cancel_log_search"
+  ]
+ },
+ {
+  "intent": "how far along is my log search",
+  "expected": [
+   "get_log_search_progress"
+  ]
+ },
+ {
+  "intent": "which fields can I filter log type traffic on",
+  "expected": [
+   "get_log_fields"
+  ]
+ },
+ {
+  "intent": "how much log volume is being ingested",
+  "expected": [
+   "get_log_stats"
+  ]
+ },
+ {
+  "intent": "search inside a raw log file on disk for a device",
+  "expected": [
+   "search_log_file"
+  ]
+ },
+ {
+  "intent": "list recent security alerts",
+  "expected": [
+   "get_alerts"
+  ]
+ },
+ {
+  "intent": "how many alerts match this filter",
+  "expected": [
+   "get_alert_count"
+  ]
+ },
+ {
+  "intent": "mark these alerts as acknowledged",
+  "expected": [
+   "acknowledge_alerts"
+  ]
+ },
+ {
+  "intent": "undo acknowledgement of alerts",
+  "expected": [
+   "unacknowledge_alerts"
+  ]
+ },
+ {
+  "intent": "which logs triggered this alert",
+  "expected": [
+   "get_alert_logs"
+  ]
+ },
+ {
+  "intent": "leave a comment on an alert",
+  "expected": [
+   "add_alert_comment"
+  ]
+ },
+ {
+  "intent": "what detection rules are configured as event handlers",
+  "expected": [
+   "get_alert_handlers"
+  ]
+ },
+ {
+  "intent": "list open incidents",
+  "expected": [
+   "get_incidents"
+  ]
+ },
+ {
+  "intent": "open a new security incident",
+  "expected": [
+   "create_incident"
+  ]
+ },
+ {
+  "intent": "change an incident status",
+  "expected": [
+   "update_incident"
+  ]
+ },
+ {
+  "intent": "show one incident by id",
+  "expected": [
+   "get_incident"
+  ]
+ },
+ {
+  "intent": "incident statistics for the week",
+  "expected": [
+   "get_incident_stats"
+  ]
+ },
+ {
+  "intent": "run a FortiView top sources analytics query",
+  "expected": [
+   "run_fortiview"
+  ]
+ },
+ {
+  "intent": "generate a report and wait until it finishes",
+  "expected": [
+   "run_and_wait_report"
+  ]
+ },
+ {
+  "intent": "which report layouts exist",
+  "expected": [
+   "list_report_layouts"
+  ]
+ },
+ {
+  "intent": "download a finished report as PDF to disk",
+  "expected": [
+   "save_report"
+  ]
+ },
+ {
+  "intent": "reports currently running",
+  "expected": [
+   "get_running_reports"
+  ]
+ },
+ {
+  "intent": "history of generated reports",
+  "expected": [
+   "get_report_history"
+  ]
+ },
+ {
+  "intent": "is my IOC license valid",
+  "expected": [
+   "get_ioc_license_state"
+  ]
+ },
+ {
+  "intent": "rescan historical logs for indicators of compromise",
+  "expected": [
+   "run_ioc_rescan"
+  ]
+ },
+ {
+  "intent": "find IPS attack events",
+  "expected": [
+   "search_ips_logs"
+  ]
+ },
+ {
+  "intent": "download packet capture for a session",
+  "expected": [
+   "get_pcap_by_session"
+  ]
+ },
+ {
+  "intent": "which IPS events have a pcap I can fetch",
+  "expected": [
+   "list_available_pcaps"
+  ]
+ },
+ {
+  "intent": "threat intelligence reputation of an IP address",
+  "expected": [
+   "get_indicator_enrichment"
+  ]
+ },
+ {
+  "intent": "which indicators are linked to this incident",
+  "expected": [
+   "get_linked_indicators"
+  ]
+ },
+ {
+  "intent": "list UEBA endpoints",
+  "expected": [
+   "get_endpoints"
+  ]
+ },
+ {
+  "intent": "known vulnerabilities on endpoints CVE",
+  "expected": [
+   "get_endpoint_vulnerabilities"
+  ]
+ },
+ {
+  "intent": "list end users identities behavior analytics",
+  "expected": [
+   "get_endusers"
+  ]
+ },
+ {
+  "intent": "what traffic did each firewall policy carry",
+  "expected": [
+   "analyze_policy_traffic"
+  ]
+ },
+ {
+  "intent": "wait for an async task to complete",
+  "expected": [
+   "wait_for_task"
+  ]
+ },
+ {
+  "intent": "show running background tasks",
+  "expected": [
+   "list_tasks"
+  ]
+ },
+ {
+  "intent": "what is the API rate limit",
+  "expected": [
+   "get_api_ratelimit"
+  ]
+ },
+ {
+  "intent": "raise the API rate limit",
+  "expected": [
+   "update_api_ratelimit"
+  ]
+ }
+]

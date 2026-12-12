@@ -6,8 +6,9 @@ plus the server instructions; tokens are bytes / 4.
 
 | Profile | Tools | Total bytes | ~Tokens | Instructions | Descriptions | inputSchema | outputSchema |
 |---|---|---|---|---|---|---|---|
-| `full` | 75 | 145,875 | 36,468 | 1,902 | 52,758 | 71,775 | 6,168 |
-| `dynamic` | 4 | 4,441 | 1,110 | 1,902 | 413 | 1,005 | 259 |
+| `full` | 75 | 145,971 | 36,492 | 1,998 | 52,758 | 71,775 | 6,168 |
+| `dynamic` | 4 | 4,537 | 1,134 | 1,998 | 413 | 1,005 | 259 |
+| `dispatch` | 5 | 5,257 | 1,314 | 1,998 | 369 | 1,651 | 229 |
 
 ## How the surface got here
 
@@ -17,9 +18,13 @@ plus the server instructions; tokens are bytes / 4.
 - Phase 2 (#2) added a described `preview` parameter to the 14 write tools (the injected `ctx` is the SDK context and is
   not in the schema): `full` +1,792 bytes, all in `inputSchema`.
 - Phase 3 (#3) moved the 13 KB instructions text into `faz_guide` and cut the instructions to 1,902 bytes: `full` fell
-  to 145,875 bytes with 75 tools, `dynamic` from 15,201 to 4,441 bytes with 4 tools. `faz_guide` is the one added tool
+  to about 145.9 KB with 75 tools, `dynamic` from 15,201 to about 4.4 KB with 4 tools. `faz_guide` is the one added tool
   in both modes; in `dynamic` it is kept because the tid table and filter grammar have no other way to reach a model
   that only sees the discovery surface.
+- Phase 4 (#4) added the opt-in `dispatch` profile (`faz_search`, `faz_describe`, `faz_read`, `faz_write`, `faz_guide`),
+  one sentence in the instructions (+96 bytes in every mode) and a third audit profile. `dispatch` costs 720 bytes more
+  than `dynamic` and has 0 undescribed parameters; it splits reads from writes by tool, so a client that gates on
+  annotations can auto-approve `faz_read` and confirm `faz_write`.
 
 ## Budgets (ratchet)
 
@@ -27,15 +32,17 @@ Set in `tests/conformance/surface-audit-<mode>.profile.json` and checked locally
 
 | Profile | `max_surface_bytes` | `max_tools` |
 |---|---|---|
-| `full` | 148,000 (+1.5%) | 75 (exact) |
-| `dynamic` | 4,600 (+3.6%) | 4 (exact) |
+| `full` | 148,000 (+1.4%) | 75 (exact) |
+| `dynamic` | 4,600 (+1.4%) | 4 (exact) |
+| `dispatch` | 5,400 (+2.7%) | 5 (exact) |
 
 Headroom is small so wording edits pass, while a new tool or a pasted large docstring fails and forces a conscious
 budget bump in the same PR. Lower the budget whenever the surface shrinks.
 
 ## Findings
 
-Audit verdict: PASS for both profiles, 0 violations. Nothing was weakened to pass. `tests/test_surface_budget.py` enforces the budgets and has no allowances left. No empty tool descriptions, duplicate tools, undescribed parameters, text over 4,096
+Audit verdict: PASS for all three profiles, 0 violations. Nothing was weakened to pass. `tests/test_surface_budget.py` enforces the budgets
+and has no allowances left. No empty tool descriptions, duplicate tools, undescribed parameters, text over 4,096
 characters, root-level `oneOf`/`anyOf`/`allOf`, or leaks.
 
 
