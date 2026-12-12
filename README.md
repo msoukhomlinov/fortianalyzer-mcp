@@ -115,17 +115,18 @@ services:
 > **Security:** Keep `FORTIANALYZER_VERIFY_SSL=true`. For a self-signed FAZ,
 > import the FAZ CA certificate into the container trust store rather than
 > disabling verification (disabling it exposes the FAZ API token to MITM).
-> In HTTP mode, binding to `0.0.0.0` with no `MCP_AUTH_TOKEN` leaves every tool
-> unauthenticated — always set a strong token (below) and, where possible,
-> publish the port only on an internal interface (e.g. `127.0.0.1:8001:8001`).
+> The HTTP transport refuses to start without `MCP_AUTH_TOKEN` unless you set
+> `MCP_ALLOW_NO_AUTH=true`, which leaves every tool unauthenticated. Set a strong
+> token (below) and, where possible, publish the port only on an internal
+> interface (e.g. `127.0.0.1:8001:8001`).
 
 Create a `.env` file for secrets (not tracked in git):
 
 ```bash
 # .env
 FORTIANALYZER_API_TOKEN=your-api-token
-# Required when running HTTP mode reachable beyond localhost — without it,
-# every tool is exposed unauthenticated. Generate with: openssl rand -hex 32
+# Required for HTTP mode: without it the server refuses to start (unless
+# MCP_ALLOW_NO_AUTH=true). Generate with: openssl rand -hex 32
 MCP_AUTH_TOKEN=your-secret-bearer-token
 ```
 
@@ -199,7 +200,7 @@ DEFAULT_ADOM=root
 # Logging
 LOG_LEVEL=INFO  # DEBUG for troubleshooting
 
-# HTTP Authentication (optional, recommended for Docker/HTTP deployments)
+# HTTP Authentication (required for HTTP mode; startup is refused without it)
 # MCP_AUTH_TOKEN=your-secret-token
 # HTTP without a token is refused at start unless you opt out (default false; trusted isolated bind only)
 # MCP_ALLOW_NO_AUTH=false
@@ -441,7 +442,7 @@ MCP Client → HTTPS → Reverse Proxy (Traefik/nginx) → HTTP → MCP Containe
    MCP_ALLOWED_ORIGINS=["https://app.example.com"]
    ```
 
-2. **MCP_AUTH_TOKEN** — Always set a Bearer token for HTTP deployments. If it is unset, the server runs **fail-open**: every tool (log search, device add/delete, PCAP download) is exposed unauthenticated to anyone who can reach the port.
+2. **MCP_AUTH_TOKEN** — Always set a Bearer token for HTTP deployments. If it is unset the HTTP transport refuses to start. Only with the explicit opt-out `MCP_ALLOW_NO_AUTH=true` does it run unauthenticated (logged at CRITICAL), exposing every tool (log search, device add/delete, PCAP download) to anyone who can reach the port.
 
    ```bash
    MCP_AUTH_TOKEN=$(openssl rand -hex 32)
@@ -1502,7 +1503,7 @@ When running in HTTP mode (Docker), you can secure the MCP endpoint with Bearer 
 MCP_AUTH_TOKEN=your-secret-token
 ```
 
-When configured, all HTTP requests (except `/health`) must include the `Authorization: Bearer <token>` header. If not set, the server runs **fail-open**: it accepts all requests without authentication (kept for backwards compatibility). In HTTP mode this means every tool — including device add/delete and PCAP download — is reachable by anyone who can connect to the port. Always set `MCP_AUTH_TOKEN` for any HTTP deployment reachable beyond `127.0.0.1`, and prefer binding to an internal interface.
+When configured, all HTTP requests (except `/health`) must include the `Authorization: Bearer <token>` header. If it is not set the HTTP transport refuses to start (fail closed). Only with `MCP_ALLOW_NO_AUTH=true` (default `false`) does it start without authentication, logs a CRITICAL warning and accepts every request, so every tool, including device add/delete and PCAP download, is reachable by anyone who can connect to the port. Use the opt-out only on a trusted, isolated bind such as `127.0.0.1` behind a gateway. Stdio has no HTTP auth (local process).
 
 ### Environment File Permissions
 
