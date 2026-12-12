@@ -51,6 +51,7 @@ UNAVAILABLE = "AUDIT_UNAVAILABLE"
 WARN_INTERVAL = 60.0
 
 #: One mutable record per outermost call, shared by every task the call starts.
+_REQUEST: ContextVar[dict[str, str] | None] = ContextVar("audit_request", default=None)
 CALL: ContextVar[dict[str, Any] | None] = ContextVar("faz_audit_call", default=None)
 #: Identity of the caller as the transport delivered it (set by the HTTP middleware).
 CALLER: ContextVar[tuple[str, str] | None] = ContextVar("faz_audit_caller", default=None)
@@ -151,7 +152,7 @@ class _FileHandler(_Strict, logging.handlers.RotatingFileHandler):
         return os.fdopen(fd, "a", encoding=self.encoding)
 
 
-class _StreamHandler(_Strict, logging.StreamHandler):  # type: ignore[type-arg]
+class _StreamHandler(_Strict, logging.StreamHandler):
     pass
 
 
@@ -407,6 +408,7 @@ def build(
         rec["outcome"] = None
         return rec
     rec["duration_ms"] = round((time.monotonic() - call["t0"]) * 1000)
+    code: str | None
     if exc is not None:
         cancelled = isinstance(exc, asyncio.CancelledError)
         outcome, code = "error", "cancelled" if cancelled else code_of(type(exc).__name__)
@@ -417,7 +419,7 @@ def build(
         code=code,
         intent_recorded=call["intent"],
         queries_used=_queries_used(result),
-        result_bytes=_result_size(result) if exc is None else None,
+        result_bytes=_result_size(stamp(result, call, True)) if exc is None else None,
         cap_applied=outcome == "overflow",
     )
     attempted = result.get("attempted_bytes") if isinstance(result, dict) else None
@@ -450,8 +452,12 @@ def _begin(name: str, effect: str, sig: inspect.Signature, fa: tuple, fk: dict) 
                 from fortianalyzer_mcp.utils.validation import get_default_adom
 
                 adom = adom_name(get_default_adom())
+    audit_id = str(uuid.uuid4())
+    request = _REQUEST.get()
+    if request is not None:
+        request["audit_id"] = audit_id
     return {
-        "audit_id": str(uuid.uuid4()),
+        "audit_id": audit_id,
         "t0": time.monotonic(),
         "server_version": __version__,
         "mode": get_settings().FAZ_TOOL_MODE,
@@ -492,7 +498,7 @@ def stamp(result: Any, call: dict[str, Any], recorded: bool) -> Any:
     if not isinstance(result, dict):
         return result
     out = {**result, "audit_id": call["audit_id"]}
-    if not recorded:
+    if not recorded or call.get("intent_failed"):
         out["audit_status"] = "unavailable"
     return out
 
@@ -512,7 +518,6 @@ async def intent(tool: str) -> str | None:
     call = CALL.get()
     if call is None:
         return UNAVAILABLE if _STATE["required"] else None
-    call["intent"] = True
     try:
         line = _line(build(call, "intent"))
         ok = await asyncio.shield(asyncio.wrap_future(writer.submit(line)))
@@ -520,6 +525,8 @@ async def intent(tool: str) -> str | None:
         raise
     except Exception:  # noqa: BLE001
         ok = False
+    call["intent"] = ok
+    call["intent_failed"] = not ok
     if ok or not _STATE["required"]:
         return None
     _mark_unwritten(call)
@@ -547,6 +554,40 @@ def install_audit(mcp: Any, writer: Writer | None = None, required: bool | None 
     configure(writer, settings.FAZ_AUDIT_REQUIRED_FOR_WRITES if required is None else required)
     fanout.set_audit_hook(_fanout_hook)
     original_tool = mcp.tool
+    effects: dict[str, str] = {}
+
+    async def audit_errors(ctx: Any, call_next: Any) -> Any:
+        # SDK validation errors never enter the registered function.
+        if ctx.method != "tools/call" or not active():
+            return await call_next(ctx)
+
+        request: dict[str, str] = {}
+        token = _REQUEST.set(request)
+        try:
+            reply = await call_next(ctx)
+            if isinstance(reply, dict) and reply.get("isError"):
+                if "audit_id" not in request:
+                    name = (ctx.params or {}).get("name")
+                    name = name if isinstance(name, str) and name in effects else "unknown"
+                    call = _begin(
+                        name,
+                        effects.get(name, "unknown"),
+                        inspect.Signature(),
+                        (),
+                        {},
+                    )
+                    code = "validation_error" if name in effects else "unknown_tool"
+                    await asyncio.shield(
+                        asyncio.wrap_future(_submit(call, {"status": "error", "error": code}))
+                    )
+                reply["content"].append(
+                    {"type": "text", "text": f"audit_id: {request['audit_id']}"}
+                )
+            return reply
+        finally:
+            _REQUEST.reset(token)
+
+    mcp.middleware.append(audit_errors)
 
     def patched_tool(*args: Any, **kwargs: Any) -> Any:
         category = category_of(kwargs.get("annotations"))
@@ -554,6 +595,7 @@ def install_audit(mcp: Any, writer: Writer | None = None, required: bool | None 
 
         def register(fn: Any) -> Any:
             name = public_name(kwargs.get("name") or fn.__name__)
+            effects[name] = effect
             sig = inspect.signature(fn)
 
             if inspect.iscoroutinefunction(fn):

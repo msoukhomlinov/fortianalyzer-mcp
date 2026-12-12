@@ -620,7 +620,7 @@ async def _run_operation(
         audit.note_call(
             params=params,
             known=inspect.signature(tool_func).parameters,
-            adom=_operation_adom(tool_func, params),
+            adom=_operation_adom(tool_name, tool_func, params),
         )
     if preview:
         params["preview"] = True
@@ -635,8 +635,10 @@ async def _run_operation(
     return await tool_func(**params)
 
 
-def _operation_adom(tool_func: Any, params: dict[str, Any]) -> Any:
+def _operation_adom(tool_name: str, tool_func: Any, params: dict[str, Any]) -> Any:
     """The ADOM an operation will use (its argument, else the default), None if it has none."""
+    if tool_name == "fortianalyzer_get_adom":
+        return params.get("name")
     if "adom" not in inspect.signature(tool_func).parameters:
         return None
     if params.get("adom") in (None, ""):

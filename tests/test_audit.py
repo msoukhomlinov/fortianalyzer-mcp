@@ -116,6 +116,8 @@ def test_defaults_are_off() -> None:
         ({"FAZ_AUDIT_LOG": "stderr", "FAZ_AUDIT_LOG_BACKUPS": 0}, "FAZ_AUDIT_LOG_BACKUPS"),
         ({"FAZ_AUDIT_LOG": "stdout", "MCP_SERVER_MODE": "stdio"}, "stdio protocol"),
         ({"FAZ_AUDIT_LOG": "/tmp"}, "is a directory"),
+        ({"FAZ_AUDIT_IDENTITY_HEADER": " aUtHoRiZaTiOn "}, "credential header"),
+        ({"FAZ_AUDIT_IDENTITY_HEADER": "Cookie"}, "credential header"),
         ({"FAZ_AUDIT_IDENTITY_HEADER": "bad header"}, "header name"),
         ({"FAZ_AUDIT_TRUST_IDENTITY_HEADER": True}, "needs FAZ_AUDIT_IDENTITY_HEADER"),
     ],
@@ -246,7 +248,10 @@ async def test_record_shape_and_response_join(log: Path) -> None:
         and rec["transport"] == "unknown"
     )
     assert rec["queries_used"] == 0  # a measured zero is kept, not treated as missing
-    assert rec["result_bytes"] > 0 and rec["cap_applied"] is False
+    assert (
+        rec["result_bytes"] == len(json.dumps(out, indent=2).encode())
+        and rec["cap_applied"] is False
+    )
     assert isinstance(rec["duration_ms"], int) and rec["duration_ms"] >= 0
     assert rec["args"]["numbers"] == {"limit": 5}
     assert "data" not in json.dumps(rec)  # never the result
@@ -506,6 +511,16 @@ async def test_gate_confirmed_is_recorded(log: Path, policy: Any) -> None:
     await make_thing(ctx=Ctx(elicitation=True))
     final = records(log)[-1]
     assert final["write"][0]["gate"] == "confirmed" and final["effect"] == "create"
+
+
+async def test_audit_id_counts_toward_cap(log: Path) -> None:
+    server = build(log, cap=1000)
+
+    @server.tool(annotations=READ_ONLY)
+    async def near_limit() -> dict[str, Any]:
+        return {"data": "x" * 970}
+
+    assert (await near_limit())["error"] == "RESULT_TOO_LARGE"
 
 
 async def test_overflow_is_recorded_and_the_cap_is_marked(log: Path) -> None:
@@ -773,6 +788,11 @@ async def main():
                      "parameters": {"endpoint": SENT[0], "category": "1", "severity": "low"}}))
         out["unknown"] = parse(await server.mcp.call_tool(
             reader, {"tool_name": SENT[3], "parameters": {SENT[1]: SENT[2]}}))
+    if mode == "full":
+        out["tenant"] = parse(await server.mcp.call_tool("fortianalyzer_get_adom", {"name": "globex"}))
+    else:
+        out["tenant"] = parse(await server.mcp.call_tool(
+            reader, {"tool_name": "fortianalyzer_get_adom", "parameters": {"name": "globex"}}))
     out["created"] = Client.created
     print(json.dumps(out))
 
@@ -831,7 +851,8 @@ def test_every_mode_one_record_per_call_no_customer_value_and_off_is_identical(
         assert sentinel not in text, (mode, masking, sentinel)
     rows = [json.loads(line) for line in text.splitlines()]
     finals = [r for r in rows if r["phase"] == "final"]
-    expected = 2 if mode == "full" else 3  # read, write (+ unknown operation)
+    expected = 3 if mode == "full" else 4
+    assert finals[-1]["adom"] == "globex"
     assert len(finals) == expected  # one per outermost call, never per internal call
     assert [r["phase"] for r in rows].count("intent") == 1  # the one applied write
     assert len({r["audit_id"] for r in finals}) == expected
@@ -971,3 +992,111 @@ def test_a_short_token_warns_at_start_and_a_long_one_does_not(
         monkeypatch.setattr(server.settings, "MCP_AUTH_TOKEN", "x" * 32)
         server._ensure_http_auth_or_die()
         assert "shorter than" not in caplog.text
+
+
+@pytest.mark.parametrize("required", [True, False])
+async def test_failed_intent_then_healthy_final(
+    log: Path, policy: Any, required: bool, monkeypatch
+) -> None:
+    writer = audit.open_sink(str(log), 1_000_000, 3)
+    write = writer._write
+    monkeypatch.setattr(
+        writer,
+        "_write",
+        lambda line: False if json.loads(line)["phase"] == "intent" else write(line),
+    )
+    server = build(writer=writer, required=required)
+
+    @server.tool(annotations=UPDATES)
+    async def change_thing() -> dict[str, Any]:
+        return {"status": "success"}
+
+    out = await change_thing()
+    assert out["audit_status"] == "unavailable"
+    assert (out["status"] == "success") is not required
+    (final,) = records(log)
+    assert final["intent_recorded"] is False
+
+
+async def test_sdk_error_ids(log: Path) -> None:
+    import anyio
+    from mcp.client.session import ClientSession
+    from mcp.shared.memory import create_client_server_memory_streams
+
+    server = build(log)
+
+    @server.tool(annotations=READ_ONLY)
+    async def example(count: int) -> dict[str, Any]:
+        raise ValueError("SECRETFILTER")
+
+    low = server._lowlevel_server
+    async with (
+        create_client_server_memory_streams() as (client, streams),
+        anyio.create_task_group() as group,
+    ):
+        group.start_soon(low.run, *streams, low.create_initialization_options())
+        async with ClientSession(*client) as session:
+            await session.initialize()
+            for i, (name, args) in enumerate(
+                [
+                    ("SECRETFILTER", {}),
+                    ("fortianalyzer_example", {"count": "SECRETFILTER"}),
+                    ("fortianalyzer_example", {"count": 1}),
+                ],
+                1,
+            ):
+                reply = await session.call_tool(name, args)
+                rows = records(log)
+                assert reply.is_error and len(rows) == i
+                assert rows[-1]["outcome"] == "error"
+                assert rows[-1]["audit_id"] in str(reply.content)
+                assert "SECRETFILTER" not in json.dumps(rows)
+        group.cancel_scope.cancel()
+
+
+def test_http_identity_reaches_the_audited_tool(monkeypatch: pytest.MonkeyPatch, log: Path) -> None:
+    import uvicorn
+    from starlette.testclient import TestClient
+
+    import fortianalyzer_mcp.server as server
+
+    mcp = build(log)
+
+    @mcp.tool(annotations=READ_ONLY)
+    async def probe() -> dict[str, Any]:
+        return {"status": "success"}
+
+    monkeypatch.setattr(server, "mcp", mcp)
+    monkeypatch.setattr(server, "_start_faz_client", lambda: None)
+
+    async def stop(task: Any) -> None:
+        pass
+
+    monkeypatch.setattr(server, "_stop_faz_client", stop)
+    monkeypatch.setattr(server.settings, "MCP_AUTH_TOKEN", "SECRETFILTER")
+    monkeypatch.setattr(server.settings, "FAZ_AUDIT_IDENTITY_HEADER", "X-User")
+    apps = []
+    monkeypatch.setattr(uvicorn, "run", lambda app, **kw: apps.append(app))
+    server.run_http()
+    with TestClient(apps[0], base_url="http://127.0.0.1:8000") as client:
+        for user in ("alice", "bob"):
+            response = client.post(
+                "/mcp",
+                headers={
+                    "Authorization": "Bearer SECRETFILTER",
+                    "X-User": user,
+                    "Accept": "application/json, text/event-stream",
+                },
+                json={
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "method": "tools/call",
+                    "params": {"name": "fortianalyzer_probe", "arguments": {}},
+                },
+            )
+            assert response.status_code == 200, response.text
+            row = records(log)[-1]
+            assert row["audit_id"] in response.text
+            assert row["caller"]["claimed_identity"] == user
+            assert row["caller"]["principal"] == "token:configured"
+    assert "SECRETFILTER" not in log.read_text()

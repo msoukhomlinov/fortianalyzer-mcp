@@ -872,6 +872,18 @@ class Settings(BaseSettings):
         value = value.strip()
         if value and not re.fullmatch(r"[A-Za-z0-9-]{1,64}", value):
             raise ValueError("FAZ_AUDIT_IDENTITY_HEADER is not an HTTP header name")
+        if value.lower() in {
+            "authorization",
+            "proxy-authorization",
+            "cookie",
+            "set-cookie",
+            "x-api-key",
+            "api-key",
+            "x-auth-token",
+            "x-access-token",
+            "mcp-session-id",
+        }:
+            raise ValueError("FAZ_AUDIT_IDENTITY_HEADER cannot be a credential header")
         return value
 
     @model_validator(mode="after")

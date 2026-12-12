@@ -149,7 +149,10 @@ def install_result_cap(mcp: Any, max_bytes: int | None = None) -> None:
     original_tool = mcp.tool
 
     def check(fn: Any, kwargs: dict[str, Any], result: Any, holder: dict[str, Any]) -> Any:
-        size = serialised_size(result)
+        from fortianalyzer_mcp import audit
+
+        call = audit.CALL.get()
+        size = serialised_size(audit.stamp(result, call, True) if call else result)
         if size <= cap:
             return result
         name = public_name(fn.__name__)

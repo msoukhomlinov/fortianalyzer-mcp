@@ -11,7 +11,7 @@ every output is unchanged, byte for byte.
 | `FAZ_AUDIT_LOG` | unset (off) | `stderr`, `stdout` or a file path. `stdout` is refused under stdio (it is the protocol channel); use `stderr` or a file there. |
 | `FAZ_AUDIT_LOG_MAX_BYTES` | `10485760` | A file rotates at this size (at least 4096). |
 | `FAZ_AUDIT_LOG_BACKUPS` | `5` | Rotated files kept (`audit.jsonl.1` ... `.N`, 1 to 100); the oldest is deleted. Disk use is bounded by `(backups + 1) x max_bytes`. |
-| `FAZ_AUDIT_IDENTITY_HEADER` | unset | HTTP header a gateway sets to the caller's identity, e.g. `X-Forwarded-User`. |
+| `FAZ_AUDIT_IDENTITY_HEADER` | unset | Dedicated gateway identity header, e.g. `X-Forwarded-User`. Common credential headers are rejected. Never select a header containing secrets. |
 | `FAZ_AUDIT_TRUST_IDENTITY_HEADER` | `false` | Record the identity header as trust `gateway`. Asserts a gateway strips any client-supplied copy of it and sets it itself. Needs `FAZ_AUDIT_IDENTITY_HEADER`. |
 | `FAZ_AUDIT_REQUIRED_FOR_WRITES` | `false` | Refuse a write whose intent record cannot be written. Needs `FAZ_AUDIT_LOG`. |
 
@@ -96,8 +96,8 @@ it to a system customers can read. The identity claim may be a person's email.
 ## Where `audit_id` appears
 
 With auditing on, every dict response carries a top-level `audit_id`: successes, the structured error
-envelope, refusals, previews and the `result_omitted` marker of an applied write. If the record could
-not be written the response also carries `audit_status: "unavailable"`: the id then has no line behind it.
+envelope, refusals, previews and the `result_omitted` marker of an applied write. If an intent or final record fails, the response also carries `audit_status: "unavailable"`.
+SDK tool errors include the ID in a text block. Unknown tool names are logged as `unknown`.
 A fan-out result keeps its `audit.status` (`recorded` means handed to the call's record). Off: no
 `audit_id`, no `audit_status`, nothing else differs.
 
@@ -134,9 +134,6 @@ and contracts require. Forwarding to syslog is not built (use the shipper).
 
 ## Not covered
 
-Calls that fail before the tool runs (an unknown tool name, arguments the SDK rejects against the tool's
-schema, an invalid MCP request) never reach the wrapper and are not recorded. A tool that raises is
-recorded (`outcome: error`, the exception class as `code`), but the SDK builds that error reply, so it
-carries no `audit_id`; find it by time and tool. The caller identity is only the principal fingerprint and an unverified (or gateway-asserted) header
-claim; the header is read in the HTTP middleware and reaches the tool call through the request context. The record
-is a log, not tamper-evident storage.
+Malformed protocol requests rejected before tool dispatch are outside the audit log.
+The principal identifies a configured token, and the optional gateway header supplies a caller claim.
+Store the log separately if tamper evidence is required.
