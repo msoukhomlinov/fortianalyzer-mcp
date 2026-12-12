@@ -44,7 +44,7 @@ WAVE2_ENRICHMENT_IDS = {
     "risk_assessment",
 }
 WAVE2_ANALYSIS_IDS = {"investigate"}
-WAVE3_ANALYSIS_IDS = {"hunt", "investigate_deep"}
+WAVE3_ANALYSIS_IDS = {"hunt", "investigate_deep", "compare_windows"}
 REGISTERED_SKILL_IDS = (
     WAVE1_SKILL_IDS
     | WAVE2_DATA_ACCESS_IDS

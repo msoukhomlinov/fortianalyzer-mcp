@@ -1527,3 +1527,206 @@ class DeepInvestigation(BaseModel):
     )
     time_range: str
     warnings: list[str] = Field(default_factory=list)
+
+
+# --------------------------------------------------------------------- #
+# compare_windows (analysis)                                            #
+# --------------------------------------------------------------------- #
+
+CompareMetric = Literal[
+    "sessions_by_action",
+    "deny_rate",
+    "threat_counts",
+    "top_sources",
+    "top_destinations",
+    "top_policies",
+    "top_countries",
+    "top_apps",
+    "top_ips_signatures",
+    "alerts_by_severity",
+    "incidents_by_severity",
+]
+
+
+class CompareWindowsSpec(BaseModel):
+    """The two windows to compare (resolved once, as absolute FAZ-local ranges)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    mode: Literal["explicit", "around_change", "same_weekday"] = Field(
+        description="explicit: before and after as 'start|end'. around_change: the "
+        "length_hours before change_time against the length_hours after it (plus "
+        "gap_hours). same_weekday: after = change_time + length_hours against the "
+        "same weekday and clock hours baseline_weeks weeks earlier."
+    )
+    before: str | None = Field(default=None, description="explicit: 'start|end' (FAZ-local)")
+    after: str | None = Field(default=None, description="explicit: 'start|end' (FAZ-local)")
+    change_time: str | None = Field(
+        default=None, description="around_change / same_weekday: 'YYYY-MM-DD HH:MM:SS' FAZ-local"
+    )
+    length_hours: float | None = Field(
+        default=None, gt=0, le=720, description="Elapsed hours of each window (not explicit)"
+    )
+    gap_hours: float = Field(
+        default=0,
+        ge=0,
+        le=168,
+        description="around_change: hours between the change and the after window",
+    )
+    baseline_weeks: int = Field(
+        default=1, ge=1, le=12, description="same_weekday: which earlier week is the before window"
+    )
+
+
+class CompareWindowsParams(BaseModel):
+    """Parameters for the ``compare_windows`` skill."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    adom: str | None = None
+    windows: CompareWindowsSpec
+    device: str | None = Field(default=None, description="Scope: one device (name or serial)")
+    policyid: list[int] | None = Field(
+        default=None,
+        min_length=1,
+        max_length=50,
+        description="Scope: policy ids. Applies to the count metrics only; a FortiView "
+        "metric has no measured policyid filter, so asking for one with it is refused.",
+    )
+    interface: str | None = Field(
+        default=None, description="Not supported (no measured route): refused when given"
+    )
+    src_subnet: str | None = Field(
+        default=None, description="Not supported (no measured route): refused when given"
+    )
+    dst_subnet: str | None = Field(
+        default=None, description="Not supported (no measured route): refused when given"
+    )
+    metrics: list[CompareMetric] | None = Field(
+        default=None,
+        min_length=1,
+        description="Default: every metric except alerts_by_severity and "
+        "incidents_by_severity, which cost 8 queries each and are opt-in.",
+    )
+    actions: list[str] = Field(
+        default_factory=lambda: ["accept", "deny", "close"],
+        min_length=1,
+        max_length=8,
+        description="Traffic actions counted for sessions_by_action (one query each per window)",
+    )
+    top_n: int = Field(default=20, ge=1, le=50, description="Entities per window per ranking")
+    min_count: int = Field(
+        default=30, ge=1, description="Neither window reaching this count: insufficient_data"
+    )
+    query_budget: int = Field(
+        default=40, ge=8, le=200, description="Most FAZ calls for the whole comparison"
+    )
+    coverage_bucket_hours: float | None = Field(
+        default=None, gt=0, le=24, description="Log coverage bucket (default: fit the budget)"
+    )
+    timeout: int = Field(default=60, ge=5, le=300, description="Seconds allowed per FAZ call")
+
+
+class CompareSignificance(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    state: Literal["significant", "not_significant", "insufficient_data", "not_tested"]
+    method: str | None = None
+    p_value: float | None = None
+    alpha: float | None = None
+
+
+class CompareMetricResult(BaseModel):
+    """One measured quantity in both windows."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    metric: str
+    unit: str
+    route: str = Field(description="How it was measured, e.g. count_only or fortiview:top-sources")
+    before: float | None
+    after: float | None
+    delta: float | None
+    pct_change: float | None = Field(description="None when before is 0 or a side is unmeasured")
+    rate_per_hour_before: float | None
+    rate_per_hour_after: float | None
+    is_exact: bool
+    exactness: Literal["exact", "lower_bound", "bounded_sample", "unavailable"]
+    significance: CompareSignificance
+    coverage: Literal["covered", "coverage_limited", "unmeasured"]
+    caveats: list[str] = Field(default_factory=list)
+
+
+class CompareEntityMetric(BaseModel):
+    """A ranking (sources, policies, ...) compared entity by entity.
+
+    Each row of ``entities`` is keyed by the canonical dimension (``srcip``, ``dstip``,
+    ``policyid``, ``dstcountry``, ``attack`` or ``app_group``) so output masking types
+    the value by its name.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    metric: str
+    dimension: str
+    route: str
+    measure: str | None = Field(description="The view column compared (e.g. sessions)")
+    top_n: int
+    rank_basis: str
+    ranking_complete: bool = Field(description="False when a window's ranking was cut at top_n")
+    significance_method: str
+    alpha_per_row: float | None
+    coverage: Literal["covered", "coverage_limited", "unmeasured"]
+    entities: list[dict[str, Any]]
+    counts: dict[str, int] = Field(description="Rows per status among the entities RETURNED")
+    counts_total: dict[str, int] = Field(
+        description="Rows per status before any trim for the result cap"
+    )
+    rows_trimmed: dict[str, int] = Field(
+        default_factory=dict,
+        description="Rows per status dropped to fit FAZ_MAX_RESULT_BYTES (empty when none)",
+    )
+    caveats: list[str] = Field(default_factory=list)
+
+
+class CompareWindowInfo(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    role: str
+    start: str
+    end: str
+    elapsed_hours: float
+    dst_shift_minutes: int
+
+
+class CompareWindowsResult(BaseModel):
+    """Output of ``compare_windows``.
+
+    ``queries_used`` / ``queries_max`` count every FAZ call, coverage included. Any metric
+    a budget, timeout or unmeasured filter stopped is in ``metrics_skipped`` and the
+    result is ``partial``. ``summary`` lists only metrics that are significant AND
+    covered. ``coverage`` holds the per-window log coverage (gaps keyed ``devname``).
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    adom: str
+    mode: str
+    timezone: str
+    tz_known: bool
+    windows: list[CompareWindowInfo]
+    length_mismatch: bool
+    min_count: int
+    top_n: int
+    scope: dict[str, Any]
+    coverage: dict[str, Any]
+    comparability: list[dict[str, Any]]
+    blocks_drop_claim: bool
+    metrics: list[CompareMetricResult]
+    entity_metrics: list[CompareEntityMetric]
+    metrics_skipped: list[dict[str, Any]]
+    summary: list[str]
+    queries_used: int
+    queries_max: int
+    partial: bool
+    warnings: list[str] = Field(default_factory=list)

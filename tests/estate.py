@@ -153,23 +153,30 @@ _VIEW_COLUMN = {
     "top-destinations": "dstip",
     "top-applications": "app",
     "policy-line": "policyid",
+    "policy-hits": "policyid",
+    "top-countries": "dstcountry",
+    "top-threats": "attack",
 }
 
 
+def _clause(row: dict[str, Any], clause: str) -> bool:
+    for op in ("!=", "=="):
+        if op in clause:
+            field, value = (s.strip().strip("'\"") for s in clause.split(op, 1))
+            return (str(row.get(field)) == value) == (op == "==")
+    raise ValueError(f"EstateFaz filter not supported: {clause!r}")
+
+
 def _matches(row: dict[str, Any], expr: str | None) -> bool:
-    """``field==value`` and ``field!=value`` joined by `` and ``; anything else raises."""
+    """``field==value`` and ``field!=value`` joined by `` and ``, each optionally one
+    parenthesised group of `` or `` alternatives (what ``in`` compiles to); anything
+    else raises."""
     for clause in (expr or "").split(" and "):
         clause = clause.strip()
-        if not clause:
-            continue
-        for op in ("!=", "=="):
-            if op in clause:
-                field, value = (s.strip().strip("'\"") for s in clause.split(op, 1))
-                if (str(row.get(field)) == value) != (op == "=="):
-                    return False
-                break
-        else:
-            raise ValueError(f"EstateFaz filter not supported: {clause!r}")
+        if clause.startswith("(") and clause.endswith(")"):
+            clause = clause[1:-1]
+        if clause and not any(_clause(row, alt.strip()) for alt in clause.split(" or ")):
+            return False
     return True
 
 
@@ -323,8 +330,10 @@ class EstateFaz:
             raise ValueError(f"EstateFaz.fortiview_run: unsupported view {view_name!r}")
         column = _VIEW_COLUMN[view_name]
         totals: dict[Any, int] = {}
-        for r in self.select(adom, "traffic", device, time_range, filter, method="fortiview_run"):
-            totals[r[column]] = totals.get(r[column], 0) + 1
+        logtype = "attack" if view_name == "top-threats" else "traffic"
+        for r in self.select(adom, logtype, device, time_range, filter, method="fortiview_run"):
+            if column in r:  # the estate has no dstcountry: top-countries answers empty
+                totals[r[column]] = totals.get(r[column], 0) + 1
         ranked = sorted(totals.items(), key=lambda kv: -kv[1])
         tid = 5000 + len(self._tasks)
         self._tasks[tid] = [{column: k, "sessions": n} for k, n in ranked][: kw.get("limit", 100)]

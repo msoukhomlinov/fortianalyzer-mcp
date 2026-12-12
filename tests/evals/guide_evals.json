@@ -78,5 +78,27 @@
       "section": "time_range",
       "must_contain": ["newest ingested log", "server's clock"]
     }
+  ],
+  "compare-before-after": [
+    {
+      "question": "Which window mode cancels the weekday and office-hours cycle for a short change window?",
+      "section": "Choosing the windows",
+      "must_contain": ["same_weekday", "baseline_weeks", "cancels the weekday"]
+    },
+    {
+      "question": "What does coverage_limited mean and what reaches the summary?",
+      "section": "Reading significance",
+      "must_contain": ["coverage_limited", "significant AND covered", "insufficient_data"]
+    },
+    {
+      "question": "An entity was ranked 11th before and 3rd after: is it new?",
+      "section": "Reading significance",
+      "must_contain": ["rank_change", "unverified_new"]
+    },
+    {
+      "question": "When may I say traffic dropped?",
+      "section": "Never claim",
+      "must_contain": ["blocks_drop_claim", "queries_used/queries_max"]
+    }
   ]
 }

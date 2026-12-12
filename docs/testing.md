@@ -6,8 +6,8 @@ The suite runs with no appliance, no env file and no network. Pieces, in order o
   (ADOMs `acme` and `globex`, a before and an after window, a config-change event, a
   scanner, a CDN-like address, a logging gap on FGT-ACME-02, IPS and AV rows) and
   `EstateFaz`, a fake client that answers log search, FortiView (top-sources,
-  top-destinations, top-applications, policy-line), logfiles state, logstats, device,
-  ADOM and report calls. `field==value` filters and `start|end` windows are honoured;
+  top-destinations, top-applications, policy-line, policy-hits, top-countries, top-threats), logfiles state, logstats, device,
+  ADOM and report calls. `field==value` filters (also one parenthesised `or` group, which is what `in` compiles to) and `start|end` windows are honoured; `estate_faz.rows` can be replaced to build a scenario per test (see `tests/test_skill_compare_windows.py`);
   every call is kept in `estate_faz.calls`. Documentation address space only. Use it
   for comparison, coverage and enrichment tests instead of ad hoc dicts.
 - `wire` fixture (`tests/appliance_wire.py`): HTTP-level answers under the real pyFMG,
