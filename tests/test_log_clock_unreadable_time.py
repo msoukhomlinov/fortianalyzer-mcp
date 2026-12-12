@@ -3,10 +3,10 @@
 The clock probe reads a time from each ``logfiles/state`` row. A value that
 ``isdigit()`` accepts and ``int()`` refuses, a superscript digit or a digit
 string past 4300 characters, raised ``ValueError`` outside the probe's
-``try``. ``query_logs`` and ``analyze_policy_traffic`` then answered
+``try``. ``fortianalyzer_query_logs`` and ``fortianalyzer_analyze_policy_traffic`` then answered
 ``invalid_time_range`` for every relative window, blaming the caller's
 argument. A year 9999 epoch with the appliance east of UTC raised
-``OverflowError`` the same way, and ``query_logs`` answered
+``OverflowError`` the same way, and ``fortianalyzer_query_logs`` answered
 ``faz_operation_failed``. The module says a clock probe can never break a
 query.
 

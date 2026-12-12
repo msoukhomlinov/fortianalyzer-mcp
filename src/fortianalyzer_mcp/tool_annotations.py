@@ -21,7 +21,7 @@ two the spec calls meaningful "only when ``readOnlyHint`` is false".
 ``destructiveHint`` **defaults to true** on the wire, so omitting it on a
 reader means a client that reads that field without first checking
 ``readOnlyHint`` sees "may perform destructive updates" on
-``get_system_status``. Explicit ``False`` costs one line and can only
+``fortianalyzer_get_system_status``. Explicit ``False`` costs one line and can only
 narrow what a client believes a reader might do.
 
 Where the read-only line falls (the decision a reader is most likely to
@@ -29,12 +29,12 @@ want to re-litigate; recorded in ``docs/adr/0003-mcp-tool-annotations.md``):
 a tool is read-only when it does not change FortiAnalyzer's stored state.
 Two consequences worth stating outright:
 
-- **Transient task handles do not count.** ``query_logs``, ``run_report``
-  and ``run_fortiview`` create a server-side TID on the appliance, and are
+- **Transient task handles do not count.** ``fortianalyzer_query_logs``, ``fortianalyzer_run_report``
+  and ``fortianalyzer_run_fortiview`` create a server-side TID on the appliance, and are
   still ``READ_ONLY``. The alternative makes routine log searching prompt
   for confirmation in clients that gate on the hint, which would gut the
   server for the read-only analyst workflow it exists to serve.
-- **Writing a local file does not count.** ``save_report`` and the PCAP
+- **Writing a local file does not count.** ``fortianalyzer_save_report`` and the PCAP
   downloaders drop files in ``~/Downloads``; they are ``READ_ONLY``
   because the appliance is untouched. This is the weaker half of the
   decision -- a client cannot tell from the hints that a PDF appeared on
@@ -46,7 +46,7 @@ from mcp.types import ToolAnnotations
 #: Reads FortiAnalyzer and changes nothing on it. The default for this
 #: server: 70 of 87 tools, every ``get_*``/``list_*``/``search_*``/
 #: ``fetch_*``, the TID-creating queries, the local-file writers and the
-#: ``faz_skill`` dispatcher (whose skills are all readers by contract).
+#: ``fortianalyzer_skill`` dispatcher (whose skills are all readers by contract).
 READ_ONLY = ToolAnnotations(
     read_only_hint=True,
     destructive_hint=False,
@@ -99,7 +99,7 @@ DESTRUCTIVE = ToolAnnotations(
 
 #: Dispatches to an arbitrary tool chosen by name at call time, so its
 #: hints must be the union of everything it can reach -- and it can reach
-#: ``delete_device``. ``execute_advanced_tool`` alone. Inheriting
+#: ``fortianalyzer_delete_device``. ``fortianalyzer_execute_advanced_tool`` alone. Inheriting
 #: ``READ_ONLY`` here would be the single most misleading annotation in
 #: the server: one tool that advertises "changes nothing" while exposing
 #: every mutating operation behind a string argument.

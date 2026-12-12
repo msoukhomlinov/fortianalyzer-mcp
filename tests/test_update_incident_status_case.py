@@ -1,8 +1,8 @@
-"""update_incident sends the status in the spelling of the spec (#187 item A5).
+"""fortianalyzer_update_incident sends the status in the spelling of the spec (#187 item A5).
 
 The local check compared the lower-cased status, so "Closed" passed it, and
-then the caller's text was sent as written. create_incident strips and
-lower-cases the status before sending it; update_incident now does the same.
+then the caller's text was sent as written. fortianalyzer_create_incident strips and
+lower-cases the status before sending it; fortianalyzer_update_incident now does the same.
 What the appliance does with "Closed" was not measured: the spec enum is
 lower case.
 """

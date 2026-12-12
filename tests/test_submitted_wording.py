@@ -2,7 +2,7 @@
 
 The acknowledge tools return the number of ids the caller passed under a key
 that says they were acknowledged. The key stays, so no caller breaks, and a
-message beside it says what the number is. ``delete_device`` run as a task
+message beside it says what the number is. ``fortianalyzer_delete_device`` run as a task
 said "deleted successfully" with the task still running.
 """
 
@@ -83,7 +83,7 @@ class TestDeleteDeviceAsATask:
         assert result["task_id"] == 77
         assert "deleted successfully" not in result["message"]
         assert "submitted" in result["message"]
-        assert "wait_for_task(77)" in result["warning"]
+        assert "fortianalyzer_wait_for_task(77)" in result["warning"]
 
     async def test_a_direct_delete_keeps_its_answer(self, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setattr(dvm_tools, "_get_client", lambda: _DeviceClient({}))

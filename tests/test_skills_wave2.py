@@ -3,7 +3,7 @@
 Same conventions as ``test_skills.py``: handlers are tested by patching
 the underlying tool functions at their defining modules with
 ``autospec=True`` (the handlers import them lazily per call), and the
-dispatcher path is exercised end-to-end through ``faz_skill``.
+dispatcher path is exercised end-to-end through ``fortianalyzer_skill``.
 """
 
 from typing import Any

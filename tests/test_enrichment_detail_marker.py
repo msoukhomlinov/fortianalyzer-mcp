@@ -82,7 +82,9 @@ async def test_the_marked_row_masks(
     monkeypatch.setenv("FAZ_MASKING_KEY", KEY)
     result = await _enrichment(monkeypatch, mock_client)
 
-    masked = OutputMasker(FPEEngine(KEY)).mask_tool_result(result, "get_indicator_enrichment")
+    masked = OutputMasker(FPEEngine(KEY)).mask_tool_result(
+        result, "fortianalyzer_get_indicator_enrichment"
+    )
 
     assert masked["status"] == "success"
     assert "192.0.2.10" not in repr(masked)

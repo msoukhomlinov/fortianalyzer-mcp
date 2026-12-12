@@ -15,9 +15,9 @@ What is the current FortiAnalyzer system status? List all devices being managed 
 ```
 
 **Tools Used:**
-- `get_system_status`
-- `list_devices`
-- `get_ha_status`
+- `fortianalyzer_get_system_status`
+- `fortianalyzer_list_devices`
+- `fortianalyzer_get_ha_status`
 
 **Expected Output:** FortiAnalyzer version, uptime, platform info, list of managed FortiGates, HA sync status.
 
@@ -34,7 +34,7 @@ Show me the top 10 bandwidth consumers in the last 24 hours. Include source IP, 
 ```
 
 **Tools Used:**
-- `get_fortiview_data(view_name="top-sources")` — or `query_logs(group_by="srcip")`
+- `fortianalyzer_get_fortiview_data(view_name="top-sources")` — or `fortianalyzer_query_logs(group_by="srcip")`
 
 **Expected Output:** Ranked list of source IPs with bandwidth usage, helping identify heavy users or potential data exfiltration.
 
@@ -51,8 +51,8 @@ What are the top security threats detected in the last 7 days? For the most crit
 ```
 
 **Tools Used:**
-- `get_fortiview_data(view_name="top-threats", time_range="24-hour")` — or `query_logs(logtype="attack", group_by="attack")`
-- `query_logs(logtype="attack", filters=[...])`
+- `fortianalyzer_get_fortiview_data(view_name="top-threats", time_range="24-hour")` — or `fortianalyzer_query_logs(logtype="attack", group_by="attack")`
+- `fortianalyzer_query_logs(logtype="attack", filters=[...])`
 
 **Expected Output:** List of threats by severity, detailed logs showing attack source, target, and action taken.
 
@@ -69,9 +69,9 @@ List available report layouts. Then run the "Bandwidth and Applications Report" 
 ```
 
 **Tools Used:**
-- `list_report_layouts`
-- `run_and_wait_report`
-- `save_report`
+- `fortianalyzer_list_report_layouts`
+- `fortianalyzer_run_and_wait_report`
+- `fortianalyzer_save_report`
 
 **Expected Output:** PDF report saved to ~/Downloads with bandwidth statistics, top applications, and usage trends.
 
@@ -88,10 +88,10 @@ Show me all unacknowledged security alerts from the last 24 hours. For any criti
 ```
 
 **Tools Used:**
-- `get_alerts`
-- `get_alert_logs`
-- `add_alert_comment`
-- `acknowledge_alerts`
+- `fortianalyzer_get_alerts`
+- `fortianalyzer_get_alert_logs`
+- `fortianalyzer_add_alert_comment`
+- `fortianalyzer_acknowledge_alerts`
 
 **Expected Output:** List of alerts, detailed log context, confirmation of comments added and alerts acknowledged.
 
@@ -108,8 +108,8 @@ What are the top 10 applications by bandwidth in the last hour? Also show me the
 ```
 
 **Tools Used:**
-- `get_fortiview_data(view_name="top-applications")`
-- `get_fortiview_data(view_name="top-cloud-applications")`
+- `fortianalyzer_get_fortiview_data(view_name="top-applications")`
+- `fortianalyzer_get_fortiview_data(view_name="top-cloud-applications")`
 
 **Expected Output:** Ranked applications list (YouTube, Microsoft 365, Zoom, etc.) with bandwidth and session counts.
 
@@ -126,9 +126,9 @@ Create a new security incident named "Suspicious Outbound Traffic from Server-01
 ```
 
 **Tools Used:**
-- `create_incident`
-- `get_incidents`
-- `get_incident_stats`
+- `fortianalyzer_create_incident`
+- `fortianalyzer_get_incidents`
+- `fortianalyzer_get_incident_stats`
 
 **Expected Output:** Incident created with ID, list of all incidents, statistics by severity and status.
 
@@ -145,7 +145,7 @@ Search for all traffic logs involving IP address 10.0.1.50 in the last 24 hours.
 ```
 
 **Tools Used:**
-- `query_logs(logtype="traffic", filters=[...])`
+- `fortianalyzer_query_logs(logtype="traffic", filters=[...])`
 
 **Expected Output:** Filtered log entries showing all network activity for the specified IP, helping identify communication patterns.
 
@@ -162,8 +162,8 @@ Show me the top 20 websites accessed today. Also show me the firewall policy hit
 ```
 
 **Tools Used:**
-- `get_fortiview_data(view_name="top-websites")`, or `query_logs(logtype="webfilter", sample_by=["hostname"], top_n=20)` for host names counted over a bounded sample of rows
-- `get_fortiview_data(view_name="policy-hits", time_range="24-hour")` — or `query_logs(group_by="policyid")`
+- `fortianalyzer_get_fortiview_data(view_name="top-websites")`, or `fortianalyzer_query_logs(logtype="webfilter", sample_by=["hostname"], top_n=20)` for host names counted over a bounded sample of rows
+- `fortianalyzer_get_fortiview_data(view_name="policy-hits", time_range="24-hour")` — or `fortianalyzer_query_logs(group_by="policyid")`
 
 **Expected Output:** Most visited websites with bandwidth, policy rules ranked by hit count showing rule effectiveness.
 
@@ -180,9 +180,9 @@ List all FortiGate devices managed by this FortiAnalyzer. For each device, show 
 ```
 
 **Tools Used:**
-- `list_devices`
-- `get_device_info`
-- `search_devices` (with connection_status filter)
+- `fortianalyzer_list_devices`
+- `fortianalyzer_get_device_info`
+- `fortianalyzer_search_devices` (with connection_status filter)
 
 **Expected Output:** Complete device inventory with versions, identification of any offline or outdated devices.
 
@@ -199,9 +199,9 @@ Search for critical IPS attacks in the last 7 days. List the ones that have PCAP
 ```
 
 **Tools Used:**
-- `search_ips_logs`
-- `list_available_pcaps`
-- `get_pcap_by_session`
+- `fortianalyzer_search_ips_logs`
+- `fortianalyzer_list_available_pcaps`
+- `fortianalyzer_get_pcap_by_session`
 
 **Expected Output:** List of critical IPS events with session IDs, PCAP downloaded to ~/Downloads folder.
 
@@ -218,7 +218,7 @@ Download all available PCAPs for IPS attacks from source IP 192.168.1.100 in the
 ```
 
 **Tools Used:**
-- `search_and_download_pcaps`
+- `fortianalyzer_search_and_download_pcaps`
 
 **Expected Output:** Multiple PCAP files downloaded, summary showing download count, skipped files, and any failures.
 

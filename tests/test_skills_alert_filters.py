@@ -1,13 +1,13 @@
-"""The alert filters the skills send are known to get_alerts's field check.
+"""The alert filters the skills send are known to fortianalyzer_get_alerts's field check.
 
-#184: ``get_alerts`` warns when a filter names a field outside the alert
+#184: ``fortianalyzer_get_alerts`` warns when a filter names a field outside the alert
 vocabulary, because FortiAnalyzer answers such a filter with 0 rows and no
 error. The skills filter alerts on pivots of their own (``triage`` on the
 alert id, ``hunt`` on the entity's address or name), and the tool must not
 warn about a filter this server wrote.
 
 Each skill path that filters alerts is driven here through its entry point
-against the real ``get_alerts`` over a fake client, and what the tool
+against the real ``fortianalyzer_get_alerts`` over a fake client, and what the tool
 answered is read for warnings. Every other reader is patched the way the
 skill suites patch it.
 """
@@ -48,7 +48,7 @@ def ok(**fields: Any) -> dict[str, Any]:
 
 @pytest.fixture
 def alert_reads(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[tuple[Any, Any, Any]]]:
-    """Run the real ``get_alerts`` over a fake client.
+    """Run the real ``fortianalyzer_get_alerts`` over a fake client.
 
     Yields one ``(filter, status, warnings)`` per call a skill made, in order.
     """

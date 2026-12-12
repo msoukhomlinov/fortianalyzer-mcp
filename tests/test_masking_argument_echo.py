@@ -49,6 +49,7 @@ import fortianalyzer_mcp.server as server_module
 import fortianalyzer_mcp.utils.config as config_module
 from fortianalyzer_mcp.masking.fpe_engine import FPEEngine
 from fortianalyzer_mcp.masking.wrapper import OutputMasker, install_masking
+from fortianalyzer_mcp.naming import install_prefix
 from fortianalyzer_mcp.query.filters import FilterCondition
 from fortianalyzer_mcp.skills.catalog import SKILLS
 from fortianalyzer_mcp.tool_annotations import READ_ONLY
@@ -114,8 +115,8 @@ BENIGN: dict[str, Any] = {
 #: no single parameter is required, by tool name or skill id. A parameter that
 #: only matters beside a subject is swept there too.
 SUBJECT: dict[str, dict[str, Any]] = {
-    "analyze_policy_traffic": {"policy_ids": [1]},
-    "get_linked_indicators": {"alert_id": "202401010000000001"},
+    "fortianalyzer_analyze_policy_traffic": {"policy_ids": [1]},
+    "fortianalyzer_get_linked_indicators": {"alert_id": "202401010000000001"},
     "asset_lookup": {"epids": [1]},
     "hunt": {"ttp": "T1059"},
     "identity_lookup": {"euids": [1]},
@@ -371,7 +372,7 @@ class Sweep:
 
     async def skills(self) -> None:
         """Sweep every field of every skill's params model, and an unknown key."""
-        faz_skill = self.tools["faz_skill"]
+        faz_skill = self.tools["fortianalyzer_skill"]
         for skill, spec in sorted(SKILLS.items()):
             model = spec.params_model
             fields = {name: field.annotation for name, field in model.model_fields.items()}
@@ -381,7 +382,7 @@ class Sweep:
                     skill, _required(model), fname, annotation, _wire_slots
                 ):
                     await self._call(
-                        f"faz_skill[{skill}].{label}",
+                        f"fortianalyzer_skill[{skill}].{label}",
                         shape,
                         faz_skill,
                         {"skill": skill, "params": params},
@@ -405,8 +406,10 @@ class Sweep:
                 if _takes_text(hints.get(pname, Any))
             }
         for skill, spec in () if only else SKILLS.items():
-            expected |= {f"faz_skill[{skill}].{fname}" for fname in spec.params_model.model_fields}
-            expected.add(f"faz_skill[{skill}].<unknown key>")
+            expected |= {
+                f"fortianalyzer_skill[{skill}].{fname}" for fname in spec.params_model.model_fields
+            }
+            expected.add(f"fortianalyzer_skill[{skill}].<unknown key>")
         return {
             label: sorted(set(SHAPES) - self.sent.get(label, set()))
             for label in sorted(expected)
@@ -437,13 +440,14 @@ def _masked_server(
     monkeypatch.setattr(config_module, "get_settings", lambda: settings)
 
     mcp = MCPServer("argument-echo-guard")
+    install_prefix(mcp)
     install_masking(mcp)
     for tool in server_module.mcp._tool_manager.list_tools():
-        # faz_skill is on the shared server only when skills are enabled there.
-        if tool.name != "faz_skill":
-            mcp.tool(annotations=tool.annotations)(tool.fn)
+        # fortianalyzer_skill is on the shared server only when skills are enabled there.
+        if tool.name != "fortianalyzer_skill":
+            mcp.tool(annotations=tool.annotations, name=tool.name)(tool.fn)
     (faz_skill,) = import_dispatcher_isolated("faz_skill")
-    mcp.tool(annotations=READ_ONLY)(faz_skill)
+    mcp.tool(annotations=READ_ONLY, name="fortianalyzer_skill")(faz_skill)
     # The discovery tools exist in dynamic mode only.
     server_module.register_dynamic_tools(mcp)
 
@@ -515,7 +519,7 @@ class TestNoArgumentEchoesAResolvedToken:
             for tool in server_module.mcp._tool_manager.list_tools()
             if getattr(tool.annotations, "read_only_hint", False)
         }
-        assert registered | {"faz_skill"} <= set(sweep.tools)
+        assert registered | {"fortianalyzer_skill"} <= set(sweep.tools)
         assert sweep.never_sent() == {}, (
             "a parameter was not sent a token in every shape. Teach _slots its "
             "type, or list the type in NOT_TEXT if no string can arrive in it."
@@ -544,9 +548,9 @@ class TestAnEchoOfOnePartOfAValue:
         _, sweep = masked
 
         for tool, parameter in (
-            ("get_device", "name"),
-            ("get_device_info", "device"),
-            ("list_device_vdoms", "device"),
+            ("fortianalyzer_get_device", "name"),
+            ("fortianalyzer_get_device_info", "device"),
+            ("fortianalyzer_list_device_vdoms", "device"),
         ):
             for plaintext, token in sweep.tokens.items():
                 reply = await sweep.tools[tool](**{parameter: shape.format(token)})
@@ -560,7 +564,7 @@ class TestAnEchoOfOnePartOfAValue:
         the reply held pieces of the value, which pieces depending on what
         stood around the token. It quotes no input now."""
         _, sweep = masked
-        faz_skill = sweep.tools["faz_skill"]
+        faz_skill = sweep.tools["fortianalyzer_skill"]
 
         for plaintext, token in sweep.tokens.items():
             pieces = {plaintext[start : start + 5].lower() for start in range(len(plaintext) - 4)}
@@ -586,7 +590,7 @@ class TestAnEchoOfOnePartOfAValue:
         cut fell inside the value the token resolved to, the reply held the
         head of it."""
         _, sweep = masked
-        search_log_file = sweep.tools["search_log_file"]
+        search_log_file = sweep.tools["fortianalyzer_search_log_file"]
 
         for plaintext, token in sweep.tokens.items():
             pieces = {plaintext[start : start + 4].lower() for start in range(len(plaintext) - 3)}
@@ -624,7 +628,7 @@ class TestAValueWrittenForASubstringMatch:
     the plaintext beside the token."""
 
     @pytest.mark.parametrize("flag", ["masked", "masked_with_device_identity"])
-    @pytest.mark.parametrize("tool", ["query_logs", "search_log_file"])
+    @pytest.mark.parametrize("tool", ["fortianalyzer_query_logs", "fortianalyzer_search_log_file"])
     @pytest.mark.parametrize("op", ["contains", "not_contains"])
     @pytest.mark.parametrize("plaintext", sorted(RESPELLED))
     async def test_the_echoed_filter_holds_the_token_not_the_value(
@@ -633,7 +637,7 @@ class TestAValueWrittenForASubstringMatch:
         _, sweep = request.getfixturevalue(flag)
         field = RESPELLED[plaintext]
         token = _token_under(field, plaintext)
-        subject = {"device": "probe1"} if tool == "search_log_file" else {}
+        subject = {"device": "probe1"} if tool == "fortianalyzer_search_log_file" else {}
 
         reply = await sweep.tools[tool](
             **subject, filters=[FilterCondition(field=field, op=op, value=token)]
@@ -659,7 +663,10 @@ class TestAValueWrittenForASubstringMatch:
         token = _token_under(field, plaintext)
         value: Any = [token] if op in ("in", "not_in") else token
 
-        for tool, subject in (("query_logs", {}), ("search_log_file", {"device": "probe1"})):
+        for tool, subject in (
+            ("fortianalyzer_query_logs", {}),
+            ("fortianalyzer_search_log_file", {"device": "probe1"}),
+        ):
             reply = await sweep.tools[tool](
                 **subject, filters=[FilterCondition(field=field, op=op, value=value)]
             )
@@ -678,7 +685,10 @@ class TestAValueWrittenForASubstringMatch:
         token = _token_under(field, plaintext)
 
         for clause in (f'{field} like "%{token}%"', f'{field} like "%x {token} y%"'):
-            for tool, subject in (("query_logs", {}), ("search_log_file", {"device": "probe1"})):
+            for tool, subject in (
+                ("fortianalyzer_query_logs", {}),
+                ("fortianalyzer_search_log_file", {"device": "probe1"}),
+            ):
                 reply = await sweep.tools[tool](**subject, filter=clause)
 
                 assert _paths_holding(reply, plaintext) == [], (tool, reply)
@@ -693,7 +703,7 @@ class TestAValueWrittenForASubstringMatch:
         _, sweep = request.getfixturevalue(flag)
         token = _token_under(RESPELLED[plaintext], plaintext)
 
-        reply = await sweep.tools["faz_skill"](
+        reply = await sweep.tools["fortianalyzer_skill"](
             skill="hunt", params={"indicator": {"type": "Hash", "value": token}}
         )
 
@@ -712,7 +722,7 @@ class TestAValueWrittenForASubstringMatch:
         _, sweep = request.getfixturevalue(flag)
         token = _token_under("url", "https://www.example.net/a_b/c%20d?x=1")
 
-        reply = await sweep.tools["faz_skill"](
+        reply = await sweep.tools["fortianalyzer_skill"](
             skill="hunt", params={"indicator": {"type": kind, "value": token}}
         )
 
@@ -737,7 +747,7 @@ class TestNameFilter:
         _, sweep = masked_with_device_identity
         token = sweep.tokens["fw-core-01"]
 
-        reply = await sweep.tools["search_devices"](name_filter=token)
+        reply = await sweep.tools["fortianalyzer_search_devices"](name_filter=token)
 
         sent = " ".join(sweep.client.seen)
         assert "fw-core-01" in sent
@@ -759,7 +769,11 @@ class TestNameFilter:
         for name in takers:
             await sweep.tool(name)
 
-        assert takers == ["get_alert_handlers", "get_log_fields", "search_devices"]
+        assert takers == [
+            "fortianalyzer_get_alert_handlers",
+            "fortianalyzer_get_log_fields",
+            "fortianalyzer_search_devices",
+        ]
         assert sweep.unsettled == []
         assert sweep.leaks == []
 
@@ -769,7 +783,9 @@ class TestNameFilter:
         _, sweep = masked
         token = sweep.tokens["fw-core-01"]
 
-        reply = await sweep.tools["get_log_fields"](logtype="traffic", name_filter=token)
+        reply = await sweep.tools["fortianalyzer_get_log_fields"](
+            logtype="traffic", name_filter=token
+        )
 
         assert reply["status"] == "success"
         assert reply["name_filter"] == token

@@ -71,16 +71,16 @@ INSIDE_VALUE_REFUSAL = "a domain or email masking token stands inside a longer f
 #: Other tools that take a raw ``filter`` or structured ``filters``, each
 #: with arguments that reach the client on a fake one.
 FILTER_TOOLS = (
-    "get_alerts",
-    "get_alert_count",
-    "get_incidents",
-    "get_incident_count",
-    "get_endpoint_stats",
-    "get_linked_indicators",
-    "run_fortiview",
-    "get_fortiview_data",
-    "search_log_file",
-    "list_tasks",
+    "fortianalyzer_get_alerts",
+    "fortianalyzer_get_alert_count",
+    "fortianalyzer_get_incidents",
+    "fortianalyzer_get_incident_count",
+    "fortianalyzer_get_endpoint_stats",
+    "fortianalyzer_get_linked_indicators",
+    "fortianalyzer_run_fortiview",
+    "fortianalyzer_get_fortiview_data",
+    "fortianalyzer_search_log_file",
+    "fortianalyzer_list_tasks",
 )
 
 skip_if_dynamic_mode = pytest.mark.skipif(
@@ -137,7 +137,11 @@ def _serve(monkeypatch: pytest.MonkeyPatch, *, v1_open: bool) -> dict[str, Any]:
     install_masking(mcp)
     tools = {}
     for tool in server_module.mcp._tool_manager.list_tools():
-        if tool.name in ("query_logs", "get_device_info", *FILTER_TOOLS):
+        if tool.name in (
+            "fortianalyzer_query_logs",
+            "fortianalyzer_get_device_info",
+            *FILTER_TOOLS,
+        ):
             tools[tool.name] = mcp.tool(annotations=tool.annotations)(tool.fn)
     client = Recorder()
     monkeypatch.setattr(server_module, "faz_client", client)
@@ -256,7 +260,7 @@ class TestADomainOrEmailTokenWithItsEndChanged:
 
     @skip_if_dynamic_mode
     async def test_nothing_reaches_the_appliance(self, served: dict[str, Any]) -> None:
-        query_logs = served["tools"]["query_logs"]
+        query_logs = served["tools"]["fortianalyzer_query_logs"]
 
         raw = await query_logs(time_range=RANGE, filter=f'qname!="{DOMAIN[:-1]}"')
         structured = await query_logs(
@@ -339,18 +343,20 @@ class TestADeviceArgumentThatDoesNotOpen:
     async def test_query_logs_refuses_it_and_sends_nothing(
         self, served: dict[str, Any], value: str
     ) -> None:
-        result = await served["tools"]["query_logs"](time_range=RANGE, device=value)
+        result = await served["tools"]["fortianalyzer_query_logs"](time_range=RANGE, device=value)
 
         assert _is_refusal(result, DEVICE_REFUSAL, value), result
         assert served["client"].calls == []
 
     @NOT_OPENING_VALUES
-    @pytest.mark.parametrize("tool", ["get_device_info", "run_fortiview"])
+    @pytest.mark.parametrize(
+        "tool", ["fortianalyzer_get_device_info", "fortianalyzer_run_fortiview"]
+    )
     async def test_other_tools_that_take_a_device_refuse_it_too(
         self, served: dict[str, Any], value: str, tool: str
     ) -> None:
         """A device lookup and a FortiView query, two other tool families."""
-        arguments = {"view_name": "top-sources"} if tool == "run_fortiview" else {}
+        arguments = {"view_name": "top-sources"} if tool == "fortianalyzer_run_fortiview" else {}
 
         result = await served["tools"][tool](device=value, **arguments)
 
@@ -358,26 +364,30 @@ class TestADeviceArgumentThatDoesNotOpen:
         assert served["client"].calls == []
 
     async def test_a_real_name_of_token_shape_is_refused_too(self, served: dict[str, Any]) -> None:
-        result = await served["tools"]["query_logs"](time_range=RANGE, device="host-dc01-core")
+        result = await served["tools"]["fortianalyzer_query_logs"](
+            time_range=RANGE, device="host-dc01-core"
+        )
 
         assert _is_refusal(result, "a real device name of that shape", "host-dc01-core"), result
         assert served["client"].calls == []
 
     async def test_the_servers_own_host_token_resolves(self, served: dict[str, Any]) -> None:
-        result = await served["tools"]["query_logs"](time_range=RANGE, device=HOST)
+        result = await served["tools"]["fortianalyzer_query_logs"](time_range=RANGE, device=HOST)
 
         assert result["status"] == "success"
         assert _devices_sent(served["client"]) == [[{"devname": "fw-core-01"}]]
 
     async def test_a_plain_name_is_sent_as_written(self, served: dict[str, Any]) -> None:
-        result = await served["tools"]["query_logs"](time_range=RANGE, device="fw-edge-02")
+        result = await served["tools"]["fortianalyzer_query_logs"](
+            time_range=RANGE, device="fw-edge-02"
+        )
 
         assert result["status"] == "success"
         assert _devices_sent(served["client"]) == [[{"devname": "fw-edge-02"}]]
 
     async def test_a_serial_number_is_sent_as_written(self, served: dict[str, Any]) -> None:
         """The way to name a device whose real name has the shape of a token."""
-        query_logs = served["tools"]["query_logs"]
+        query_logs = served["tools"]["fortianalyzer_query_logs"]
 
         result = await query_logs(time_range=RANGE, device="FGT60F0000000001")
 
@@ -388,7 +398,7 @@ class TestADeviceArgumentThatDoesNotOpen:
         self, served_v1_open: dict[str, Any]
     ) -> None:
         """Without its tag a host token is a v1 token, and the window reads it."""
-        query_logs = served_v1_open["tools"]["query_logs"]
+        query_logs = served_v1_open["tools"]["fortianalyzer_query_logs"]
 
         result = await query_logs(time_range=RANGE, device=NOT_OPENING["the tag cut off"])
 
@@ -399,7 +409,9 @@ class TestADeviceArgumentThatDoesNotOpen:
     async def test_the_same_value_in_a_devname_filter_keeps_the_filter_message(
         self, served: dict[str, Any], value: str
     ) -> None:
-        result = await served["tools"]["query_logs"](time_range=RANGE, filter=f'devname!="{value}"')
+        result = await served["tools"]["fortianalyzer_query_logs"](
+            time_range=RANGE, filter=f'devname!="{value}"'
+        )
 
         assert _is_refusal(result, FILTER_REFUSAL, value), result
         assert served["client"].calls == []
@@ -408,7 +420,7 @@ class TestADeviceArgumentThatDoesNotOpen:
     async def test_a_condition_on_the_log_field_device_keeps_the_filter_message(
         self, served: dict[str, Any], value: str
     ) -> None:
-        result = await served["tools"]["query_logs"](
+        result = await served["tools"]["fortianalyzer_query_logs"](
             time_range=RANGE, filters=[FilterCondition(field="device", op="ne", value=value)]
         )
 
@@ -450,22 +462,28 @@ INSIDE_VALUE_CONDITIONS = {
 }
 #: Each other tool that takes a filter, with that value in it.
 FILTER_TOOL_ARGUMENTS: dict[str, dict[str, Any]] = {
-    "get_alerts": {"filter": f'subject!="query {DOMAIN} blocked"'},
-    "get_alert_count": {"filter": f'subject!="query {DOMAIN} blocked"'},
-    "get_incidents": {"filter": f'name!="query {DOMAIN} blocked"'},
-    "get_incident_count": {"filter": f'name!="query {DOMAIN} blocked"'},
-    "get_endpoint_stats": {"filter": f'category!="query {DOMAIN} blocked"'},
-    "get_linked_indicators": {"alert_id": "1", "filter": f'value!="query {DOMAIN} blocked"'},
-    "run_fortiview": {"view_name": "top-sources", "filter": f'msg!="query {DOMAIN} blocked"'},
-    "get_fortiview_data": {
+    "fortianalyzer_get_alerts": {"filter": f'subject!="query {DOMAIN} blocked"'},
+    "fortianalyzer_get_alert_count": {"filter": f'subject!="query {DOMAIN} blocked"'},
+    "fortianalyzer_get_incidents": {"filter": f'name!="query {DOMAIN} blocked"'},
+    "fortianalyzer_get_incident_count": {"filter": f'name!="query {DOMAIN} blocked"'},
+    "fortianalyzer_get_endpoint_stats": {"filter": f'category!="query {DOMAIN} blocked"'},
+    "fortianalyzer_get_linked_indicators": {
+        "alert_id": "1",
+        "filter": f'value!="query {DOMAIN} blocked"',
+    },
+    "fortianalyzer_run_fortiview": {
         "view_name": "top-sources",
         "filter": f'msg!="query {DOMAIN} blocked"',
     },
-    "search_log_file": {
+    "fortianalyzer_get_fortiview_data": {
+        "view_name": "top-sources",
+        "filter": f'msg!="query {DOMAIN} blocked"',
+    },
+    "fortianalyzer_search_log_file": {
         "device": "fw-edge-02",
         "filters": [FilterCondition(field="msg", op="ne", value=f"query {DOMAIN} blocked")],
     },
-    "list_tasks": {
+    "fortianalyzer_list_tasks": {
         "filters": [FilterCondition(field="title", op="eq", value=f"query {DOMAIN} blocked")]
     },
 }
@@ -479,7 +497,9 @@ class TestADomainOrEmailTokenInsideALongerValue:
     async def test_a_raw_filter_is_refused_and_nothing_is_sent(
         self, served: dict[str, Any], expression: str
     ) -> None:
-        result = await served["tools"]["query_logs"](time_range=RANGE, filter=expression)
+        result = await served["tools"]["fortianalyzer_query_logs"](
+            time_range=RANGE, filter=expression
+        )
 
         assert _is_refusal(result, INSIDE_VALUE_REFUSAL, "masked.invalid"), result
         assert "masked.invalid" not in json.dumps(result).lower()
@@ -493,7 +513,7 @@ class TestADomainOrEmailTokenInsideALongerValue:
     async def test_a_structured_condition_is_refused_and_nothing_is_sent(
         self, served: dict[str, Any], field: str, op: str, value: Any
     ) -> None:
-        result = await served["tools"]["query_logs"](
+        result = await served["tools"]["fortianalyzer_query_logs"](
             time_range=RANGE, filters=[FilterCondition(field=field, op=op, value=value)]
         )
 
@@ -512,7 +532,9 @@ class TestADomainOrEmailTokenInsideALongerValue:
     async def test_it_is_refused_when_another_token_in_the_value_opens(
         self, served: dict[str, Any], expression: str
     ) -> None:
-        result = await served["tools"]["query_logs"](time_range=RANGE, filter=expression)
+        result = await served["tools"]["fortianalyzer_query_logs"](
+            time_range=RANGE, filter=expression
+        )
 
         assert _is_refusal(result, INSIDE_VALUE_REFUSAL, DOMAIN), result
         assert "fw-core-01" not in json.dumps(result)
@@ -529,7 +551,7 @@ class TestADomainOrEmailTokenInsideALongerValue:
         assert served["client"].calls == []
 
     async def test_the_refusal_says_how_to_write_the_filter(self, served: dict[str, Any]) -> None:
-        result = await served["tools"]["query_logs"](
+        result = await served["tools"]["fortianalyzer_query_logs"](
             time_range=RANGE, filter=f'msg!="query {DOMAIN} blocked"'
         )
 
@@ -541,7 +563,7 @@ class TestADomainOrEmailTokenInsideALongerValue:
     async def test_at_the_end_of_the_text_it_keeps_the_refusal_it_had(
         self, served: dict[str, Any]
     ) -> None:
-        result = await served["tools"]["query_logs"](
+        result = await served["tools"]["fortianalyzer_query_logs"](
             time_range=RANGE, filter=f'msg!="query for {DOMAIN}"'
         )
 
@@ -584,7 +606,7 @@ class TestWhereADomainOrEmailTokenStillOpens:
     async def test_it_opens_as_before(
         self, served: dict[str, Any], arguments: dict[str, Any], sent: str
     ) -> None:
-        result = await served["tools"]["query_logs"](time_range=RANGE, **arguments)
+        result = await served["tools"]["fortianalyzer_query_logs"](time_range=RANGE, **arguments)
 
         assert result["status"] == "success", result
         assert _filters_sent(served["client"]) == [sent]
@@ -617,7 +639,9 @@ class TestWhereADomainOrEmailTokenStillOpens:
     async def test_text_with_no_token_in_it_is_sent_as_written(
         self, served: dict[str, Any], expression: str
     ) -> None:
-        result = await served["tools"]["query_logs"](time_range=RANGE, filter=expression)
+        result = await served["tools"]["fortianalyzer_query_logs"](
+            time_range=RANGE, filter=expression
+        )
 
         assert result["status"] == "success", result
         assert _filters_sent(served["client"]) == [expression]
@@ -685,7 +709,7 @@ class TestATokenThatOpensIsNotJudgedByWhatItOpensTo:
     async def test_it_is_sent_with_the_value_it_stands_for(
         self, served: dict[str, Any], arguments: dict[str, Any], sent: str
     ) -> None:
-        result = await served["tools"]["query_logs"](time_range=RANGE, **arguments)
+        result = await served["tools"]["fortianalyzer_query_logs"](time_range=RANGE, **arguments)
 
         assert result["status"] == "success", result
         assert _filters_sent(served["client"]) == [sent]
@@ -722,7 +746,7 @@ class TestATokenThatOpensIsNotJudgedByWhatItOpensTo:
     async def test_a_token_left_beside_it_is_still_refused(
         self, served: dict[str, Any], arguments: dict[str, Any]
     ) -> None:
-        result = await served["tools"]["query_logs"](time_range=RANGE, **arguments)
+        result = await served["tools"]["fortianalyzer_query_logs"](time_range=RANGE, **arguments)
 
         assert _is_refusal(result, INSIDE_VALUE_REFUSAL, "masked.invalid"), result
         assert "beef" not in json.dumps(result)

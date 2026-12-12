@@ -107,11 +107,13 @@ class TestErrorResponse:
     """error_response() builds one structured envelope for every error path."""
 
     def test_minimal_shape(self):
-        r = error_response(error="faz_operation_failed", message="boom", operation="query_logs")
+        r = error_response(
+            error="faz_operation_failed", message="boom", operation="fortianalyzer_query_logs"
+        )
         assert r["status"] == "error"
         assert r["error"] == "faz_operation_failed"
         assert r["message"] == "boom"
-        assert r["operation"] == "query_logs"
+        assert r["operation"] == "fortianalyzer_query_logs"
         assert r["retry_count"] == 0
         assert "adom" not in r
         assert "tid" not in r
@@ -120,28 +122,30 @@ class TestErrorResponse:
         r = error_response(
             error="tid_invalid_or_expired",
             message="gone",
-            operation="fetch_more_logs",
+            operation="fortianalyzer_fetch_more_logs",
             adom="root",
             logtype="traffic",
             tid=123,
             retry_count=2,
-            recommendation="re-run query_logs",
+            recommendation="re-run fortianalyzer_query_logs",
         )
         assert r["adom"] == "root"
         assert r["logtype"] == "traffic"
         assert r["tid"] == 123
         assert r["retry_count"] == 2
-        assert r["recommendation"] == "re-run query_logs"
+        assert r["recommendation"] == "re-run fortianalyzer_query_logs"
 
     def test_redacts_message(self):
         r = error_response(
             error="faz_operation_failed",
             message="failed token=abcdef0123456789abcdef0123",
-            operation="query_logs",
+            operation="fortianalyzer_query_logs",
         )
         assert "abcdef0123456789abcdef0123" not in r["message"]
         assert MASK_VALUE in r["message"]
 
     def test_truncates_long_message(self):
-        r = error_response(error="faz_operation_failed", message="x" * 2000, operation="query_logs")
+        r = error_response(
+            error="faz_operation_failed", message="x" * 2000, operation="fortianalyzer_query_logs"
+        )
         assert len(r["message"]) < 600

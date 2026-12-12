@@ -458,7 +458,7 @@ class TestArgumentWalk:
         assert out["filter"] == 'srcip=="192.0.2.102"'
 
     def test_nested_dispatcher_params(self, unmasker: ArgUnmasker, engine: FPEEngine):
-        # RFC #44's faz_skill(skill, params) nests everything one level down.
+        # RFC #44's fortianalyzer_skill(skill, params) nests everything one level down.
         ip = engine.mask_ip("192.0.2.102")
         args = {
             "skill": "log_search",
@@ -1633,7 +1633,7 @@ class TestResolvedLiteralEscaping:
         monkeypatch.setattr(server_module, "faz_client", Recording())
         token = engine.mint("hostname", "edge-fw-01")
 
-        out = await sweep.tools["query_logs"](
+        out = await sweep.tools["fortianalyzer_query_logs"](
             time_range="2024-01-01 00:00:00|2024-01-02 00:00:00",
             filter=f'msg like "%100\\% {token}%"',
         )
@@ -1684,7 +1684,7 @@ class TestResolvedLiteralEscaping:
         monkeypatch.setattr(server_module, "faz_client", Recording())
         token = engine.mint("url_tail", plaintext)
 
-        out = await sweep.tools["query_logs"](
+        out = await sweep.tools["fortianalyzer_query_logs"](
             time_range="2024-01-01 00:00:00|2024-01-02 00:00:00",
             filter=f'msg like "{pattern.format(t=token)}"',
         )
@@ -1750,7 +1750,7 @@ class TestResolvedLiteralEscaping:
         token = engine.mint(vtype, plaintext)
         caller = f'msg like "{pattern.format(t=token)}"'
 
-        out = await sweep.tools["query_logs"](
+        out = await sweep.tools["fortianalyzer_query_logs"](
             time_range="2024-01-01 00:00:00|2024-01-02 00:00:00", filter=caller
         )
 

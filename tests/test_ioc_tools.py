@@ -67,7 +67,7 @@ class TestIOCClient:
         return mock_client
 
     async def test_get_ioc_license_state_not_connected(self) -> None:
-        """Test get_ioc_license_state raises when not connected."""
+        """Test fortianalyzer_get_ioc_license_state raises when not connected."""
         from fortianalyzer_mcp.utils.errors import ConnectionError
 
         client = FortiAnalyzerClient(
@@ -79,7 +79,7 @@ class TestIOCClient:
             await client.get_ioc_license_state()
 
     async def test_acknowledge_ioc_events_not_connected(self) -> None:
-        """Test acknowledge_ioc_events raises when not connected."""
+        """Test fortianalyzer_acknowledge_ioc_events raises when not connected."""
         from fortianalyzer_mcp.utils.errors import ConnectionError
 
         client = FortiAnalyzerClient(
@@ -125,7 +125,7 @@ class TestIOCClient:
             await client.ioc_rescan_status(adom="root", tid=12345)
 
     async def test_get_ioc_rescan_history_not_connected(self) -> None:
-        """Test get_ioc_rescan_history raises when not connected."""
+        """Test fortianalyzer_get_ioc_rescan_history raises when not connected."""
         from fortianalyzer_mcp.utils.errors import ConnectionError
 
         client = FortiAnalyzerClient(

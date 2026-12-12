@@ -1,19 +1,19 @@
 {
   "tid-families": [
     {
-      "question": "I have a tid from run_report. Can I pass it to fetch_more_logs?",
+      "question": "I have a tid from fortianalyzer_run_report. Can I pass it to fortianalyzer_fetch_more_logs?",
       "section": "tid families",
-      "must_contain": ["run_report", "fetch_report", "UUID"]
+      "must_contain": ["fortianalyzer_run_report", "fortianalyzer_fetch_report", "UUID"]
     },
     {
-      "question": "Why does fetch_more_logs keep working with the same tid after the first page?",
+      "question": "Why does fortianalyzer_fetch_more_logs keep working with the same tid after the first page?",
       "section": "tid families",
       "must_contain": ["reaps", "REUSABLE", "adom_mismatch"]
     },
     {
-      "question": "What do I do with the tid search_ips_logs returns?",
+      "question": "What do I do with the tid fortianalyzer_search_ips_logs returns?",
       "section": "tid families",
-      "must_contain": ["search_ips_logs", "vestigial"]
+      "must_contain": ["fortianalyzer_search_ips_logs", "vestigial"]
     }
   ],
   "filter-grammar": [
@@ -28,7 +28,7 @@
       "must_contain": ["not_contains", "not_in", "ANDed"]
     },
     {
-      "question": "Why does search_devices return nothing for os_ver contains 7?",
+      "question": "Why does fortianalyzer_search_devices return nothing for os_ver contains 7?",
       "section": "Filters",
       "must_contain": ["os_ver", "three integers"]
     }
@@ -40,26 +40,26 @@
       "must_contain": ["hostname", "sample_by", "is_exact"]
     },
     {
-      "question": "query_logs finds nothing but the device is logging; what next?",
+      "question": "fortianalyzer_query_logs finds nothing but the device is logging; what next?",
       "section": "Choosing",
-      "must_contain": ["search_log_file", "log-db-size"]
+      "must_contain": ["fortianalyzer_search_log_file", "log-db-size"]
     },
     {
       "question": "Which tool gives a per-policy breakdown across several policies?",
       "section": "Aggregation",
-      "must_contain": ["analyze_policy_traffic", "each policy separately"]
+      "must_contain": ["fortianalyzer_analyze_policy_traffic", "each policy separately"]
     }
   ],
   "read-and-shape-results": [
     {
-      "question": "list_devices returns huge rows full of empty fields; how do I shrink it?",
+      "question": "fortianalyzer_list_devices returns huge rows full of empty fields; how do I shrink it?",
       "section": "Response size",
-      "must_contain": ["fields=[", "list_devices"]
+      "must_contain": ["fields=[", "fortianalyzer_list_devices"]
     },
     {
       "question": "Which read tools take `fields` and what does omitting it do?",
       "section": "Projection",
-      "must_contain": ["query_logs", "curated", "fields=[\"*\"]"]
+      "must_contain": ["fortianalyzer_query_logs", "curated", "fields=[\"*\"]"]
     },
     {
       "question": "How do I tell an error from a success on a tool without the error envelope?",
@@ -69,12 +69,12 @@
   ],
   "time-ranges": [
     {
-      "question": "Is the preset 2-hour valid for run_report?",
+      "question": "Is the preset 2-hour valid for fortianalyzer_run_report?",
       "section": "time_range",
       "must_contain": ["sub-hour presets are a hard error", "last-N-hours"]
     },
     {
-      "question": "Why do query_logs and get_alerts cover different hours for the same 1-hour range?",
+      "question": "Why do fortianalyzer_query_logs and fortianalyzer_get_alerts cover different hours for the same 1-hour range?",
       "section": "time_range",
       "must_contain": ["newest ingested log", "server's clock"]
     }

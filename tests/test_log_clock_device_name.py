@@ -4,7 +4,7 @@ The clock probe asks ``logfiles/state`` for the device's ``devid``. A name
 has none, so it was sent with no ``devid``, and without one the endpoint
 answers for the whole fleet (measured on 7.6.8 and 8.0.2). The window then
 ended at the newest log of any device: by serial 1 row, by name 0. Now the
-name is looked up in ``logstats`` the way ``search_log_file`` looks it up
+name is looked up in ``logstats`` the way ``fortianalyzer_search_log_file`` looks it up
 (``data.devs[]``, ``devname`` to ``devid``, measured on 8.0.2 for
 standalone devices), and ``logfiles/state`` is asked for each serial found.
 An HA pair is assumed to list one serial per member. A name that matches no

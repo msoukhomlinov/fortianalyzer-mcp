@@ -3,9 +3,9 @@
 Same conventions as ``test_skills_investigate_deep.py``: composed handlers
 import their tool functions lazily, so they are patched at their defining
 modules with ``autospec=True``; the dispatcher path is exercised through
-``faz_skill``. ``hunt`` has two halves — a log_search + threat_intel sweep
+``fortianalyzer_skill``. ``hunt`` has two halves — a log_search + threat_intel sweep
 and a percentile-calibrated UEBA behaviour profile — so the mocks are
-``query_logs`` (sweep), the SOAR readers (threat_intel), and the UEBA
+``fortianalyzer_query_logs`` (sweep), the SOAR readers (threat_intel), and the UEBA
 endpoint/end-user + alert readers (behaviour). The estate-stats readers are
 optional, so both estate paths are driven explicitly: their absence and
 their presence are simulated on the module rather than inferred from
@@ -55,12 +55,12 @@ def ok(**fields: Any) -> dict[str, Any]:
 
 
 def logs_ok(rows: list[dict[str, Any]]) -> dict[str, Any]:
-    """A successful query_logs envelope."""
+    """A successful fortianalyzer_query_logs envelope."""
     return {"status": "success", "tid": 1, "logs": rows, "total": len(rows)}
 
 
 def full_page(rows: list[dict[str, Any]], floor: int) -> dict[str, Any]:
-    """A query_logs page that filled, as 2.17.0 reports it: more rows may
+    """A fortianalyzer_query_logs page that filled, as 2.17.0 reports it: more rows may
     exist and ``total`` is a floor, not the window's count."""
     return {
         "status": "success",
@@ -75,7 +75,7 @@ def full_page(rows: list[dict[str, Any]], floor: int) -> dict[str, Any]:
 
 
 def by_logtype(**responses: dict[str, Any]) -> Any:
-    """Side effect for ``query_logs``, dispatching on logtype."""
+    """Side effect for ``fortianalyzer_query_logs``, dispatching on logtype."""
 
     def _route(**kwargs: Any) -> dict[str, Any]:
         return responses[kwargs["logtype"]]

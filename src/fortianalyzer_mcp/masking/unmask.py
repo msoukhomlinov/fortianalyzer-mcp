@@ -215,7 +215,7 @@ def filter_fields(expression: str) -> list[str]:
     Read by the clause and literal rules ``ArgUnmasker.unmask_filter``
     resolves tokens by, so clause-shaped text inside a quoted literal is the
     caller's value and names no field. For a tool that checks the names a
-    raw filter uses (``get_alerts``, issue #184), so that this server keeps
+    raw filter uses (``fortianalyzer_get_alerts``, issue #184), so that this server keeps
     one reader of filter syntax.
     """
     spans = _literal_spans(expression)

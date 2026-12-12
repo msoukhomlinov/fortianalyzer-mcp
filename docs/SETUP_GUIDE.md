@@ -255,29 +255,29 @@ Claude should respond using the MCP tools.
 The MCP server provides **74 tools** across 12 categories (75 with the optional skills dispatcher enabled — see the README's "Skills Layer" and "Data Masking" sections for the two beta, off-by-default features). The lists below are a representative selection per category; the README's "Available Tools" section is the full reference.
 
 ### System Tools (11)
-- `get_system_status` - Get FortiAnalyzer system status
-- `get_ha_status` - Get HA cluster status
-- `list_adoms` / `get_adom` - ADOM management
-- `list_devices` / `get_device` - Device listing
-- `list_tasks` / `get_task` / `wait_for_task` - Task management
+- `fortianalyzer_get_system_status` - Get FortiAnalyzer system status
+- `fortianalyzer_get_ha_status` - Get HA cluster status
+- `fortianalyzer_list_adoms` / `fortianalyzer_get_adom` - ADOM management
+- `fortianalyzer_list_devices` / `fortianalyzer_get_device` - Device listing
+- `fortianalyzer_list_tasks` / `fortianalyzer_get_task` / `fortianalyzer_wait_for_task` - Task management
 
 ### Log Tools (9)
-- `query_logs` - Full log search with TID workflow; also aggregates, via
+- `fortianalyzer_query_logs` - Full log search with TID workflow; also aggregates, via
   `group_by` (exact), `sample_by` (bounded) or `count_only`. Pass `logtype`
   plus structured `filters` for what the removed `search_traffic_logs` /
   `search_security_logs` / `search_event_logs` helpers used to do.
-- `get_log_fields` - Get available log fields
-- `get_log_stats` - Get log statistics
-- `fetch_more_logs` - Pagination for log results
-- `cancel_log_search` - Release a pagination handle
-- `get_log_search_progress` / `get_logfiles_state` - Search and log-file state
-- `search_log_file` - Search one device's raw log file, for when `query_logs`
+- `fortianalyzer_get_log_fields` - Get available log fields
+- `fortianalyzer_get_log_stats` - Get log statistics
+- `fortianalyzer_fetch_more_logs` - Pagination for log results
+- `fortianalyzer_cancel_log_search` - Release a pagination handle
+- `fortianalyzer_get_log_search_progress` / `fortianalyzer_get_logfiles_state` - Search and log-file state
+- `fortianalyzer_search_log_file` - Search one device's raw log file, for when `fortianalyzer_query_logs`
   finds nothing while the device is logging (FortiManager with the
   FortiAnalyzer feature)
-- `get_pcap_file` - Download the PCAP for an IPS event
+- `fortianalyzer_get_pcap_file` - Download the PCAP for an IPS event
 
 ### FortiView Tools (3)
-- `get_fortiview_data` - Run a view and wait for results. Pass `view_name`:
+- `fortianalyzer_get_fortiview_data` - Run a view and wait for results. Pass `view_name`:
   `top-sources`, `top-destinations`, `top-applications`, `top-websites`,
   `top-threats`, `top-cloud-applications`, `top-countries`,
   `site-to-site-ipsec`, `policy-hits`, `policy-line`. (Seven wrappers were
@@ -286,60 +286,60 @@ The MCP server provides **74 tools** across 12 categories (75 with the optional 
   defaulted to `24-hour` where this defaults to `1-hour`; the other five
   already defaulted to `1-hour`. So pass `time_range` explicitly when
   migrating a call to either of those two.)
-- `run_fortiview` / `fetch_fortiview` - Raw FortiView queries
+- `fortianalyzer_run_fortiview` / `fortianalyzer_fetch_fortiview` - Raw FortiView queries
 
 ### Event Tools (9)
-- `get_alerts` - Get alert events
-- `get_alert_count` - Count alerts
-- `acknowledge_alerts` / `unacknowledge_alerts` - Manage alerts
-- `get_alert_logs` - Get logs for alerts
-- `add_alert_comment` - Add comments to alerts
-- `get_alert_incident_stats` - Alert statistics
+- `fortianalyzer_get_alerts` - Get alert events
+- `fortianalyzer_get_alert_count` - Count alerts
+- `fortianalyzer_acknowledge_alerts` / `fortianalyzer_unacknowledge_alerts` - Manage alerts
+- `fortianalyzer_get_alert_logs` - Get logs for alerts
+- `fortianalyzer_add_alert_comment` - Add comments to alerts
+- `fortianalyzer_get_alert_incident_stats` - Alert statistics
 
 ### Report Tools (9)
-- `list_report_templates` / `list_report_layouts` - Available templates/layouts
-- `run_report` / `run_and_wait_report` - Generate a report
-- `get_report_history` / `get_running_reports` - Report runs
-- `get_report_data` / `fetch_report` - Download report data
-- `save_report` - Persist a generated report
+- `fortianalyzer_list_report_templates` / `fortianalyzer_list_report_layouts` - Available templates/layouts
+- `fortianalyzer_run_report` / `fortianalyzer_run_and_wait_report` - Generate a report
+- `fortianalyzer_get_report_history` / `fortianalyzer_get_running_reports` - Report runs
+- `fortianalyzer_get_report_data` / `fortianalyzer_fetch_report` - Download report data
+- `fortianalyzer_save_report` - Persist a generated report
 
 ### Incident Tools (6)
-- `get_incidents` - List security incidents
-- `create_incident` / `update_incident` - Manage incidents
-- `get_incident_count` / `get_incident_stats` - Statistics
+- `fortianalyzer_get_incidents` - List security incidents
+- `fortianalyzer_create_incident` / `fortianalyzer_update_incident` - Manage incidents
+- `fortianalyzer_get_incident_count` / `fortianalyzer_get_incident_stats` - Statistics
 
 ### IOC Tools (6)
-- `get_ioc_license_state` - IOC license status
-- `run_ioc_rescan` - Trigger IOC rescan
-- `get_ioc_rescan_history` - Past rescans
-- `acknowledge_ioc_events` - Acknowledge IOC alerts
+- `fortianalyzer_get_ioc_license_state` - IOC license status
+- `fortianalyzer_run_ioc_rescan` - Trigger IOC rescan
+- `fortianalyzer_get_ioc_rescan_history` - Past rescans
+- `fortianalyzer_acknowledge_ioc_events` - Acknowledge IOC alerts
 
 ### DVM Tools (8)
-- `add_device` / `delete_device` - Device management
-- `add_devices_bulk` / `delete_devices_bulk` - Bulk operations
-- `get_device_info` - Detailed device info
-- `search_devices` - Search devices with filters
-- `list_device_groups` / `list_device_vdoms` - Groups and VDOMs
+- `fortianalyzer_add_device` / `fortianalyzer_delete_device` - Device management
+- `fortianalyzer_add_devices_bulk` / `fortianalyzer_delete_devices_bulk` - Bulk operations
+- `fortianalyzer_get_device_info` - Detailed device info
+- `fortianalyzer_search_devices` - Search devices with filters
+- `fortianalyzer_list_device_groups` / `fortianalyzer_list_device_vdoms` - Groups and VDOMs
 
 ### Traffic Analysis Tools (1)
-- `analyze_policy_traffic` - Per-policy bounded breakdown; `sample_by` picks
+- `fortianalyzer_analyze_policy_traffic` - Per-policy bounded breakdown; `sample_by` picks
   the dimensions (default `["port", "service", "app"]`), `top_n=0` returns
   every bucket. Replaces the three `get_policy_*` tools.
 
 ### SOAR Tools (2)
-- `get_indicator_enrichment` - Stored threat-intel reputation for an indicator
-- `get_linked_indicators` - Indicators linked to an alert or incident
+- `fortianalyzer_get_indicator_enrichment` - Stored threat-intel reputation for an indicator
+- `fortianalyzer_get_linked_indicators` - Indicators linked to an alert or incident
 
 ### UEBA Tools (5)
-- `get_endpoints` / `get_endpoint_vulnerabilities` / `get_endpoint_stats`
-- `get_endusers` / `get_enduser_stats`
+- `fortianalyzer_get_endpoints` / `fortianalyzer_get_endpoint_vulnerabilities` / `fortianalyzer_get_endpoint_stats`
+- `fortianalyzer_get_endusers` / `fortianalyzer_get_enduser_stats`
 
 ### PCAP Tools (5)
-- `search_ips_logs` - Find IPS logs with PCAP available
-- `get_pcap_by_session` - Download a PCAP by session ID
-- `download_pcap_by_url` - Download a PCAP by URL
-- `search_and_download_pcaps` - Bulk PCAP download by criteria
-- `list_available_pcaps` - List downloadable PCAPs
+- `fortianalyzer_search_ips_logs` - Find IPS logs with PCAP available
+- `fortianalyzer_get_pcap_by_session` - Download a PCAP by session ID
+- `fortianalyzer_download_pcap_by_url` - Download a PCAP by URL
+- `fortianalyzer_search_and_download_pcaps` - Bulk PCAP download by criteria
+- `fortianalyzer_list_available_pcaps` - List downloadable PCAPs
 
 ---
 
@@ -349,31 +349,31 @@ The MCP server provides **74 tools** across 12 categories (75 with the optional 
 
 > **You:** Show me the top 10 security threats from the last 24 hours
 
-Claude will use `get_fortiview_data(view_name="top-threats", time_range="24-hour")` and provide a summary.
+Claude will use `fortianalyzer_get_fortiview_data(view_name="top-threats", time_range="24-hour")` and provide a summary.
 
 ### Log Search
 
 > **You:** Search for traffic from IP 192.168.1.100 in the last hour
 
-Claude will use `query_logs(logtype="traffic", filters=[{"field": "srcip", "op": "eq", "value": "192.168.1.100"}])`.
+Claude will use `fortianalyzer_query_logs(logtype="traffic", filters=[{"field": "srcip", "op": "eq", "value": "192.168.1.100"}])`.
 
 ### System Health
 
 > **You:** What's the current status of the FortiAnalyzer? Is HA working?
 
-Claude will use `get_system_status` and `get_ha_status`.
+Claude will use `fortianalyzer_get_system_status` and `fortianalyzer_get_ha_status`.
 
 ### Incident Investigation
 
 > **You:** Show me all high-severity incidents from the past week
 
-Claude will use `get_incidents` with severity filter.
+Claude will use `fortianalyzer_get_incidents` with severity filter.
 
 ### Report Generation
 
 > **You:** List available report templates and run a security summary report
 
-Claude will use `list_report_templates` and `run_report`.
+Claude will use `fortianalyzer_list_report_templates` and `fortianalyzer_run_report`.
 
 ---
 
@@ -419,7 +419,7 @@ Claude will use `list_report_templates` and `run_report`.
 
 - Verify the time range includes data
 - Check that devices are logging to FortiAnalyzer
-- Use `get_log_stats` to verify log availability
+- Use `fortianalyzer_get_log_stats` to verify log availability
 
 ---
 

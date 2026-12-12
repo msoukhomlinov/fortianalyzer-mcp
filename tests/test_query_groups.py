@@ -242,7 +242,7 @@ class TestPopulationBoundary:
         assert exc.value.serves == frozenset({"traffic"})
 
     def test_it_is_still_an_unsupported_group_dimension(self) -> None:
-        """One ``except`` in query_logs catches both refusals."""
+        """One ``except`` in fortianalyzer_query_logs catches both refusals."""
         with pytest.raises(UnsupportedGroupDimension):
             resolve_group_plan("attack", "srcip")
 

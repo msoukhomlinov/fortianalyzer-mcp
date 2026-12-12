@@ -33,7 +33,7 @@ from fortianalyzer_mcp.utils.validation import (
 
 logger = logging.getLogger(__name__)
 
-# Size limits of save_report
+# Size limits of fortianalyzer_save_report
 MAX_EXTRACT_SIZE = 100 * 1024 * 1024  # 100MB per file
 MAX_TOTAL_SIZE = 500 * 1024 * 1024  # 500MB total
 
@@ -193,7 +193,7 @@ def _run_period_args(has_schedule: bool, time_period: str) -> dict[str, Any]:
 
 _BLANK_LAYOUT = (
     "layout is blank: pass a layout-id or a title. "
-    "Use list_report_layouts() to see available reports."
+    "Use fortianalyzer_list_report_layouts() to see available reports."
 )
 
 
@@ -307,7 +307,7 @@ async def list_report_layouts(adom: str | None = None) -> dict[str, Any]:
         - category: Report category
 
     Example:
-        >>> result = await list_report_layouts("root")
+        >>> result = await fortianalyzer_list_report_layouts("root")
         >>> for layout in result["data"]:
         ...     print(f"[{layout['layout-id']}] {layout['title']}")
     """
@@ -354,12 +354,12 @@ async def list_report_templates(adom: str | None = None) -> dict[str, Any]:
     """List available read-only report templates in FortiAnalyzer.
 
     IMPORTANT: Templates are protected blueprints, not runnable reports. To run
-    a report use list_report_layouts() + run_report() instead. Templates are
+    a report use fortianalyzer_list_report_layouts() + fortianalyzer_run_report() instead. Templates are
     typically cloned into custom layouts via the FortiAnalyzer GUI/CLI.
 
     Returns templates served by the dedicated FAZ endpoint
     GET /report/adom/{adom}/template/list, which is distinct from the
-    layout endpoint that list_report_layouts() uses.
+    layout endpoint that fortianalyzer_list_report_layouts() uses.
 
     Args:
         adom: ADOM name (default: from config DEFAULT_ADOM)
@@ -374,7 +374,7 @@ async def list_report_templates(adom: str | None = None) -> dict[str, Any]:
         - content-pack-uuid: Content pack UUID if from a content pack
 
     Example:
-        >>> result = await list_report_templates("root")
+        >>> result = await fortianalyzer_list_report_templates("root")
         >>> for tmpl in result["data"]:
         ...     print(f"[{tmpl['layout-id']}] {tmpl['title']}")
     """
@@ -423,7 +423,7 @@ async def run_report(
     """Run a report in FortiAnalyzer.
 
     IMPORTANT: This runs a LAYOUT, not a template. Templates are read-only blueprints.
-    Use list_report_layouts() to see available reports.
+    Use fortianalyzer_list_report_layouts() to see available reports.
 
     This function:
     1. Looks up the layout-id by title (or uses directly if numeric)
@@ -434,14 +434,14 @@ async def run_report(
        schedule-param, so they apply to this run only
     3. Runs the report and returns the TID for tracking
 
-    Reports run asynchronously. Use get_running_reports() to check progress
-    and get_report_data() to download the completed report.
+    Reports run asynchronously. Use fortianalyzer_get_running_reports() to check progress
+    and fortianalyzer_get_report_data() to download the completed report.
 
     Args:
         layout: Report layout identifier - can be either:
             - Layout ID (number as string, e.g., "10042")
             - Layout title (e.g., "Secure SD-WAN Report", "VPN Report")
-            Use list_report_layouts() to see available layouts.
+            Use fortianalyzer_list_report_layouts() to see available layouts.
         adom: ADOM name (default: from config DEFAULT_ADOM)
         device: Device name (optional - run for this device only). Sent as a
             plain name; a serial or a VDOM suffix is not measured.
@@ -460,9 +460,9 @@ async def run_report(
 
     Example:
         >>> # Run by layout title
-        >>> result = await run_report(layout="Secure SD-WAN Report", time_range="30-day")
+        >>> result = await fortianalyzer_run_report(layout="Secure SD-WAN Report", time_range="30-day")
         >>> # Or run by layout ID
-        >>> result = await run_report(layout="10042", time_range="last-30-days")
+        >>> result = await fortianalyzer_run_report(layout="10042", time_range="last-30-days")
         >>> print(f"TID: {result['tid']}")
     """
     try:
@@ -473,7 +473,7 @@ async def run_report(
             return error_response(
                 error="validation_error",
                 message=_BLANK_LAYOUT,
-                operation="run_report",
+                operation="fortianalyzer_run_report",
                 adom=adom,
             )
         client = _get_client()
@@ -491,7 +491,7 @@ async def run_report(
             if layout_id is None:
                 return {
                     "status": "error",
-                    "message": f"Report layout '{layout}' not found. Use list_report_layouts() to see available reports.",
+                    "message": f"Report layout '{layout}' not found. Use fortianalyzer_list_report_layouts() to see available reports.",
                 }
             logger.info(f"Found layout-id {layout_id} for '{layout}'")
 
@@ -543,7 +543,7 @@ async def run_report(
             "adom": adom,
             "time_period": time_period,
             "schedule_created": False,
-            "message": f"Report started. Use get_running_reports() to check progress, then get_report_data(tid='{tid}') to download.",
+            "message": f"Report started. Use fortianalyzer_get_running_reports() to check progress, then fortianalyzer_get_report_data(tid='{tid}') to download.",
         }
         if layout_warnings:
             response["warnings"] = layout_warnings
@@ -563,14 +563,14 @@ async def fetch_report(
     Check the progress of a running report.
 
     Args:
-        tid: Task ID (UUID string) from run_report
+        tid: Task ID (UUID string) from fortianalyzer_run_report
         adom: ADOM name (default: from config DEFAULT_ADOM)
 
     Returns:
         dict with report status including progress percentage
 
     Example:
-        >>> result = await fetch_report(tid="97c1a1c2-d11a-11f0-9ae2-bc2411fc5515")
+        >>> result = await fortianalyzer_fetch_report(tid="97c1a1c2-d11a-11f0-9ae2-bc2411fc5515")
         >>> print(f"Progress: {result.get('data', {}).get('percentage', 0)}%")
     """
     try:
@@ -604,7 +604,7 @@ async def get_report_data(
     The report data is returned as base64-encoded content.
 
     Args:
-        tid: Task ID (UUID string) from run_report
+        tid: Task ID (UUID string) from fortianalyzer_run_report
         adom: ADOM name (default: from config DEFAULT_ADOM)
         output_format: Output format - "PDF", "HTML", "CSV", "XML" (default: "PDF")
 
@@ -616,7 +616,7 @@ async def get_report_data(
         - checksum: MD5 hash for verification
 
     Example:
-        >>> result = await get_report_data(tid="97c1a1c2-d11a-11f0...")
+        >>> result = await fortianalyzer_get_report_data(tid="97c1a1c2-d11a-11f0...")
         >>> # Decode and save the report
         >>> import base64
         >>> data = result["data"]["data"]
@@ -649,7 +649,7 @@ async def get_running_reports(
     """Get currently running reports.
 
     Check the status of reports that are currently being generated.
-    Use this after run_report() to monitor progress.
+    Use this after fortianalyzer_run_report() to monitor progress.
 
     Args:
         adom: ADOM name (default: from config DEFAULT_ADOM)
@@ -658,7 +658,7 @@ async def get_running_reports(
         dict with list of running reports and their progress
 
     Example:
-        >>> result = await get_running_reports()
+        >>> result = await fortianalyzer_get_running_reports()
         >>> for report in result["data"]:
         ...     print(f"TID: {report['tid']} - {report.get('percent', 0)}%")
     """
@@ -703,19 +703,19 @@ async def get_report_history(
         fields: Which keys each report record carries. There is no verified
             catalogue of what a report record emits, so omitting this returns
             full rows plus a warning rather than a guessed subset. Pass the
-            keys you want -- ``tid`` is the handle fetch_report,
-            get_report_data and save_report all take -- or ["*"] to keep full
+            keys you want -- ``tid`` is the handle fortianalyzer_fetch_report,
+            fortianalyzer_get_report_data and fortianalyzer_save_report all take -- or ["*"] to keep full
             rows and silence the warning.
 
     Returns:
         dict with report history
 
     Example:
-        >>> result = await get_report_history(time_range="7-day")
+        >>> result = await fortianalyzer_get_report_history(time_range="7-day")
         >>> for report in result["data"]:
         ...     print(f"{report['title']}: {report['state']}")
         >>> # Narrow to the handle plus enough to pick a report:
-        >>> result = await get_report_history(fields=["tid", "title", "state"])
+        >>> result = await fortianalyzer_get_report_history(fields=["tid", "title", "state"])
     """
     try:
         adom = validate_adom(adom or get_default_adom())
@@ -749,7 +749,7 @@ async def get_report_history(
         return error_response(
             error="validation_error",
             message=e,
-            operation="get_report_history",
+            operation="fortianalyzer_get_report_history",
             adom=adom,
         )
     except Exception as e:
@@ -767,7 +767,7 @@ async def run_and_wait_report(
 ) -> dict[str, Any]:
     """Run a report and wait for completion.
 
-    IMPORTANT: This runs a LAYOUT, not a template. Use list_report_layouts() to see available reports.
+    IMPORTANT: This runs a LAYOUT, not a template. Use fortianalyzer_list_report_layouts() to see available reports.
 
     Convenience function that:
     1. Looks up the layout-id by title
@@ -783,7 +783,7 @@ async def run_and_wait_report(
         layout: Report layout identifier - can be either:
             - Layout ID (number as string, e.g., "10042")
             - Layout title (e.g., "Secure SD-WAN Report", "VPN Report")
-            Use list_report_layouts() to see available layouts.
+            Use fortianalyzer_list_report_layouts() to see available layouts.
         adom: ADOM name (default: from config DEFAULT_ADOM)
         device: Device name (optional - run for this device only). Sent as a
             plain name; a serial or a VDOM suffix is not measured.
@@ -804,14 +804,14 @@ async def run_and_wait_report(
         report was started carries its ``tid``.
 
     Example:
-        >>> result = await run_and_wait_report(
+        >>> result = await fortianalyzer_run_and_wait_report(
         ...     layout="Secure SD-WAN Report",
         ...     time_range="30-day",
         ...     timeout=600
         ... )
         >>> if result["status"] == "success":
         ...     print(f"Report completed! TID: {result['tid']}")
-        ...     # Use get_report_data(tid=result['tid']) to download
+        ...     # Use fortianalyzer_get_report_data(tid=result['tid']) to download
     """
     tid: Any = None
     # Every result that echoes ``layout``, and the error that carries the
@@ -823,7 +823,7 @@ async def run_and_wait_report(
             return error_response(
                 error="validation_error",
                 message=_BLANK_LAYOUT,
-                operation="run_and_wait_report",
+                operation="fortianalyzer_run_and_wait_report",
                 adom=adom,
             )
         client = _get_client()
@@ -840,7 +840,7 @@ async def run_and_wait_report(
             if layout_id is None:
                 return {
                     "status": "error",
-                    "message": f"Report layout '{layout}' not found. Use list_report_layouts() to see available reports.",
+                    "message": f"Report layout '{layout}' not found. Use fortianalyzer_list_report_layouts() to see available reports.",
                 }
             logger.info(f"Found layout-id {layout_id} for '{layout}'")
         if layout_warnings:
@@ -903,7 +903,7 @@ async def run_and_wait_report(
                     "layout_id": layout_id,
                     "message": (
                         f"Report timed out after {timeout}s. Use "
-                        f"get_report_data(tid='{tid}') to check if it completed."
+                        f"fortianalyzer_get_report_data(tid='{tid}') to check if it completed."
                     ),
                     **layout_note,
                 }
@@ -938,7 +938,7 @@ async def run_and_wait_report(
                         "layout_id": layout_id,
                         "adom": adom,
                         "time_period": time_period,
-                        "message": "Report completed. Use get_report_data() to download.",
+                        "message": "Report completed. Use fortianalyzer_get_report_data() to download.",
                         **layout_note,
                     }
                     if requested_window is not None:
@@ -959,7 +959,7 @@ async def run_and_wait_report(
                         "layout_id": layout_id,
                         "adom": adom,
                         "time_period": time_period,
-                        "message": "Report completed. Use get_report_data() to download.",
+                        "message": "Report completed. Use fortianalyzer_get_report_data() to download.",
                         **layout_note,
                     }
                     if requested_window is not None:
@@ -991,8 +991,8 @@ async def run_and_wait_report(
                 "tid": tid,
                 "message": (
                     f"{redact(str(e))}. The report was started as tid '{tid}' before this "
-                    "error: look it up with get_running_reports() or "
-                    f"fetch_report(tid='{tid}') before starting another."
+                    "error: look it up with fortianalyzer_get_running_reports() or "
+                    f"fortianalyzer_fetch_report(tid='{tid}') before starting another."
                 ),
                 **layout_note,
             }
@@ -1000,7 +1000,7 @@ async def run_and_wait_report(
 
 
 def _refuse_and_remove(saved_files: list[str], message: str) -> dict[str, Any]:
-    """Remove the files this save_report call wrote, and answer with ``message``."""
+    """Remove the files this fortianalyzer_save_report call wrote, and answer with ``message``."""
     for saved in saved_files:
         os.remove(saved)
     return {"status": "error", "message": f"{message} No files were saved."}
@@ -1020,7 +1020,7 @@ async def save_report(
     and saves the report file(s) to the specified directory.
 
     Args:
-        tid: Task ID (UUID string) from run_report
+        tid: Task ID (UUID string) from fortianalyzer_run_report
         output_dir: Directory to save the report (default: ~/Downloads)
         output_format: Report format - "PDF", "HTML", "JSON", "CSV", "XML" (default: "PDF")
         adom: ADOM name (default: from config DEFAULT_ADOM)
@@ -1030,7 +1030,7 @@ async def save_report(
 
     Example:
         >>> # After running a report and getting TID
-        >>> result = await save_report(
+        >>> result = await fortianalyzer_save_report(
         ...     tid="14fa6624-d12f-11f0-923d-bc2411fc5515",
         ...     output_format="PDF"
         ... )

@@ -90,9 +90,13 @@ class TestTheFilter:
 
 #: The three tools #187 names, each with the arguments it needs to search.
 SEARCHES = {
-    "query_logs": lambda device: log_tools.query_logs(time_range=RANGE, device=device),
-    "search_ips_logs": lambda device: pcap_tools.search_ips_logs(time_range=RANGE, device=device),
-    "analyze_policy_traffic": lambda device: traffic_tools.analyze_policy_traffic(
+    "fortianalyzer_query_logs": lambda device: log_tools.query_logs(
+        time_range=RANGE, device=device
+    ),
+    "fortianalyzer_search_ips_logs": lambda device: pcap_tools.search_ips_logs(
+        time_range=RANGE, device=device
+    ),
+    "fortianalyzer_analyze_policy_traffic": lambda device: traffic_tools.analyze_policy_traffic(
         policy_ids=[1], time_range=RANGE, device=device
     ),
 }
@@ -123,21 +127,23 @@ class TestThroughTheTools:
 
 #: Every other tool whose ``device`` goes through ``build_device_filter``.
 OTHERS = {
-    "get_log_stats": lambda device, out: log_tools.get_log_stats(device=device),
-    "get_pcap_by_session": lambda device, out: pcap_tools.get_pcap_by_session(
+    "fortianalyzer_get_log_stats": lambda device, out: log_tools.get_log_stats(device=device),
+    "fortianalyzer_get_pcap_by_session": lambda device, out: pcap_tools.get_pcap_by_session(
         session_id=1, time_range=RANGE, device=device, output_dir=out
     ),
-    "search_and_download_pcaps": lambda device, out: pcap_tools.search_and_download_pcaps(
-        time_range=RANGE, device=device, output_dir=out
+    "fortianalyzer_search_and_download_pcaps": lambda device, out: (
+        pcap_tools.search_and_download_pcaps(time_range=RANGE, device=device, output_dir=out)
     ),
-    "run_fortiview": lambda device, out: fortiview_tools.run_fortiview(
+    "fortianalyzer_run_fortiview": lambda device, out: fortiview_tools.run_fortiview(
         view_name="top-sources", time_range=RANGE, device=device
     ),
-    "get_fortiview_data": lambda device, out: fortiview_tools.get_fortiview_data(
+    "fortianalyzer_get_fortiview_data": lambda device, out: fortiview_tools.get_fortiview_data(
         view_name="top-sources", time_range=RANGE, device=device
     ),
-    "run_ioc_rescan": lambda device, out: ioc_tools.run_ioc_rescan(time_range=RANGE, device=device),
-    "run_and_wait_ioc_rescan": lambda device, out: ioc_tools.run_and_wait_ioc_rescan(
+    "fortianalyzer_run_ioc_rescan": lambda device, out: ioc_tools.run_ioc_rescan(
+        time_range=RANGE, device=device
+    ),
+    "fortianalyzer_run_and_wait_ioc_rescan": lambda device, out: ioc_tools.run_and_wait_ioc_rescan(
         time_range=RANGE, device=device
     ),
 }
@@ -160,9 +166,9 @@ async def test_every_other_tool_answers_a_blank_device_with_an_error(
 
 #: Tools that send ``device`` as it is: no device filter is built.
 AS_SENT = {
-    "get_logfiles_state": lambda device: log_tools.get_logfiles_state(device=device),
-    "run_report": lambda device: report_tools.run_report(layout="1", device=device),
-    "run_and_wait_report": lambda device: report_tools.run_and_wait_report(
+    "fortianalyzer_get_logfiles_state": lambda device: log_tools.get_logfiles_state(device=device),
+    "fortianalyzer_run_report": lambda device: report_tools.run_report(layout="1", device=device),
+    "fortianalyzer_run_and_wait_report": lambda device: report_tools.run_and_wait_report(
         layout="1", device=device
     ),
 }

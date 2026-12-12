@@ -20,6 +20,7 @@ from fortianalyzer_mcp import __version__
 from fortianalyzer_mcp.api.client import FortiAnalyzerClient
 from fortianalyzer_mcp.guide import faz_guide_result
 from fortianalyzer_mcp.instructions import build_instructions
+from fortianalyzer_mcp.naming import LEGACY, PREFIX, install_prefix
 from fortianalyzer_mcp.param_docs import install_param_docs
 from fortianalyzer_mcp.query.filters import FilterCondition
 from fortianalyzer_mcp.tool_annotations import READ_ONLY, READ_ONLY_LOCAL, UNCONSTRAINED
@@ -104,6 +105,9 @@ mcp = MCPServer(
 )
 
 
+# Innermost patch of ``mcp.tool``: serves every tool as fortianalyzer_<name>.
+install_prefix(mcp)
+
 #: Claude Code defers tool definitions behind tool search; the guide and the
 #: dynamic-mode discovery tools are the core a model must see without searching.
 _ALWAYS_LOAD = {"anthropic/alwaysLoad": True}
@@ -139,7 +143,7 @@ install_param_docs(mcp)
 
 
 # Write policy: guards every CREATES/UPDATES/DESTRUCTIVE tool at registration,
-# inside the masking wrapper, so full mode, execute_advanced_tool and the
+# inside the masking wrapper, so full mode, fortianalyzer_execute_advanced_tool and the
 # skills all pass the same check. Must precede the tool imports.
 install_write_policy(mcp)
 
@@ -167,7 +171,7 @@ def _coerce_model_list(
 ) -> list[BaseModel]:
     """Validate a caller's list-of-models parameter, as MCPServer would have.
 
-    ``execute_advanced_tool`` invokes tool functions directly, so the protocol
+    ``fortianalyzer_execute_advanced_tool`` invokes tool functions directly, so the protocol
     layer that turns JSON arguments into typed parameters never runs and a
     model-typed parameter arrives as raw dicts. Consumers are models-only by
     contract (attribute access; see ``TestCompilerRequiresModelsNotDicts``), so
@@ -226,7 +230,7 @@ def _validate_tool_arguments(
     """Validate and coerce a caller's arguments against a tool's signature.
 
     MCPServer does this for a direct call in full mode, before the tool body
-    runs. ``execute_advanced_tool`` calls the function itself, so an ``int``
+    runs. ``fortianalyzer_execute_advanced_tool`` calls the function itself, so an ``int``
     or ``bool`` parameter used to receive whatever JSON type was sent: a
     string id was written into the request path as given, and ``"false"``
     was a truthy flag. The argument model is the SDK's own, built from the
@@ -262,117 +266,117 @@ def _validate_tool_arguments(
 
 #: Category -> tool names, for dynamic mode's search surface.
 #:
-#: Static on purpose. find_fortianalyzer_tool must not import the tool modules
+#: Static on purpose. fortianalyzer_find_tool must not import the tool modules
 #: to build this, because importing them registers every tool and destroys the
 #: minimal surface dynamic mode exists for. The cost is that it can drift from
 #: what is registered -- and it had, badly -- so
 #: tests/test_tool_catalogue_parity.py asserts the two match exactly.
 TOOL_CATALOGUE: Mapping[str, tuple[str, ...]] = {
     "system": (
-        "get_system_status",
-        "get_ha_status",
-        "list_adoms",
-        "get_adom",
-        "list_devices",
-        "get_device",
-        "list_tasks",
-        "get_task",
-        "wait_for_task",
-        "get_api_ratelimit",
-        "update_api_ratelimit",
+        "fortianalyzer_get_system_status",
+        "fortianalyzer_get_ha_status",
+        "fortianalyzer_list_adoms",
+        "fortianalyzer_get_adom",
+        "fortianalyzer_list_devices",
+        "fortianalyzer_get_device",
+        "fortianalyzer_list_tasks",
+        "fortianalyzer_get_task",
+        "fortianalyzer_wait_for_task",
+        "fortianalyzer_get_api_ratelimit",
+        "fortianalyzer_update_api_ratelimit",
     ),
     "logs": (
-        "query_logs",
-        "get_log_search_progress",
-        "fetch_more_logs",
-        "cancel_log_search",
-        "get_log_stats",
-        "get_log_fields",
-        "get_logfiles_state",
-        "search_log_file",
-        "get_pcap_file",
+        "fortianalyzer_query_logs",
+        "fortianalyzer_get_log_search_progress",
+        "fortianalyzer_fetch_more_logs",
+        "fortianalyzer_cancel_log_search",
+        "fortianalyzer_get_log_stats",
+        "fortianalyzer_get_log_fields",
+        "fortianalyzer_get_logfiles_state",
+        "fortianalyzer_search_log_file",
+        "fortianalyzer_get_pcap_file",
     ),
     "dvm": (
-        "add_device",
-        "delete_device",
-        "add_devices_bulk",
-        "delete_devices_bulk",
-        "get_device_info",
-        "search_devices",
-        "list_device_groups",
-        "list_device_vdoms",
+        "fortianalyzer_add_device",
+        "fortianalyzer_delete_device",
+        "fortianalyzer_add_devices_bulk",
+        "fortianalyzer_delete_devices_bulk",
+        "fortianalyzer_get_device_info",
+        "fortianalyzer_search_devices",
+        "fortianalyzer_list_device_groups",
+        "fortianalyzer_list_device_vdoms",
     ),
     "events": (
-        "get_alerts",
-        "get_alert_count",
-        "acknowledge_alerts",
-        "unacknowledge_alerts",
-        "get_alert_logs",
-        "get_alert_details",
-        "add_alert_comment",
-        "get_alert_incident_stats",
-        "get_alert_handlers",
+        "fortianalyzer_get_alerts",
+        "fortianalyzer_get_alert_count",
+        "fortianalyzer_acknowledge_alerts",
+        "fortianalyzer_unacknowledge_alerts",
+        "fortianalyzer_get_alert_logs",
+        "fortianalyzer_get_alert_details",
+        "fortianalyzer_add_alert_comment",
+        "fortianalyzer_get_alert_incident_stats",
+        "fortianalyzer_get_alert_handlers",
     ),
     "fortiview": (
-        "run_fortiview",
-        "fetch_fortiview",
-        "get_fortiview_data",
+        "fortianalyzer_run_fortiview",
+        "fortianalyzer_fetch_fortiview",
+        "fortianalyzer_get_fortiview_data",
     ),
     "reports": (
-        "list_report_layouts",
-        "list_report_templates",
-        "run_report",
-        "fetch_report",
-        "get_report_data",
-        "get_running_reports",
-        "get_report_history",
-        "run_and_wait_report",
-        "save_report",
+        "fortianalyzer_list_report_layouts",
+        "fortianalyzer_list_report_templates",
+        "fortianalyzer_run_report",
+        "fortianalyzer_fetch_report",
+        "fortianalyzer_get_report_data",
+        "fortianalyzer_get_running_reports",
+        "fortianalyzer_get_report_history",
+        "fortianalyzer_run_and_wait_report",
+        "fortianalyzer_save_report",
     ),
     "incidents": (
-        "get_incidents",
-        "get_incident",
-        "get_incident_count",
-        "create_incident",
-        "update_incident",
-        "get_incident_stats",
+        "fortianalyzer_get_incidents",
+        "fortianalyzer_get_incident",
+        "fortianalyzer_get_incident_count",
+        "fortianalyzer_create_incident",
+        "fortianalyzer_update_incident",
+        "fortianalyzer_get_incident_stats",
     ),
     "ioc": (
-        "get_ioc_license_state",
-        "acknowledge_ioc_events",
-        "run_ioc_rescan",
-        "get_ioc_rescan_status",
-        "get_ioc_rescan_history",
-        "run_and_wait_ioc_rescan",
+        "fortianalyzer_get_ioc_license_state",
+        "fortianalyzer_acknowledge_ioc_events",
+        "fortianalyzer_run_ioc_rescan",
+        "fortianalyzer_get_ioc_rescan_status",
+        "fortianalyzer_get_ioc_rescan_history",
+        "fortianalyzer_run_and_wait_ioc_rescan",
     ),
     "pcap": (
-        "search_ips_logs",
-        "get_pcap_by_session",
-        "download_pcap_by_url",
-        "search_and_download_pcaps",
-        "list_available_pcaps",
+        "fortianalyzer_search_ips_logs",
+        "fortianalyzer_get_pcap_by_session",
+        "fortianalyzer_download_pcap_by_url",
+        "fortianalyzer_search_and_download_pcaps",
+        "fortianalyzer_list_available_pcaps",
     ),
     "soar": (
-        "get_linked_indicators",
-        "get_indicator_enrichment",
+        "fortianalyzer_get_linked_indicators",
+        "fortianalyzer_get_indicator_enrichment",
     ),
     "ueba": (
-        "get_endpoints",
-        "get_endpoint_vulnerabilities",
-        "get_endusers",
-        "get_endpoint_stats",
-        "get_enduser_stats",
+        "fortianalyzer_get_endpoints",
+        "fortianalyzer_get_endpoint_vulnerabilities",
+        "fortianalyzer_get_endusers",
+        "fortianalyzer_get_endpoint_stats",
+        "fortianalyzer_get_enduser_stats",
     ),
-    "traffic": ("analyze_policy_traffic",),
+    "traffic": ("fortianalyzer_analyze_policy_traffic",),
 }
 
 #: All registered tool names, flattened. Used both to build ``tool_map`` in
-#: ``execute_advanced_tool`` and by the parity test.
+#: ``fortianalyzer_execute_advanced_tool`` and by the parity test.
 TOOL_CATALOGUE_NAMES: frozenset[str] = frozenset(
     name for names in TOOL_CATALOGUE.values() for name in names
 )
 
-#: Human-readable blurb per category, for ``list_fortianalyzer_categories`` and
+#: Human-readable blurb per category, for ``fortianalyzer_list_categories`` and
 #: search results. Purely descriptive text -- unlike ``TOOL_CATALOGUE`` this
 #: cannot drift into a wrong *count*, so it stays hand-written.
 _CATEGORY_DESCRIPTIONS: Mapping[str, str] = {
@@ -397,7 +401,7 @@ async def _tool_map() -> dict[str, Any]:
     Importing a module registers its tools on ``mcp``, wrapped by masking when
     it is on. The lean modes list their meta-tools only: what the import adds
     is taken off the list again, and the functions stay callable from here.
-    tests/conftest.py's import_dispatcher_isolated keeps faz_skill off the
+    tests/conftest.py's import_dispatcher_isolated keeps fortianalyzer_skill off the
     list the same way.
     """
     listed = {tool.name for tool in await mcp.list_tools()}
@@ -435,9 +439,9 @@ async def _tool_map() -> dict[str, Any]:
         traffic_tools,
     ):
         tool_map.update(
-            (name, getattr(module, name))
+            (name, getattr(module, LEGACY[name]))
             for name in TOOL_CATALOGUE_NAMES
-            if name not in tool_map and hasattr(module, name)
+            if name not in tool_map and name in LEGACY and hasattr(module, LEGACY[name])
         )
     return tool_map
 
@@ -480,13 +484,13 @@ async def _run_operation(
     if effect == "read" and is_write:
         return error_response(
             error="NOT_A_READ_OPERATION",
-            message=f"{tool_name} changes FortiAnalyzer; call it with faz_write.",
+            message=f"{tool_name} changes FortiAnalyzer; call it with fortianalyzer_write.",
             operation=operation, tool_name=tool_name, next="stop", retryable=False,
         )  # fmt: skip
     if effect == "write" and not is_write:
         return error_response(
             error="NOT_A_WRITE_OPERATION",
-            message=f"{tool_name} only reads; call it with faz_read.",
+            message=f"{tool_name} only reads; call it with fortianalyzer_read.",
             operation=operation, tool_name=tool_name, next="stop", retryable=False,
         )  # fmt: skip
 
@@ -537,7 +541,7 @@ def rank_tools(query: str, tool_map: Mapping[str, Any]) -> list[tuple[float, str
         for name in names:
             if name not in tool_map:
                 continue
-            name_words = _stems(name.replace("_", " "))
+            name_words = _stems(name.removeprefix(PREFIX).replace("_", " "))
             doc_words = _stems(inspect.getdoc(tool_map[name]) or "")
             score = sum(
                 3.0 * (w in name_words) + 1.5 * (w in blurb) + 1.0 * (w in doc_words)
@@ -574,14 +578,14 @@ def register_dynamic_tools(mcp_server: MCPServer) -> None:
         for category, tool_names in TOOL_CATALOGUE.items():
             description = _CATEGORY_DESCRIPTIONS.get(category, "")
             for tool_name in tool_names:
-                search_text = f"{tool_name} {category} {description}".lower()
+                search_text = f"{tool_name.removeprefix(PREFIX)} {category} {description}".lower()
                 if all(tok in search_text for tok in op.split()):
                     results.append(
                         {
                             "name": tool_name,
                             "category": category,
                             "description": description,
-                            "how_to_use": f"execute_advanced_tool(tool_name='{tool_name}', ...)",
+                            "how_to_use": f"fortianalyzer_execute_advanced_tool(tool_name='{tool_name}', ...)",
                         }
                     )
 
@@ -594,7 +598,7 @@ def register_dynamic_tools(mcp_server: MCPServer) -> None:
 
     # Annotated as the union of everything it can dispatch to, not as the
     # reader it superficially resembles: ``tool_name`` selects any tool in
-    # the catalogue below, ``delete_device`` included.
+    # the catalogue below, ``fortianalyzer_delete_device`` included.
     @mcp_server.tool(annotations=UNCONSTRAINED, meta=_ALWAYS_LOAD)
     async def execute_advanced_tool(
         tool_name: str,
@@ -610,7 +614,9 @@ def register_dynamic_tools(mcp_server: MCPServer) -> None:
         Returns:
             Tool execution result
         """
-        return await _run_operation("execute_advanced_tool", tool_name, parameters, ctx)
+        return await _run_operation(
+            "fortianalyzer_execute_advanced_tool", tool_name, parameters, ctx
+        )
 
     @mcp_server.tool(annotations=READ_ONLY_LOCAL, meta=_ALWAYS_LOAD)
     def list_fortianalyzer_categories() -> dict[str, Any]:
@@ -629,13 +635,13 @@ def register_dynamic_tools(mcp_server: MCPServer) -> None:
                 for category, tool_names in TOOL_CATALOGUE.items()
             },
             "total_tools": sum(len(names) for names in TOOL_CATALOGUE.values()),
-            "note": "Use find_fortianalyzer_tool() to search, execute_advanced_tool() to run",
+            "note": "Use fortianalyzer_find_tool() to search, fortianalyzer_execute_advanced_tool() to run",
         }
 
 
 # Dispatch mode: four slim meta-tools over the same catalogue
 def register_dispatch_tools(mcp_server: MCPServer) -> None:
-    """Register faz_search / faz_describe / faz_read / faz_write (dispatch mode)."""
+    """Register fortianalyzer_search / fortianalyzer_describe / fortianalyzer_read / fortianalyzer_write (dispatch mode)."""
 
     @mcp_server.tool(annotations=READ_ONLY_LOCAL, meta=_ALWAYS_LOAD)
     async def faz_search(
@@ -659,7 +665,7 @@ def register_dispatch_tools(mcp_server: MCPServer) -> None:
                     }
                     for _, name, category in ranked
                 ],
-                "next": "faz_describe(tool_name) for the inputs, then faz_read or faz_write",
+                "next": "fortianalyzer_describe(tool_name) for the inputs, then fortianalyzer_read or fortianalyzer_write",
             }
         return {
             "status": "no_match",
@@ -672,20 +678,20 @@ def register_dispatch_tools(mcp_server: MCPServer) -> None:
                 }
                 for category, names in TOOL_CATALOGUE.items()
             },
-            "next": "pick a category and retry faz_search with its words, or faz_describe a tool",
+            "next": "pick a category and retry fortianalyzer_search with its words, or fortianalyzer_describe a tool",
         }
 
     @mcp_server.tool(annotations=READ_ONLY_LOCAL, meta=_ALWAYS_LOAD)
     async def faz_describe(
-        tool_name: Annotated[str, Field(description="Operation name from faz_search")],
+        tool_name: Annotated[str, Field(description="Operation name from fortianalyzer_search")],
     ) -> dict[str, Any]:
         """Exact input contract of one operation, and whether it reads or writes."""
         tool_map = await _tool_map()
         if tool_name not in tool_map:
             return error_response(
                 error="UNKNOWN_OPERATION",
-                message=f"Unknown tool: {tool_name}. Use faz_search.",
-                operation="faz_describe", tool_name=tool_name, next="faz_search",
+                message=f"Unknown tool: {tool_name}. Use fortianalyzer_search.",
+                operation="fortianalyzer_describe", tool_name=tool_name, next="fortianalyzer_search",
             )  # fmt: skip
         func = tool_map[tool_name]
         schema = func_metadata(func, skip_names=("ctx",), structured_output=False)
@@ -696,27 +702,29 @@ def register_dispatch_tools(mcp_server: MCPServer) -> None:
             "category": WRITE_TOOLS.get(tool_name),
             "description": inspect.getdoc(func) or "",
             "input_schema": schema.arg_model.model_json_schema(),
-            "call_with": "faz_write" if tool_name in WRITE_TOOLS else "faz_read",
+            "call_with": "fortianalyzer_write"
+            if tool_name in WRITE_TOOLS
+            else "fortianalyzer_read",
         }
 
     @mcp_server.tool(annotations=READ_ONLY, meta=_ALWAYS_LOAD)
     async def faz_read(
         tool_name: Annotated[str, Field(description="Read operation name")],
         parameters: Annotated[
-            dict | None, Field(description="Arguments, as faz_describe shows them")
+            dict | None, Field(description="Arguments, as fortianalyzer_describe shows them")
         ] = None,
         ctx: Context | None = None,
     ) -> Any:
         """Run a read operation. Refuses an operation that changes FortiAnalyzer."""
-        return await _run_operation("faz_read", tool_name, parameters, ctx, effect="read")
+        return await _run_operation("fortianalyzer_read", tool_name, parameters, ctx, effect="read")
 
-    # Annotated by reachability, as execute_advanced_tool is (ADR 0003): this
-    # can reach delete_device. The write policy still decides each call.
+    # Annotated by reachability, as fortianalyzer_execute_advanced_tool is (ADR 0003): this
+    # can reach fortianalyzer_delete_device. The write policy still decides each call.
     @mcp_server.tool(annotations=UNCONSTRAINED, meta=_ALWAYS_LOAD)
     async def faz_write(
         tool_name: Annotated[str, Field(description="Write operation name")],
         parameters: Annotated[
-            dict | None, Field(description="Arguments, as faz_describe shows them")
+            dict | None, Field(description="Arguments, as fortianalyzer_describe shows them")
         ] = None,
         preview: Annotated[
             bool, Field(description="Show what would change and apply nothing")
@@ -725,7 +733,7 @@ def register_dispatch_tools(mcp_server: MCPServer) -> None:
     ) -> Any:
         """Run a write operation under the write policy. Refuses a read operation."""
         return await _run_operation(
-            "faz_write", tool_name, parameters, ctx, effect="write", preview=preview
+            "fortianalyzer_write", tool_name, parameters, ctx, effect="write", preview=preview
         )
 
 
@@ -777,7 +785,7 @@ else:
 
     if settings.FAZ_SKILLS_ENABLED:
         # Skills layer (RFC #44): one additional dispatcher tool, beta.
-        logger.info("FAZ_SKILLS_ENABLED - registering faz_skill dispatcher (beta)")
+        logger.info("FAZ_SKILLS_ENABLED - registering fortianalyzer_skill dispatcher (beta)")
         from fortianalyzer_mcp.skills import dispatcher  # noqa: E402, F401
 
 

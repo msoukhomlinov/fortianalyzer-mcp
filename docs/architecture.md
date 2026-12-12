@@ -40,7 +40,7 @@ the 4,096-character text cap and no root-level combinators. The full leak and wi
 `surface_audit.py`; see `surface-baseline.md`.
 
 ### Write policy (#2, PR 8)
-`write_policy.py` wraps each write tool where it is registered, so full mode, `execute_advanced_tool`, dispatch mode
+`write_policy.py` wraps each write tool where it is registered, so full mode, `fortianalyzer_execute_advanced_tool`, dispatch mode
 and skills share one guard. Each call resolves to allow, gate or deny from `FAZ_READ_ONLY`, then the most specific
 `FAZ_WRITE_POLICY` rule (tool, category, `*`), then the default (destructive deny, creates and updates allow).
 `preview=true` returns a redacted description and sends nothing. A gate asks once through MCP form elicitation; if the
@@ -49,19 +49,29 @@ repo's `status:"error"` shape with `OP_NOT_ALLOWED`, `GATE_UNSUPPORTED`, `GATE_D
 
 ### Guide and skills (#3, PR 9)
 The server instructions are about 1.9 KB and carry the hard rules in the first 512 characters. Long guidance (tid
-families, filter grammar, projection, time ranges) is served by `faz_guide` as static text: no argument lists skills,
-`skill` returns one, `section` one heading. `faz_skill` (beta, `FAZ_SKILLS_ENABLED`) is a separate outcome dispatcher.
+families, filter grammar, projection, time ranges) is served by `fortianalyzer_guide` as static text: no argument lists skills,
+`skill` returns one, `section` one heading. `fortianalyzer_skill` (beta, `FAZ_SKILLS_ENABLED`) is a separate outcome dispatcher.
 
 ### Dispatch mode (#4, PR 10)
-Default `FAZ_TOOL_MODE=dispatch` (since 2.20.0): `faz_search`, `faz_describe`, `faz_read`, `faz_write`, `faz_guide` over the same
-in-process catalogue as dynamic mode. Reads and writes are separate tools, so `faz_read` is annotated read-only and a
-wrong-direction call is refused (`NOT_A_READ_OPERATION`, `NOT_A_WRITE_OPERATION`). `faz_write` is annotated
-destructive because it can reach `delete_device`. Search recall@5 is 0.961 on 51 intents.
+Default `FAZ_TOOL_MODE=dispatch` (since 2.20.0): `fortianalyzer_search`, `fortianalyzer_describe`, `fortianalyzer_read`, `fortianalyzer_write`, `fortianalyzer_guide` over the same
+in-process catalogue as dynamic mode. Reads and writes are separate tools, so `fortianalyzer_read` is annotated read-only and a
+wrong-direction call is refused (`NOT_A_READ_OPERATION`, `NOT_A_WRITE_OPERATION`). `fortianalyzer_write` is annotated
+destructive because it can reach `fortianalyzer_delete_device`. Search recall@5 is 0.961 on 51 intents.
 
 ### Masking
 Reversible format-preserving masking at the tool boundary (`MASKING_ENABLED`), off by default. Dispatch mode passes
 arguments through the same unmasking path as the other modes; the contract is tested in
 `tests/test_dispatch_masking_contract.py`.
+
+### Tool naming (2.21.0)
+Every tool is served as `fortianalyzer_<name>`. `naming.install_prefix` patches `mcp.tool` first, so a tool cannot
+register without the prefix in any mode; Python functions keep their short names. A leading `faz_` and an inner
+`fortianalyzer_` are dropped so the word is never doubled (`faz_search` -> `fortianalyzer_search`,
+`find_fortianalyzer_tool` -> `fortianalyzer_find_tool`). Served names are capped at 48 characters (the longest is 42),
+under the roughly 64 that some clients allow once they add their own server prefix. The write policy, the dispatch
+catalogue and ranker, `FAZ_WRITE_POLICY` and the guide all use served names; an unprefixed name in `FAZ_WRITE_POLICY`
+fails at startup naming the new one. Capability ids in `capabilities.json` are unchanged by the rename.
+`tests/test_tool_prefix.py` fails if any listed tool lacks the prefix.
 
 ### Catalog files (#5, this PR)
 `server.json` and `capabilities.json` are at the repository root. `capabilities.json` is generated from the tools each
@@ -78,11 +88,11 @@ APPROVED means the repository owner decided it in this epic. PENDING means it is
 | Destructive operations default-deny; creates and updates default-allow | APPROVED |
 | Dispatch mode is the default tool mode (2.20.0); `full` and `dynamic` stay available | APPROVED |
 | Environment write policy, preview and read-only switch | APPROVED |
-| `faz_guide` and trimmed server instructions | APPROVED |
+| `fortianalyzer_guide` and trimmed server instructions | APPROVED |
 | Stateless preview: no plan handles, ledger or hash | PENDING |
 | Refusals use `status:"error"` with `OP_NOT_ALLOWED` / `GATE_UNSUPPORTED` / `GATE_DECLINED`, not the skill's `denied` | PENDING |
 | Modern-protocol clients get `GATE_UNSUPPORTED`; no `input_required` flow | PENDING |
-| `update_incident` annotated UPDATES (allowed by default), reclassified from DESTRUCTIVE | DECIDED by the owner, 2026-12-12 |
+| `fortianalyzer_update_incident` annotated UPDATES (allowed by default), reclassified from DESTRUCTIVE | DECIDED by the owner, 2026-12-12 |
 | Surface budget is checked locally (`uv run pytest tests/test_surface_budget.py` and the skill's `surface_audit.py` by hand), not gated by CI | PENDING |
 | Default `FAZ_TOOL_MODE` is `dispatch` (was `full`); decided by the owner, 2026-12-12 | APPROVED |
 | Dispatch mode ignores `FAZ_SKILLS_ENABLED` | PENDING |
@@ -91,5 +101,6 @@ APPROVED means the repository owner decided it in this epic. PENDING means it is
 | Write gate not tested against a real client | PENDING |
 | `tid` semantics in dispatch rely on passthrough, no dedicated tests | PENDING |
 | `pyfmg` is a git dependency pinned by commit, not a registry range | PENDING |
-| Credential model is server-configured, not per-request; server is not stateless (shared client, session) | PENDING |
-| Tool names are not domain-prefixed; `catalog_check.py` reports `TOOL-PREFIX` and `CREDENTIAL-MODEL`, and `gate_check.py` cannot run without `package.json` | PENDING |
+| Credential model is server-configured, not per-request; server is not stateless (shared client, session); `catalog_check.py` reports `CREDENTIAL-MODEL` | DECIDED by the owner, 2026-12-12: single internal FortiAnalyzer configured via environment |
+| Unprefixed tool names (the former exception; every tool is now `fortianalyzer_<name>`, 2.21.0, `docs/tool-rename-map.md`) | DECIDED by the owner, 2026-12-12, "breaking changes acceptable in alpha" |
+| `gate_check.py` cannot run without `package.json` | PENDING |

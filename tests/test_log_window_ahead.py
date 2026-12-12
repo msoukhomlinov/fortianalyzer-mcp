@@ -2,12 +2,12 @@
 
 A relative window ends at the newest log end time FortiAnalyzer reports,
 which may be up to two days ahead of the clock. With one log file ending
-36 hours ahead, ``query_logs(time_range="1-hour")`` searched a window that
+36 hours ahead, ``fortianalyzer_query_logs(time_range="1-hour")`` searched a window that
 starts in the future and answered success with 0 rows. The reply carried
 ``clock_skew_seconds`` and no warning. The anchor rule is unchanged; a
 window that ends more than a minute after the clock now carries a warning,
-on every path of ``query_logs``, on ``fetch_more_logs`` and on
-``analyze_policy_traffic``. With the FortiAnalyzer timezone unknown no lead
+on every path of ``fortianalyzer_query_logs``, on ``fortianalyzer_fetch_more_logs`` and on
+``fortianalyzer_analyze_policy_traffic``. With the FortiAnalyzer timezone unknown no lead
 is read, because the anchor and the clock are then on different clocks.
 
 Whether an appliance reports a log file ending ahead of its own clock was

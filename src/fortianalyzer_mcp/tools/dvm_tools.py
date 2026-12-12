@@ -87,7 +87,7 @@ async def list_device_groups(
             - message: Error message if failed
 
     Example:
-        >>> result = await list_device_groups("root")
+        >>> result = await fortianalyzer_list_device_groups("root")
         >>> for group in result['groups']:
         ...     print(f"Group: {group['name']}")
     """
@@ -128,7 +128,7 @@ async def list_device_vdoms(
             - message: Error message if failed
 
     Example:
-        >>> result = await list_device_vdoms("FGT-HQ", "root")
+        >>> result = await fortianalyzer_list_device_vdoms("FGT-HQ", "root")
         >>> for vdom in result['vdoms']:
         ...     print(f"VDOM: {vdom['name']}")
     """
@@ -195,7 +195,7 @@ async def add_device(
 
     Example:
         >>> # Add a FortiGate with IP
-        >>> result = await add_device(
+        >>> result = await fortianalyzer_add_device(
         ...     adom="root",
         ...     name="FGT-Branch1",
         ...     ip="192.168.1.1",
@@ -204,7 +204,7 @@ async def add_device(
         ... )
 
         >>> # Add a model device
-        >>> result = await add_device(
+        >>> result = await fortianalyzer_add_device(
         ...     adom="root",
         ...     name="FGT-Lab",
         ...     serial_number="FGVM020000123456"
@@ -291,7 +291,7 @@ async def delete_device(
             - warning: Only with a task_id: the delete is still running
 
     Example:
-        >>> result = await delete_device("root", "FGT-OldBranch")
+        >>> result = await fortianalyzer_delete_device("root", "FGT-OldBranch")
         >>> if result['status'] == 'success':
         ...     print("Device removed from FortiAnalyzer")
     """
@@ -316,7 +316,7 @@ async def delete_device(
                 "message": f"Delete of device {device} submitted as task {task_id}",
                 "warning": (
                     "The delete runs as a background task; its result is on the "
-                    f"task. Verify with wait_for_task({task_id})."
+                    f"task. Verify with fortianalyzer_wait_for_task({task_id})."
                 ),
             }
         return {
@@ -366,7 +366,7 @@ async def add_devices_bulk(
         ...     {"name": "FGT-Site1", "ip": "10.0.1.1", "adm_usr": "admin", "adm_pass": "pass1"},
         ...     {"name": "FGT-Site2", "ip": "10.0.2.1", "adm_usr": "admin", "adm_pass": "pass2"},
         ... ]
-        >>> result = await add_devices_bulk("root", devices)
+        >>> result = await fortianalyzer_add_devices_bulk("root", devices)
     """
     try:
         if not devices:
@@ -397,7 +397,7 @@ async def add_devices_bulk(
         if task_id:
             response["warning"] = (
                 "Bulk add runs as a background task; per-device results are on "
-                f"the task. Verify with wait_for_task({task_id})."
+                f"the task. Verify with fortianalyzer_wait_for_task({task_id})."
             )
         return response
     except ValidationError as e:
@@ -432,7 +432,7 @@ async def delete_devices_bulk(
             - message: Error message if failed
 
     Example:
-        >>> result = await delete_devices_bulk("root", ["FGT-Old1", "FGT-Old2"])
+        >>> result = await fortianalyzer_delete_devices_bulk("root", ["FGT-Old1", "FGT-Old2"])
     """
     try:
         if not devices:
@@ -461,7 +461,7 @@ async def delete_devices_bulk(
         if task_id:
             response["warning"] = (
                 "Bulk delete runs as a background task; per-device results are "
-                f"on the task. Verify with wait_for_task({task_id})."
+                f"on the task. Verify with fortianalyzer_wait_for_task({task_id})."
             )
         return response
     except ValidationError as e:
@@ -494,7 +494,7 @@ async def get_device_info(
             - message: Error message if failed
 
     Example:
-        >>> result = await get_device_info("FGT-HQ", include_vdoms=True)
+        >>> result = await fortianalyzer_get_device_info("FGT-HQ", include_vdoms=True)
         >>> print(f"Version: {result['device']['os_ver']}")
         >>> print(f"Platform: {result['device']['platform_str']}")
     """
@@ -599,13 +599,13 @@ async def search_devices(
 
     Example:
         >>> # Find all FortiGate VMs
-        >>> result = await search_devices(platform_filter="FortiGate-VM")
+        >>> result = await fortianalyzer_search_devices(platform_filter="FortiGate-VM")
 
         >>> # Find offline devices
-        >>> result = await search_devices(connection_status="down")
+        >>> result = await fortianalyzer_search_devices(connection_status="down")
 
         >>> # Find FortiGate VMs on 7.6.x
-        >>> result = await search_devices(platform_filter="FortiGate-VM", os_version_filter="7.6")
+        >>> result = await fortianalyzer_search_devices(platform_filter="FortiGate-VM", os_version_filter="7.6")
     """
     try:
         adom = validate_adom(adom or get_default_adom())
@@ -640,7 +640,7 @@ async def search_devices(
                     message=(
                         f"Invalid connection_status '{connection_status}'. Must be one of: {valid}"
                     ),
-                    operation="search_devices",
+                    operation="fortianalyzer_search_devices",
                     adom=adom,
                 )
             conditions.append(FilterCondition(field="conn_status", op="eq", value=status_val))
@@ -674,10 +674,13 @@ async def search_devices(
         }
     except ValidationError as e:
         return error_response(
-            error="validation_error", message=e, operation="search_devices", adom=adom
+            error="validation_error", message=e, operation="fortianalyzer_search_devices", adom=adom
         )
     except Exception as e:
         logger.error(f"Failed to search devices: {e}")
         return error_response(
-            error="faz_operation_failed", message=e, operation="search_devices", adom=adom
+            error="faz_operation_failed",
+            message=e,
+            operation="fortianalyzer_search_devices",
+            adom=adom,
         )

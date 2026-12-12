@@ -55,7 +55,7 @@ Treat FNDN as the starting point, not the authority. Two confirmed cases:
   `ssl`, `file-filter`, `asset`, `protocol`, `siem`, `ztna`, `security`) appear
   in neither version of the document. Read the real list by asking for an
   unrecognised logtype — the appliance answers with its whole catalogue:
-  `get_log_fields(logtype="__enumerate__", name_filter="srcip")`.
+  `fortianalyzer_get_log_fields(logtype="__enumerate__", name_filter="srcip")`.
 - **Unknown parameters are ignored, not rejected.** A parameter an endpoint does
   not define yields a normal-looking success response. That is why the
   spec-conformance defects fixed in `tests/test_fndn_spec_conformance.py` were

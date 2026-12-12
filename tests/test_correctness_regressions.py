@@ -1,7 +1,7 @@
 """Regression tests for the tool correctness fixes.
 
-Covers the acknowledge_ioc_events keyword-argument bug, get_fortiview_data
-returning partial data before the scan finished, and run_and_wait_report
+Covers the fortianalyzer_acknowledge_ioc_events keyword-argument bug, fortianalyzer_get_fortiview_data
+returning partial data before the scan finished, and fortianalyzer_run_and_wait_report
 reporting success without confirming the report generated.
 
 Each fake client mirrors the real FortiAnalyzerClient method signature so a
@@ -81,7 +81,7 @@ class TestAcknowledgeIocEventsKwarg:
 
 
 class TestFortiviewPollsToCompletion:
-    """Regression: get_fortiview_data returned partial data when percentage < 100."""
+    """Regression: fortianalyzer_get_fortiview_data returned partial data when percentage < 100."""
 
     async def test_partial_data_is_not_returned_early(
         self, monkeypatch: pytest.MonkeyPatch

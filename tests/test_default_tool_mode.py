@@ -35,11 +35,11 @@ def test_unset_mode_serves_the_dispatch_tools() -> None:
     done = _run()
     assert done.returncode == 0, done.stderr[-2000:]
     assert json.loads(done.stdout.strip().splitlines()[-1]) == [
-        "faz_describe",
-        "faz_guide",
-        "faz_read",
-        "faz_search",
-        "faz_write",
+        "fortianalyzer_describe",
+        "fortianalyzer_guide",
+        "fortianalyzer_read",
+        "fortianalyzer_search",
+        "fortianalyzer_write",
     ]
 
 
@@ -47,7 +47,11 @@ def test_full_mode_still_serves_every_tool() -> None:
     done = _run(FAZ_TOOL_MODE="full")
     assert done.returncode == 0, done.stderr[-2000:]
     names = json.loads(done.stdout.strip().splitlines()[-1])
-    assert len(names) >= 70 and "query_logs" in names and "faz_read" not in names
+    assert (
+        len(names) >= 70
+        and "fortianalyzer_query_logs" in names
+        and "fortianalyzer_read" not in names
+    )
 
 
 def test_skills_enabled_outside_full_mode_logs_one_warning() -> None:

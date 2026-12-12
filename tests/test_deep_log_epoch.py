@@ -9,7 +9,7 @@ with the appliance in Europe/Zurich and the server in UTC, an alert raised
 100 s after its log sorted first and became ``earliest_signal``. The chain
 now reads ``itime_t`` where the row carries it, which needs no timezone.
 
-The rows reach the skill through the real ``get_alert_logs``, so the test
+The rows reach the skill through the real ``fortianalyzer_get_alert_logs``, so the test
 also shows that ``itime_t`` survives its projection.
 """
 

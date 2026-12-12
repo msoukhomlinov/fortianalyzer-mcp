@@ -22,7 +22,7 @@ class TestSystemTools:
     async def test_get_system_status_success(
         self, mock_client_configured: FortiAnalyzerClient
     ) -> None:
-        """Test get_system_status returns system info."""
+        """Test fortianalyzer_get_system_status returns system info."""
         result = await mock_client_configured.get_system_status()
         assert result["Hostname"] == "FAZ-TEST"
         assert result["Platform Type"] == "FAZ-VM64"
@@ -30,7 +30,7 @@ class TestSystemTools:
         assert "Serial Number" in result
 
     async def test_get_system_status_not_connected(self) -> None:
-        """Test get_system_status raises when not connected."""
+        """Test fortianalyzer_get_system_status raises when not connected."""
         from fortianalyzer_mcp.utils.errors import ConnectionError
 
         client = FortiAnalyzerClient(
@@ -42,26 +42,26 @@ class TestSystemTools:
             await client.get_system_status()
 
     async def test_get_ha_status_success(self, mock_client_configured: FortiAnalyzerClient) -> None:
-        """Test get_ha_status returns HA info."""
+        """Test fortianalyzer_get_ha_status returns HA info."""
         result = await mock_client_configured.get_ha_status()
         assert result["mode"] == "standalone"
         assert "peer" in result
 
     async def test_list_adoms_success(self, mock_client_configured: FortiAnalyzerClient) -> None:
-        """Test list_adoms returns ADOM list."""
+        """Test fortianalyzer_list_adoms returns ADOM list."""
         result = await mock_client_configured.list_adoms()
         assert len(result) == 2
         assert result[0]["name"] == "root"
         assert result[1]["name"] == "demo"
 
     async def test_get_adom_success(self, mock_client_configured: FortiAnalyzerClient) -> None:
-        """Test get_adom returns specific ADOM."""
+        """Test fortianalyzer_get_adom returns specific ADOM."""
         result = await mock_client_configured.get_adom("root")
         assert result["name"] == "root"
         assert "oid" in result
 
     async def test_list_devices_success(self, mock_client_configured: FortiAnalyzerClient) -> None:
-        """Test list_devices returns device list."""
+        """Test fortianalyzer_list_devices returns device list."""
         result = await mock_client_configured.list_devices(adom="root")
         assert len(result) == 2
         assert result[0]["name"] == "FGT-01"
@@ -71,20 +71,20 @@ class TestSystemTools:
     async def test_list_device_groups_success(
         self, mock_client_configured: FortiAnalyzerClient
     ) -> None:
-        """Test list_device_groups returns groups."""
+        """Test fortianalyzer_list_device_groups returns groups."""
         result = await mock_client_configured.list_device_groups(adom="root")
         assert len(result) == 1
         assert result[0]["name"] == "All_FortiGate"
 
     async def test_list_tasks_success(self, mock_client_configured: FortiAnalyzerClient) -> None:
-        """Test list_tasks returns task list."""
+        """Test fortianalyzer_list_tasks returns task list."""
         result = await mock_client_configured.list_tasks()
         assert len(result) == 2
         assert result[0]["title"] == "Log search"
         assert result[0]["state"] == 4  # Completed
 
     async def test_get_task_success(self, mock_client_configured: FortiAnalyzerClient) -> None:
-        """Test get_task returns task details."""
+        """Test fortianalyzer_get_task returns task details."""
         result = await mock_client_configured.get_task(1)
         assert result["title"] == "Log search"
         assert result["percent"] == 100
@@ -94,7 +94,7 @@ class TestListTasksStructuredFilters:
     """The task vocabulary coerces state names exactly as filter_state did."""
 
     class FakeClient:
-        """Captures the filter list_tasks hands to the client."""
+        """Captures the filter fortianalyzer_list_tasks hands to the client."""
 
         def __init__(self) -> None:
             self.captured: list[list[Any]] | None = None
@@ -191,12 +191,12 @@ class TestListTasksStructuredFilters:
     async def test_invalid_state_returns_the_standard_envelope(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """Error handlers normalised on the query_logs contract must not crash here."""
+        """Error handlers normalised on the fortianalyzer_query_logs contract must not crash here."""
         self._install(monkeypatch)
 
         result = await system_tools.list_tasks(filter_state="sideways")
 
         assert result["status"] == "error"
         assert result["error"] == "validation_error"
-        assert result["operation"] == "list_tasks"
+        assert result["operation"] == "fortianalyzer_list_tasks"
         assert result["retry_count"] == 0

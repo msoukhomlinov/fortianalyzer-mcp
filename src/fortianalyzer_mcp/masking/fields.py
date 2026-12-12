@@ -1,7 +1,7 @@
 """Field allowlist for tool-output masking (RFC #40 Phase 1).
 
 The log field names were verified against live FAZ 7.6.7 and 8.0.0 schemas
-(``get_log_fields`` across traffic, event, attack, webfilter, dns, virus,
+(``fortianalyzer_get_log_fields`` across traffic, event, attack, webfilter, dns, virus,
 emailfilter and app-ctrl) — see the field-verification discussion on issue
 #40. Names the RFC drafted that do not exist in any schema (src, srcaddr,
 dst, dstaddr, srchost, dsthost, srcuser, remotename) are deliberately
@@ -9,13 +9,13 @@ absent: masking a nonexistent field is a silent no-op.
 
 ``email``, ``domain`` and ``message`` were dropped on those same grounds
 and have since stopped qualifying. The logview vocabulary is not the only
-one the tools read: UEBA returns ``email`` on an extended ``get_endusers``
+one the tools read: UEBA returns ``email`` on an extended ``fortianalyzer_get_endusers``
 record, FortiView names a browsed site ``domain`` on a top-websites row,
 and every tool answers an error under ``message``. Absent from
-``get_log_fields`` does not mean absent from a tool response, so each is
+``fortianalyzer_get_log_fields`` does not mean absent from a tool response, so each is
 carried below with the type its real carrier uses.
 
-**Logs are not the only surface.** ``get_log_fields`` describes logview
+**Logs are not the only surface.** ``fortianalyzer_get_log_fields`` describes logview
 rows. Alerts come from eventmgmt and incidents from incidentmgmt, and they
 carry identifiers under different key names (``epip``, ``epname``,
 ``endpoint``, ``reporter``) plus composite keys that hold identifiers
@@ -59,7 +59,7 @@ Out of scope here, by design:
   wrong trade. Closing it properly needs the ``devvds`` treatment, a
   composite handler that lifts the maskable part out first, and that is
   a GA decision rather than a beta patch.
-- Report artifacts (``get_report_data`` / ``fetch_report`` output) are
+- Report artifacts (``fortianalyzer_get_report_data`` / ``fortianalyzer_fetch_report`` output) are
   out of masking scope: the flag masks live query surfaces, not rendered
   documents. Those tools return the report base64-encoded (PDF, HTML,
   CSV, XML), the masker walks the JSON envelope and cannot see inside an
@@ -283,7 +283,7 @@ FIELD_TYPES: dict[str, str] = {
     "cc": EMAIL,
     "collectedemail": EMAIL,
     "dstcollectedemail": EMAIL,
-    "email": EMAIL,  # ueba get_endusers, detail_level="extended"
+    "email": EMAIL,  # ueba fortianalyzer_get_endusers, detail_level="extended"
     # --- free text: embedded IOCs masked in place
     "msg": TEXT,
     "logdesc": TEXT,
@@ -356,8 +356,8 @@ FIELD_TYPES: dict[str, str] = {
     # string gets, for any other route by which a value reaches this key.
     "fields_returned": TEXT,
     # The echo of the ``name_filter`` argument. It narrows a list of field
-    # names in ``get_log_fields`` and of handler names in
-    # ``get_alert_handlers``, but in ``search_devices`` it is a substring of a
+    # names in ``fortianalyzer_get_log_fields`` and of handler names in
+    # ``fortianalyzer_get_alert_handlers``, but in ``fortianalyzer_search_devices`` it is a substring of a
     # DEVICE name, which is a value masking produces, so a token there has to
     # resolve: left as sent, a device search for a masked name found nothing
     # and said success. The argument is therefore not in NAMING_ARGS, and the
@@ -434,16 +434,16 @@ FIELD_TYPES: dict[str, str] = {
 #: caller has no legitimate reason to put a masked identifier in one, and each
 #: is echoed back somewhere:
 #:   fields      -> ``fields_returned`` (the original oracle, #95's shape)
-#:   group_by    -> ``query_logs``'s echoed ``group_by`` on success, and
+#:   group_by    -> ``fortianalyzer_query_logs``'s echoed ``group_by`` on success, and
 #:                  interpolated verbatim into the ``unsupported_group_dimension``
 #:                  / ``group_dimension_logtype_mismatch`` refusal messages,
 #:                  which is a *guaranteed* echo for any token, since a token
 #:                  can never be a mapped dimension
-#:   sample_by   -> ``query_logs``'s and ``analyze_policy_traffic``'s echoed
+#:   sample_by   -> ``fortianalyzer_query_logs``'s and ``fortianalyzer_analyze_policy_traffic``'s echoed
 #:                  ``sample_by``, plus every ``breakdowns`` key
 #:   sort_by     -> sort column names on the FortiView tools
-#:   view_name   -> echoed by ``run_fortiview``/``fetch_fortiview``/
-#:                  ``get_fortiview_data`` and by ``group_source``
+#:   view_name   -> echoed by ``fortianalyzer_run_fortiview``/``fortianalyzer_fetch_fortiview``/
+#:                  ``fortianalyzer_get_fortiview_data`` and by ``group_source``
 #: The refusal path is what makes this urgent rather than theoretical: an
 #: unmapped dimension is refused, and the refusal quotes the dimension. Resolve
 #: the token first and the refusal hands back the plaintext -- a token ->
@@ -504,11 +504,11 @@ FIELD_NAME_ARGS = ("fields", "group_by", "sample_by", "sort_by", "view_name")
 #: A key is one spelling for every tool that uses it, so a name that holds
 #: a value in ANY tool is not listed, and its echo is closed on the output
 #: side instead:
-#:   name         an ADOM in ``get_adom`` but a device in ``get_device``,
+#:   name         an ADOM in ``fortianalyzer_get_adom`` but a device in ``fortianalyzer_get_device``,
 #:                where a device token is legitimate.
-#:   name_filter  a field-name substring in ``get_log_fields``, a handler-name
-#:                substring in ``get_alert_handlers`` and a device-name
-#:                substring in ``search_devices``, where a device token is
+#:   name_filter  a field-name substring in ``fortianalyzer_get_log_fields``, a handler-name
+#:                substring in ``fortianalyzer_get_alert_handlers`` and a device-name
+#:                substring in ``fortianalyzer_search_devices``, where a device token is
 #:                legitimate. The reply key ``name_filter`` is typed TEXT in
 #:                ``FIELD_TYPES``.
 #:
@@ -599,7 +599,7 @@ COMPOSITE_TARGET = ("target",)
 #: masked in the same response (#80).
 #:
 #: Deliberately NOT folded into ``COMPOSITE_TARGET``: that kind burns every
-#: non-list shape, and ``get_endpoints`` at ``detail_level="standard"``
+#: non-list shape, and ``fortianalyzer_get_endpoints`` at ``detail_level="standard"``
 #: emits a bare scalar ``source``, so a blanket burn would destroy an
 #: ordinary field on every endpoint read. ``target`` can afford to burn
 #: because the name is specific to one surface; ``source`` is a generic
@@ -607,7 +607,7 @@ COMPOSITE_TARGET = ("target",)
 #: keeps the ordinary allowlist treatment.
 COMPOSITE_SOURCE = ("source",)
 
-#: ``analyze_policy_traffic`` and ``query_logs(sample_by=...)``:
+#: ``fortianalyzer_analyze_policy_traffic`` and ``fortianalyzer_query_logs(sample_by=...)``:
 #: ``{dimension: [{"value": "...", "hits": N}, ...]}``. The dimension name
 #: (the dict key one level up) decides the type of each bucket's
 #: ``"value"``, exactly the "field decides the paired value's type" shape
@@ -727,7 +727,7 @@ DEVICE_IDENTITY_TYPES: dict[str, str] = {
     # routes "serials -> devid, names -> devname". Typed HOSTNAME it kept
     # the exact round-trip bug SERIAL was added to fix: a serial came back
     # lowercased, and it minted a different token from the same serial
-    # under sn on the same list_devices row.
+    # under sn on the same fortianalyzer_list_devices row.
     #
     # IP_HOST_OR_SERIAL rather than a flat SERIAL because devid is
     # polymorphic in practice, holding a device NAME on the surfaces the
@@ -749,7 +749,7 @@ DEVICE_IDENTITY_TYPES: dict[str, str] = {
     # change is the token prefix, sn- instead of host-.
     "sn": SERIAL,
     "serialno": SERIAL,
-    # get_system_status spells its keys Title Case With Spaces. "Hostname"
+    # fortianalyzer_get_system_status spells its keys Title Case With Spaces. "Hostname"
     # matched despite the capital H because every key match lowercases, but
     # "Serial Number" differs from sn by more than case and matched
     # nothing, so the serial rode out beside a masked hostname in the same

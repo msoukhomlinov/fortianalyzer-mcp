@@ -3,7 +3,7 @@
 Every tool whose annotation is CREATES, UPDATES or DESTRUCTIVE is wrapped at
 registration (``install_write_policy`` patches ``mcp.tool``, like the masking
 wrapper). The module-level name of the tool is the wrapped function, so full
-mode, ``execute_advanced_tool`` (dynamic mode) and the skills handlers, which
+mode, ``fortianalyzer_execute_advanced_tool`` (dynamic mode) and the skills handlers, which
 all call that name, pass the same check. The policy is derived from the
 annotation, so a new write tool cannot ship unprotected, and it is independent
 of any confirmation a client may show.
@@ -36,10 +36,11 @@ from typing import Annotated, Any
 from pydantic import BaseModel, Field
 from pydantic_core import to_jsonable_python
 
+from fortianalyzer_mcp.naming import PREFIX, public_name
 from fortianalyzer_mcp.tool_annotations import CATEGORIES
 
 MODES = ("allow", "gate", "deny")
-#: Annotation category -> policy key. UNCONSTRAINED (``execute_advanced_tool``)
+#: Annotation category -> policy key. UNCONSTRAINED (``fortianalyzer_execute_advanced_tool``)
 #: is not here on purpose: it enforces nothing itself, the tool it dispatches
 #: to does.
 WRITE_CATEGORIES = ("CREATES", "UPDATES", "DESTRUCTIVE")
@@ -64,6 +65,13 @@ def parse_rules(raw: str) -> tuple[dict[str, str], list[str]]:
             pattern = pattern.lower()
         if not pattern or mode not in MODES:
             errors.append(f"{entry!r}: expected pattern:{'|'.join(MODES)}")
+        elif (
+            pattern != "*"
+            and pattern not in (c.lower() for c in WRITE_CATEGORIES)
+            and not pattern.startswith(PREFIX)
+        ):
+            # 2.21.0 renamed every tool; an old name must fail loudly, not silently match nothing
+            errors.append(f"{pattern!r} is not a served tool name: use {public_name(pattern)!r}")
         elif pattern in rules:
             errors.append(f"{pattern!r} appears twice")
         else:
@@ -75,7 +83,7 @@ def validate_rules() -> None:
     """Refuse a rule naming a tool that is not a registered write tool.
 
     Run once the tool modules are imported: full mode at start-up, dynamic
-    mode on the first ``execute_advanced_tool`` call (modules load lazily).
+    mode on the first ``fortianalyzer_execute_advanced_tool`` call (modules load lazily).
     """
     rules, _ = parse_rules(_settings().FAZ_WRITE_POLICY)
     known = {"*", *(c.lower() for c in WRITE_CATEGORIES), *WRITE_TOOLS}
@@ -142,8 +150,8 @@ def _preview(
     return {
         "status": "preview",
         "preview_version": 1,
-        "tool": fn.__name__,
-        "effect": doc[0] if doc else fn.__name__,
+        "tool": public_name(fn.__name__),
+        "effect": doc[0] if doc else public_name(fn.__name__),
         "category": category,
         "policy": {"mode": mode, "source": source},
         "requires_confirmation": mode == "gate",
@@ -196,7 +204,7 @@ def enforce(fn: Callable[..., Any], category: str) -> Callable[..., Any]:
     """Wrap one write tool in the policy. Adds ``preview`` and an injected ``ctx``."""
     from mcp.server.mcpserver import Context
 
-    name = fn.__name__
+    name = public_name(fn.__name__)
     WRITE_TOOLS[name] = category
 
     @wraps(fn)

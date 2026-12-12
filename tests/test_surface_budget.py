@@ -23,7 +23,7 @@ MODES = sorted(
 )
 MAX_TEXT = 4096  # clients truncate upfront tool descriptions and instructions here
 
-# No known allowances from the faz_guide change (phase 3) on.
+# No known allowances from the fortianalyzer_guide change (phase 3) on.
 LONG_TEXT_ALLOWED: set[str] = set()
 UNDESCRIBED_ALLOWED: set[str] = set()
 

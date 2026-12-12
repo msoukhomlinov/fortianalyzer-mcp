@@ -206,21 +206,21 @@ class MCPToolsTestRunner:
         """Run all event tools tests."""
         print("\n=== Event Tools Tests ===")
 
-        # Test get_alerts
+        # Test fortianalyzer_get_alerts
         await self.run_test(
             "event_tools.get_alerts",
             "event",
             self.event_tools.get_alerts(adom="root", time_range="24-hour", limit=10),
         )
 
-        # Test get_alert_count
+        # Test fortianalyzer_get_alert_count
         await self.run_test(
             "event_tools.get_alert_count",
             "event",
             self.event_tools.get_alert_count(adom="root", time_range="24-hour"),
         )
 
-        # Test get_alert_incident_stats
+        # Test fortianalyzer_get_alert_incident_stats
         await self.run_test(
             "event_tools.get_alert_incident_stats",
             "event",
@@ -240,7 +240,7 @@ class MCPToolsTestRunner:
         # Device filter for FortiView queries
         device = "All_FortiGate"
 
-        # Test run_fortiview (start a query)
+        # Test fortianalyzer_run_fortiview (start a query)
         result = await self.run_test(
             "fortiview_tools.run_fortiview",
             "fortiview",
@@ -249,7 +249,7 @@ class MCPToolsTestRunner:
             ),
         )
 
-        # If we got a TID, test fetch_fortiview
+        # If we got a TID, test fortianalyzer_fetch_fortiview
         if result.passed and result.result.get("tid"):
             tid = result.result["tid"]
             await asyncio.sleep(1)  # Wait for results
@@ -260,7 +260,7 @@ class MCPToolsTestRunner:
                 self.fortiview_tools.fetch_fortiview(tid=tid, view_name="top-sources", adom="root"),
             )
 
-        # Test get_fortiview_data (convenience function with auto TID handling)
+        # Test fortianalyzer_get_fortiview_data (convenience function with auto TID handling)
         await self.run_test(
             "fortiview_tools.get_fortiview_data",
             "fortiview",
@@ -309,19 +309,19 @@ class MCPToolsTestRunner:
         """Run all log tools tests."""
         print("\n=== Log Tools Tests ===")
 
-        # Test get_log_fields - quick metadata query
+        # Test fortianalyzer_get_log_fields - quick metadata query
         await self.run_test(
             "log_tools.get_log_fields",
             "log",
             self.log_tools.get_log_fields(adom="root", logtype="traffic"),
         )
 
-        # Test get_log_stats - quick metadata query
+        # Test fortianalyzer_get_log_stats - quick metadata query
         await self.run_test(
             "log_tools.get_log_stats", "log", self.log_tools.get_log_stats(adom="root")
         )
 
-        # Test query_logs - full TID workflow with traffic logs (short time range)
+        # Test fortianalyzer_query_logs - full TID workflow with traffic logs (short time range)
         result = await self.run_test(
             "log_tools.query_logs (traffic)",
             "log",
@@ -330,7 +330,7 @@ class MCPToolsTestRunner:
             ),
         )
 
-        # If we got results with a TID, test fetch_more_logs
+        # If we got results with a TID, test fortianalyzer_fetch_more_logs
         if result.passed and result.result.get("tid"):
             tid = result.result["tid"]
             await self.run_test(
@@ -374,14 +374,14 @@ class MCPToolsTestRunner:
         """Run all report tools tests."""
         print("\n=== Report Tools Tests ===")
 
-        # Test list_report_templates
+        # Test fortianalyzer_list_report_templates
         await self.run_test(
             "report_tools.list_report_templates",
             "report",
             self.report_tools.list_report_templates(adom="root"),
         )
 
-        # Test get_report_history
+        # Test fortianalyzer_get_report_history
         await self.run_test(
             "report_tools.get_report_history",
             "report",
@@ -390,7 +390,7 @@ class MCPToolsTestRunner:
             ),
         )
 
-        # Note: We don't test run_report as it actually generates a report
+        # Note: We don't test fortianalyzer_run_report as it actually generates a report
         # and could take a long time / consume resources
 
     # =========================================================================
@@ -401,28 +401,28 @@ class MCPToolsTestRunner:
         """Run all incident tools tests."""
         print("\n=== Incident Tools Tests ===")
 
-        # Test get_incidents
+        # Test fortianalyzer_get_incidents
         await self.run_test(
             "incident_tools.get_incidents",
             "incident",
             self.incident_tools.get_incidents(adom="root", time_range="30-day", limit=10),
         )
 
-        # Test get_incident_count
+        # Test fortianalyzer_get_incident_count
         await self.run_test(
             "incident_tools.get_incident_count",
             "incident",
             self.incident_tools.get_incident_count(adom="root", time_range="30-day"),
         )
 
-        # Test get_incident_stats
+        # Test fortianalyzer_get_incident_stats
         await self.run_test(
             "incident_tools.get_incident_stats",
             "incident",
             self.incident_tools.get_incident_stats(adom="root", time_range="30-day"),
         )
 
-        # Note: We don't test create_incident/update_incident to avoid modifying data
+        # Note: We don't test fortianalyzer_create_incident/fortianalyzer_update_incident to avoid modifying data
 
     # =========================================================================
     # IOC Tools Tests
@@ -432,19 +432,19 @@ class MCPToolsTestRunner:
         """Run all IOC tools tests."""
         print("\n=== IOC Tools Tests ===")
 
-        # Test get_ioc_license_state
+        # Test fortianalyzer_get_ioc_license_state
         await self.run_test(
             "ioc_tools.get_ioc_license_state", "ioc", self.ioc_tools.get_ioc_license_state()
         )
 
-        # Test get_ioc_rescan_history
+        # Test fortianalyzer_get_ioc_rescan_history
         await self.run_test(
             "ioc_tools.get_ioc_rescan_history",
             "ioc",
             self.ioc_tools.get_ioc_rescan_history(adom="root"),
         )
 
-        # Note: We don't test run_ioc_rescan as it triggers an actual rescan
+        # Note: We don't test fortianalyzer_run_ioc_rescan as it triggers an actual rescan
 
     # =========================================================================
     # Run All Tests
@@ -535,19 +535,29 @@ Examples:
     # Handle --list
     if args.list:
         print("\nMCP Tools Test Categories:")
-        print("  event     - event_tools: get_alerts, get_alert_count, get_alert_incident_stats")
-        print("  fortiview - fortiview_tools: run_fortiview, fetch_fortiview, get_fortiview_data,")
+        print(
+            "  event     - event_tools: fortianalyzer_get_alerts, fortianalyzer_get_alert_count, fortianalyzer_get_alert_incident_stats"
+        )
+        print(
+            "  fortiview - fortiview_tools: fortianalyzer_run_fortiview, fortianalyzer_fetch_fortiview, fortianalyzer_get_fortiview_data,"
+        )
         print("              get_top_sources, get_top_applications, get_top_threats")
         print(
-            "  log       - log_tools: get_log_fields, get_log_stats, query_logs, fetch_more_logs,"
+            "  log       - log_tools: fortianalyzer_get_log_fields, fortianalyzer_get_log_stats, fortianalyzer_query_logs, fortianalyzer_fetch_more_logs,"
         )
         print("              search_traffic_logs, search_event_logs, search_security_logs")
-        print("  report    - report_tools: list_report_templates, get_report_history")
-        print("  incident  - incident_tools: get_incidents, get_incident_count, get_incident_stats")
-        print("  ioc       - ioc_tools: get_ioc_license_state, get_ioc_rescan_history")
+        print(
+            "  report    - report_tools: fortianalyzer_list_report_templates, fortianalyzer_get_report_history"
+        )
+        print(
+            "  incident  - incident_tools: fortianalyzer_get_incidents, fortianalyzer_get_incident_count, fortianalyzer_get_incident_stats"
+        )
+        print(
+            "  ioc       - ioc_tools: fortianalyzer_get_ioc_license_state, fortianalyzer_get_ioc_rescan_history"
+        )
         print("  all       - Run all tests")
         print(
-            "\nNote: Destructive operations (create_incident, run_ioc_rescan, etc.) are not tested"
+            "\nNote: Destructive operations (fortianalyzer_create_incident, fortianalyzer_run_ioc_rescan, etc.) are not tested"
         )
         return
 

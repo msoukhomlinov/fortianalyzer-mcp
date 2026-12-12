@@ -1,9 +1,9 @@
-"""search_ips_logs refuses attack_exact and attack_contains together (#187 item A7).
+"""fortianalyzer_search_ips_logs refuses attack_exact and attack_contains together (#187 item A7).
 
 The filter takes one attack clause. With both arguments the exact match was
 used and attack_contains was dropped without a word; filter_applied showed
 what ran, nothing else did. The pair is now refused before any search, the
-way query_logs refuses filter together with filters.
+way fortianalyzer_query_logs refuses filter together with filters.
 """
 
 from __future__ import annotations

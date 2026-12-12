@@ -73,7 +73,7 @@ class TestFieldTable:
         # These three left the list above because a real tool response
         # carries them: UEBA end-users answer under "email", a fortiview
         # top-websites row names the browsed site "domain", and every tool
-        # error answers under "message". Absent from get_log_fields is not
+        # error answers under "message". Absent from fortianalyzer_get_log_fields is not
         # absent from a tool response.
         assert FIELD_TYPES["email"] == EMAIL
         assert FIELD_TYPES["domain"] == DOMAIN
@@ -286,7 +286,7 @@ class TestFailClosed:
             raise RuntimeError("engine exploded")
 
         monkeypatch.setattr(masker, "mask_result", boom)
-        out = masker.mask_tool_result({"srcip": "192.0.2.102"}, "get_alerts")
+        out = masker.mask_tool_result({"srcip": "192.0.2.102"}, "fortianalyzer_get_alerts")
         assert out["status"] == "error"
         assert out["error"] == "masking_failed"
         assert "192.0.2.102" not in str(out)
@@ -328,7 +328,7 @@ class TestALoneSurrogate:
         monkeypatch.setenv("FAZ_MASKING_KEY", KEY)
         masker = OutputMasker(FPEEngine(KEY), mask_device_identity=identity)
 
-        out = masker.mask_tool_result(self._page(key, LONE_SURROGATE), "query_logs")
+        out = masker.mask_tool_result(self._page(key, LONE_SURROGATE), "fortianalyzer_query_logs")
 
         assert out["status"] == "success", out
         clean, bad = out["logs"]
@@ -375,7 +375,7 @@ class TestALoneSurrogate:
         _, sweep = _masked_server(monkeypatch, tmp_path, mask_device_identity=identity)
         monkeypatch.setattr(server_module, "faz_client", Page())
 
-        out = await sweep.tools["query_logs"](
+        out = await sweep.tools["fortianalyzer_query_logs"](
             time_range="2024-01-01 00:00:00|2024-01-02 00:00:00", fields=["srcip", "user"]
         )
 

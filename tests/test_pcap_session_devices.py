@@ -1,4 +1,4 @@
-"""get_pcap_by_session names the devices a session id matched on (#187 item A12).
+"""fortianalyzer_get_pcap_by_session names the devices a session id matched on (#187 item A12).
 
 The session search runs over All_FortiGate unless a device is given, and
 session ids are per device. When rows from two devices carried the same id,
@@ -131,7 +131,7 @@ async def test_the_devices_mask_as_device_identity(
     result = await run([_row(DEVICE_A), _row(DEVICE_B, pcapurl="u-b")])
 
     masked = OutputMasker(FPEEngine(KEY), mask_device_identity=flag).mask_tool_result(
-        result, "get_pcap_by_session"
+        result, "fortianalyzer_get_pcap_by_session"
     )
 
     assert masked["status"] == "success"

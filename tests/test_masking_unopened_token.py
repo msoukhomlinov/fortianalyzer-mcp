@@ -345,7 +345,7 @@ def reader(monkeypatch: pytest.MonkeyPatch) -> Iterator[dict[str, Any]]:
         ran.append({"filter": filter})
         return {"status": "success", "filter": filter}
 
-    yield {"query_logs": query_logs, "count_logs": count_logs, "ran": ran}
+    yield {"fortianalyzer_query_logs": query_logs, "count_logs": count_logs, "ran": ran}
     config.get_settings.cache_clear()
 
 
@@ -357,11 +357,11 @@ class TestTheRefusalReachesTheCaller:
     ) -> None:
         foreign = other.mint("username", "jsmith")
 
-        result = await reader["query_logs"](filter=f'user!="{foreign}"')
+        result = await reader["fortianalyzer_query_logs"](filter=f'user!="{foreign}"')
 
         assert result["status"] == "error"
         assert result["error"] == "validation_error"
-        assert result["operation"] == "query_logs"
+        assert result["operation"] == "fortianalyzer_query_logs"
         assert "did not resolve" in result["message"]
         assert foreign not in json.dumps(result)
         assert reader["ran"] == []
@@ -375,7 +375,7 @@ class TestTheRefusalReachesTheCaller:
 
         assert result["status"] == "error"
         assert result["error"] == "validation_error"
-        assert result["operation"] == "count_logs"
+        assert result["operation"] == "fortianalyzer_count_logs"
         assert "did not resolve" in result["message"]
         assert foreign[:-1] not in json.dumps(result)
         assert reader["ran"] == []
@@ -385,7 +385,7 @@ class TestTheRefusalReachesTheCaller:
     ) -> None:
         foreign = other.mint("username", "jsmith")
 
-        result = await reader["query_logs"](
+        result = await reader["fortianalyzer_query_logs"](
             filters=[{"field": "user", "op": "ne", "value": foreign}]
         )
 
@@ -401,7 +401,7 @@ class TestTheRefusalReachesTheCaller:
         user, address = own.mint("username", "jsmith"), own.mint("ip", "192.0.2.102")
         foreign = other.mint("username", "jdoe")
 
-        result = await reader["query_logs"](
+        result = await reader["fortianalyzer_query_logs"](
             filter=f'user=="{user}" and srcip=={address} and user!="{foreign}"'
         )
 
@@ -425,7 +425,7 @@ class TestTheRefusalReachesTheCaller:
         monkeypatch.setattr(unmask, "sanitize_filter_value", quoting)
         own = FPEEngine(KEY, accept_v1_tokens=False).mint("username", "jsmith")
 
-        result = await reader["query_logs"](filter=f"user!={own}")
+        result = await reader["fortianalyzer_query_logs"](filter=f"user!={own}")
 
         assert result["status"] == "error"
         assert "jsmith" not in json.dumps(result)
@@ -435,7 +435,7 @@ class TestTheRefusalReachesTheCaller:
     async def test_a_filter_that_resolves_still_runs(self, reader: dict[str, Any]) -> None:
         own = FPEEngine(KEY, accept_v1_tokens=False).mint("username", "jsmith")
 
-        result = await reader["query_logs"](filter=f'user!="{own}"')
+        result = await reader["fortianalyzer_query_logs"](filter=f'user!="{own}"')
 
         assert reader["ran"] == [{"filter": 'user!="jsmith"', "filters": None}]
         assert result == {"status": "success", "filter": f'user!="{own}"'}

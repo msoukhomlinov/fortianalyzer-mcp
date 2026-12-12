@@ -1,10 +1,10 @@
-"""get_alert_logs warns when alertlogs answers below 100 percent (#204 item 7).
+"""fortianalyzer_get_alert_logs warns when alertlogs answers below 100 percent (#204 item 7).
 
 The alertlogs envelope carries ``percentage``. A reply at 40 was passed
 through as ``status: success`` with no warning, and ``triage`` presented the
 rows as the alert's triggering logs. Whether alertlogs ever answers below
 100 was not measured, so this is a warning only: the rows are returned as
-before. A missing ``percentage`` reads as complete, as in fetch_fortiview.
+before. A missing ``percentage`` reads as complete, as in fortianalyzer_fetch_fortiview.
 """
 
 from __future__ import annotations

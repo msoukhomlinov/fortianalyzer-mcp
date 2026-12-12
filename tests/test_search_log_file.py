@@ -1,4 +1,4 @@
-"""search_log_file: raw log file search, one device at a time."""
+"""fortianalyzer_search_log_file: raw log file search, one device at a time."""
 
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -344,7 +344,7 @@ async def test_a_negative_offset_is_refused() -> None:
 
 @pytest.mark.asyncio
 async def test_filter_and_filters_together_are_refused() -> None:
-    """Same contract as query_logs: no silent choice between the two."""
+    """Same contract as fortianalyzer_query_logs: no silent choice between the two."""
     client = _client()
     result = await _search(
         client,
@@ -455,7 +455,7 @@ async def test_an_appliance_error_is_an_error_envelope() -> None:
     result = await _search(client, filename="nosuch.log")
     assert result["status"] == "error"
     assert result["error"] == "faz_operation_failed"
-    assert result["operation"] == "search_log_file"
+    assert result["operation"] == "fortianalyzer_search_log_file"
     assert "invalid log filename" in result["message"]
 
 
@@ -490,7 +490,7 @@ async def test_client_sends_the_fndn_parameters() -> None:
 
 
 class TestMasking:
-    """Output masking applies to this tool as to query_logs; these pin its keys."""
+    """Output masking applies to this tool as to fortianalyzer_query_logs; these pin its keys."""
 
     @pytest.fixture
     def engine(self, monkeypatch: pytest.MonkeyPatch) -> FPEEngine:

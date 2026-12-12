@@ -254,7 +254,7 @@ class TestCompilerRequiresModelsNotDicts:
 class TestArrayDialectConditions:
     """The array-dialect tools were unpinned here.
 
-    ``search_devices`` and ``list_tasks`` take the same ``filters`` parameter
+    ``fortianalyzer_search_devices`` and ``fortianalyzer_list_tasks`` take the same ``filters`` parameter
     through the same unmasker, but every test above compiles to the string
     dialect. A masked value has to survive the round trip on this path too:
     inbound resolution first, then compilation into ``[field, op, value]``

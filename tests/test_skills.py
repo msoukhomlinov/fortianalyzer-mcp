@@ -1078,7 +1078,7 @@ class TestNestedWarningRedaction:
 #: ``query.shape.resolve_projection``.
 #:
 #: Deliberately *not* "the readers that curate today". The first version of
-#: this list was the curating subset and it omitted ``query_logs``, so the
+#: this list was the curating subset and it omitted ``fortianalyzer_query_logs``, so the
 #: guard reported a clean audit while six handler call sites took the curated
 #: traffic/event/attack default and quietly dropped srcintf, hostname, msg,
 #: logid and a dozen more from output models documented as verbatim. A
@@ -1088,21 +1088,21 @@ class TestNestedWarningRedaction:
 #: therefore "resolver-backed", which is a property of the tool signature and
 #: does not move when a curation lands.
 #:
-#: ``list_adoms``/``list_devices`` are excluded on purpose: they forward
+#: ``fortianalyzer_list_adoms``/``fortianalyzer_list_devices`` are excluded on purpose: they forward
 #: ``fields`` straight to the appliance without the resolver, and omitting it
 #: means "no projection", not "the curated one".
 _PROJECTING_READERS = frozenset(
     {
-        "get_endpoints",
-        "get_endusers",
-        "get_alerts",
-        "get_alert_logs",
-        "get_incidents",
-        "get_report_history",
-        "get_fortiview_data",
-        "query_logs",
-        "fetch_more_logs",
-        "search_devices",
+        "fortianalyzer_get_endpoints",
+        "fortianalyzer_get_endusers",
+        "fortianalyzer_get_alerts",
+        "fortianalyzer_get_alert_logs",
+        "fortianalyzer_get_incidents",
+        "fortianalyzer_get_report_history",
+        "fortianalyzer_get_fortiview_data",
+        "fortianalyzer_query_logs",
+        "fortianalyzer_fetch_more_logs",
+        "fortianalyzer_search_devices",
     }
 )
 
@@ -1137,10 +1137,10 @@ def _call_sites_missing_fields() -> list[tuple[int, str]]:
 class TestSkillCallSitesRequestFullRows:
     """A curated default is for direct MCP callers, not a composing skill.
 
-    ``get_endpoints``/``get_endusers``/``get_alerts``/``get_alert_logs``/
-    ``get_incidents``/``get_report_history`` all curate their response by
+    ``fortianalyzer_get_endpoints``/``fortianalyzer_get_endusers``/``fortianalyzer_get_alerts``/``fortianalyzer_get_alert_logs``/
+    ``fortianalyzer_get_incidents``/``fortianalyzer_get_report_history`` all curate their response by
     default as of the query-engine-projection plan. Skills compose raw
-    tools and mask once at the ``faz_skill`` boundary, and several
+    tools and mask once at the ``fortianalyzer_skill`` boundary, and several
     ``skills/models.py`` fields are documented as verbatim FAZ objects
     (``TriageResult.subject``, ``IncidentRecord.incident``,
     ``EntityBehavior.record``, ...) -- a curated default would silently

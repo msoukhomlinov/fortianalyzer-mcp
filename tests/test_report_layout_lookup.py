@@ -1,4 +1,4 @@
-"""run_report and run_and_wait_report by layout title (#187 item A2).
+"""fortianalyzer_run_report and fortianalyzer_run_and_wait_report by layout title (#187 item A2).
 
 A title is looked up in the layout list. Two things went wrong there:
 
@@ -29,7 +29,7 @@ LAYOUTS = [
 BOTH_TOOLS = pytest.mark.parametrize(
     "tool",
     [report_tools.run_report, report_tools.run_and_wait_report],
-    ids=["run_report", "run_and_wait_report"],
+    ids=["fortianalyzer_run_report", "fortianalyzer_run_and_wait_report"],
 )
 
 
@@ -101,7 +101,7 @@ class TestFailedLayoutRead:
         assert result["status"] == "error"
         assert result["message"] == (
             "Report layout 'Firewall Report' not found. "
-            "Use list_report_layouts() to see available reports."
+            "Use fortianalyzer_list_report_layouts() to see available reports."
         )
         assert client.runs == []
 
@@ -237,10 +237,10 @@ class TestLayoutInput:
     @pytest.mark.parametrize(
         ("tool", "operation"),
         [
-            (report_tools.run_report, "run_report"),
-            (report_tools.run_and_wait_report, "run_and_wait_report"),
+            (report_tools.run_report, "fortianalyzer_run_report"),
+            (report_tools.run_and_wait_report, "fortianalyzer_run_and_wait_report"),
         ],
-        ids=["run_report", "run_and_wait_report"],
+        ids=["fortianalyzer_run_report", "fortianalyzer_run_and_wait_report"],
     )
     @pytest.mark.parametrize("layout", ["", " ", "\t\n"], ids=["empty", "space", "whitespace"])
     async def test_a_blank_layout_is_refused_before_any_request(
@@ -264,7 +264,7 @@ class TestLayoutInput:
             "error": "validation_error",
             "message": (
                 "layout is blank: pass a layout-id or a title. "
-                "Use list_report_layouts() to see available reports."
+                "Use fortianalyzer_list_report_layouts() to see available reports."
             ),
             "operation": operation,
             "retry_count": 0,
@@ -286,7 +286,7 @@ class TestLayoutInput:
             "status": "error",
             "message": (
                 f"Report layout '{layout}' not found. "
-                "Use list_report_layouts() to see available reports."
+                "Use fortianalyzer_list_report_layouts() to see available reports."
             ),
         }
         assert client.runs == []

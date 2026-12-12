@@ -24,24 +24,24 @@ class _FakeClient:
         self.vuln_detectby_seen: list[Any] = []
 
     async def get_endpoints(self, **kwargs: Any) -> Any:
-        self.calls["get_endpoints"] = kwargs
+        self.calls["fortianalyzer_get_endpoints"] = kwargs
         return self.payload
 
     async def get_endpoint_vulnerabilities(self, **kwargs: Any) -> Any:
-        self.calls["get_endpoint_vulnerabilities"] = kwargs
+        self.calls["fortianalyzer_get_endpoint_vulnerabilities"] = kwargs
         self.vuln_detectby_seen.append(kwargs.get("detectby"))
         return self.payload
 
     async def get_endusers(self, **kwargs: Any) -> Any:
-        self.calls["get_endusers"] = kwargs
+        self.calls["fortianalyzer_get_endusers"] = kwargs
         return self.payload
 
     async def get_endpoint_stats(self, **kwargs: Any) -> Any:
-        self.calls["get_endpoint_stats"] = kwargs
+        self.calls["fortianalyzer_get_endpoint_stats"] = kwargs
         return self.payload
 
     async def get_enduser_stats(self, **kwargs: Any) -> Any:
-        self.calls["get_enduser_stats"] = kwargs
+        self.calls["fortianalyzer_get_enduser_stats"] = kwargs
         return self.payload
 
     async def get_system_timezone(self) -> Any:
@@ -58,7 +58,7 @@ def _patch_client(monkeypatch: pytest.MonkeyPatch, payload: Any) -> _FakeClient:
 
 
 # --------------------------------------------------------------------- #
-# get_endpoints                                                         #
+# fortianalyzer_get_endpoints                                                         #
 # --------------------------------------------------------------------- #
 
 
@@ -71,7 +71,7 @@ class TestGetEndpoints:
         result = await ueba_tools.get_endpoints(adom="root", epids=[7], detail_level="basic")
         assert result["status"] == "success"
         assert result["data"][0]["epname"] == "host-1"
-        sent = fake.calls["get_endpoints"]
+        sent = fake.calls["fortianalyzer_get_endpoints"]
         assert sent["adom"] == "root"
         assert sent["epids"] == [7]
         assert sent["detail_level"] == "basic"
@@ -89,7 +89,7 @@ class TestGetEndpoints:
 
 
 # --------------------------------------------------------------------- #
-# get_endpoint_vulnerabilities                                          #
+# fortianalyzer_get_endpoint_vulnerabilities                                          #
 # --------------------------------------------------------------------- #
 
 
@@ -99,7 +99,7 @@ class TestGetEndpointVulnerabilities:
         result = await ueba_tools.get_endpoint_vulnerabilities(epids=[1025], detectby="FortiClient")
         assert result["status"] == "success"
         assert result["data"][0]["vulnid"] == "CVE-2024-0001"
-        sent = fake.calls["get_endpoint_vulnerabilities"]
+        sent = fake.calls["fortianalyzer_get_endpoint_vulnerabilities"]
         assert sent["epids"] == [1025]
         assert sent["detectby"] == "FortiClient"
 
@@ -124,7 +124,7 @@ class TestGetEndpointVulnerabilities:
 
 
 # --------------------------------------------------------------------- #
-# get_endusers                                                          #
+# fortianalyzer_get_endusers                                                          #
 # --------------------------------------------------------------------- #
 
 
@@ -134,7 +134,7 @@ class TestGetEndusers:
         result = await ueba_tools.get_endusers(detail_level="extended", fields=["*"])
         assert result["status"] == "success"
         assert result["data"][0]["email"] == "jdoe@example.com"
-        assert fake.calls["get_endusers"]["detail_level"] == "extended"
+        assert fake.calls["fortianalyzer_get_endusers"]["detail_level"] == "extended"
 
     async def test_rejects_invalid_detail_level(self, monkeypatch: pytest.MonkeyPatch) -> None:
         _patch_client(monkeypatch, [])
@@ -146,7 +146,7 @@ class TestGetEndusers:
 
 
 # --------------------------------------------------------------------- #
-# get_endpoint_stats                                                    #
+# fortianalyzer_get_endpoint_stats                                                    #
 # --------------------------------------------------------------------- #
 
 
@@ -161,7 +161,7 @@ class TestGetEndpointStats:
         )
         assert result["status"] == "success"
         assert result["data"][0]["total-count"] == "9"
-        sent = fake.calls["get_endpoint_stats"]
+        sent = fake.calls["fortianalyzer_get_endpoint_stats"]
         assert sent["adom"] == "root"
         assert sent["filter"] == "category=IOT"
         assert sent["time_range"] == {
@@ -173,7 +173,7 @@ class TestGetEndpointStats:
         fake = _patch_client(monkeypatch, [{"total-count": "0"}])
         result = await ueba_tools.get_endpoint_stats(adom="root")
         assert result["status"] == "success"
-        sent = fake.calls["get_endpoint_stats"]
+        sent = fake.calls["fortianalyzer_get_endpoint_stats"]
         assert set(sent["time_range"]) == {"start", "end"}
         assert sent["filter"] is None
 
@@ -186,7 +186,7 @@ class TestGetEndpointStats:
 
 
 # --------------------------------------------------------------------- #
-# get_enduser_stats                                                     #
+# fortianalyzer_get_enduser_stats                                                     #
 # --------------------------------------------------------------------- #
 
 
@@ -200,7 +200,7 @@ class TestGetEnduserStats:
         )
         assert result["status"] == "success"
         assert result["data"]["total-count"] == "2"
-        sent = fake.calls["get_enduser_stats"]
+        sent = fake.calls["fortianalyzer_get_enduser_stats"]
         assert sent["adom"] == "root"
         assert sent["stats_item"] == ["total-count"]
         assert sent["time_range"] == {
@@ -224,7 +224,7 @@ class TestGetEnduserStats:
         )
         assert result["status"] == "success"
         # The reader forwards None; the client fills the FAZ-required default.
-        assert fake.calls["get_enduser_stats"]["stats_item"] is None
+        assert fake.calls["fortianalyzer_get_enduser_stats"]["stats_item"] is None
 
 
 # --------------------------------------------------------------------- #
@@ -384,7 +384,7 @@ class TestUebaProjection:
     ) -> None:
         """No ``fields`` at all -- the no-op-catcher finding 2 asked for.
 
-        Every other ``get_endusers`` call in this file passes ``fields=["*"]``
+        Every other ``fortianalyzer_get_endusers`` call in this file passes ``fields=["*"]``
         (an identity pass-through) or never reaches a successful projection,
         so none of them would notice a regression that silently reverted the
         default path (e.g. ``"data": result`` instead of the projected

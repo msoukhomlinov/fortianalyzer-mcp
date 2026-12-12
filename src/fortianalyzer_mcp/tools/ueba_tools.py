@@ -87,7 +87,7 @@ async def get_endpoints(
         dict with endpoint records under "data"
 
     Example:
-        >>> result = await get_endpoints(detail_level="standard")
+        >>> result = await fortianalyzer_get_endpoints(detail_level="standard")
         >>> for ep in result["data"]:
         ...     print(ep.get("epname"), ep.get("epip"))
     """
@@ -119,7 +119,7 @@ async def get_endpoints(
         return error_response(
             error="validation_error",
             message=e,
-            operation="get_endpoints",
+            operation="fortianalyzer_get_endpoints",
             adom=adom,
         )
     except Exception as e:
@@ -151,7 +151,7 @@ async def get_endpoint_vulnerabilities(
         dict with vulnerability records under "data"
 
     Example:
-        >>> result = await get_endpoint_vulnerabilities(epids=[1025])
+        >>> result = await fortianalyzer_get_endpoint_vulnerabilities(epids=[1025])
         >>> print(len(result["data"]))
     """
     try:
@@ -216,7 +216,7 @@ async def get_endusers(
         dict with end-user records under "data"
 
     Example:
-        >>> result = await get_endusers(detail_level="extended")
+        >>> result = await fortianalyzer_get_endusers(detail_level="extended")
         >>> for user in result["data"]:
         ...     print(user.get("euname"), user.get("email"))
     """
@@ -245,7 +245,7 @@ async def get_endusers(
         return error_response(
             error="validation_error",
             message=e,
-            operation="get_endusers",
+            operation="fortianalyzer_get_endusers",
             adom=adom,
         )
     except Exception as e:
@@ -277,7 +277,7 @@ async def get_endpoint_stats(
         dict with the aggregate stat record(s) under "data"
 
     Example:
-        >>> result = await get_endpoint_stats(time_range="7-day")
+        >>> result = await fortianalyzer_get_endpoint_stats(time_range="7-day")
         >>> print(result["data"][0]["total-count"])
     """
     try:
@@ -319,7 +319,7 @@ async def get_enduser_stats(
         dict with the aggregate stat counts under "data"
 
     Example:
-        >>> result = await get_enduser_stats(time_range="7-day")
+        >>> result = await fortianalyzer_get_enduser_stats(time_range="7-day")
         >>> print(result["data"]["total-count"])
     """
     try:

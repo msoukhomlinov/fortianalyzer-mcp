@@ -74,7 +74,7 @@ async def get_system_status() -> dict[str, Any]:
             - message: Error message if failed
 
     Example:
-        >>> result = await get_system_status()
+        >>> result = await fortianalyzer_get_system_status()
         >>> print(f"Version: {result['data']['Version']}")
         >>> print(f"Hostname: {result['data']['Hostname']}")
     """
@@ -107,7 +107,7 @@ async def get_ha_status() -> dict[str, Any]:
             - message: Error message if failed
 
     Example:
-        >>> result = await get_ha_status()
+        >>> result = await fortianalyzer_get_ha_status()
         >>> print(f"HA Mode: {result['data']['mode']}")
     """
     try:
@@ -160,7 +160,7 @@ async def list_adoms(
             - message: Error message if failed
 
     Example:
-        >>> result = await list_adoms()
+        >>> result = await fortianalyzer_list_adoms()
         >>> for adom in result["adoms"]:
         ...     print(f"{adom['name']}: {adom.get('desc', 'No description')}")
     """
@@ -195,7 +195,7 @@ async def get_adom(
             - message: Error message if failed
 
     Example:
-        >>> result = await get_adom("root")
+        >>> result = await fortianalyzer_get_adom("root")
         >>> print(f"State: {result['adom']['state']}")
         >>> print(f"Mode: {result['adom'].get('mode', 'N/A')}")
     """
@@ -249,7 +249,7 @@ async def list_devices(
             - message: Error message if failed
 
     Example:
-        >>> result = await list_devices("root")
+        >>> result = await fortianalyzer_list_devices("root")
         >>> for device in result["devices"]:
         ...     print(f"{device['name']}: {device.get('ip', 'N/A')}")
     """
@@ -289,7 +289,7 @@ async def get_device(
             - message: Error message if failed
 
     Example:
-        >>> result = await get_device("FGT-HQ", "root")
+        >>> result = await fortianalyzer_get_device("FGT-HQ", "root")
         >>> print(f"Version: {result['device']['os_ver']}")
         >>> print(f"Platform: {result['device']['platform_str']}")
     """
@@ -354,12 +354,12 @@ async def list_tasks(
 
     Example:
         >>> # Get all tasks
-        >>> result = await list_tasks()
+        >>> result = await fortianalyzer_list_tasks()
         >>> for task in result["tasks"]:
         ...     print(f"Task {task['id']}: {task.get('state', 'unknown')}")
 
         >>> # Get only running tasks
-        >>> result = await list_tasks(filter_state="running")
+        >>> result = await fortianalyzer_list_tasks(filter_state="running")
     """
     try:
         client = _get_client()
@@ -378,7 +378,7 @@ async def list_tasks(
                 return error_response(
                     error="validation_error",
                     message=f"Invalid filter_state '{filter_state}'. Must be one of: {valid}",
-                    operation="list_tasks",
+                    operation="fortianalyzer_list_tasks",
                 )
             conditions.append(FilterCondition(field="state", op="eq", value=state_code))
         if filters:
@@ -396,10 +396,14 @@ async def list_tasks(
             "filter_applied": filter_list,
         }
     except ValidationError as e:
-        return error_response(error="validation_error", message=e, operation="list_tasks")
+        return error_response(
+            error="validation_error", message=e, operation="fortianalyzer_list_tasks"
+        )
     except Exception as e:
         logger.error(f"Failed to list tasks: {e}")
-        return error_response(error="faz_operation_failed", message=e, operation="list_tasks")
+        return error_response(
+            error="faz_operation_failed", message=e, operation="fortianalyzer_list_tasks"
+        )
 
 
 @mcp.tool(annotations=READ_ONLY)
@@ -421,7 +425,7 @@ async def get_task(
             - message: Error message if failed
 
     Example:
-        >>> result = await get_task(12345)
+        >>> result = await fortianalyzer_get_task(12345)
         >>> print(f"State: {result['task']['state']}")
         >>> print(f"Progress: {result['task'].get('percent', 0)}%")
     """
@@ -469,7 +473,7 @@ async def wait_for_task(
 
     Example:
         >>> # Wait for report generation
-        >>> result = await wait_for_task(12345, timeout=600)
+        >>> result = await fortianalyzer_wait_for_task(12345, timeout=600)
         >>> if result['completed']:
         ...     print("Task finished!")
     """
@@ -541,7 +545,7 @@ async def get_api_ratelimit() -> dict[str, Any]:
             - message: Error message if failed
 
     Example:
-        >>> result = await get_api_ratelimit()
+        >>> result = await fortianalyzer_get_api_ratelimit()
         >>> print(f"Read limit: {result['data']['read-limit']} req/s")
         >>> print(f"Write limit: {result['data']['write-limit']} req/s")
     """
@@ -579,12 +583,12 @@ async def update_api_ratelimit(
 
     Example:
         >>> # Set stricter rate limits
-        >>> result = await update_api_ratelimit(read_limit=500, write_limit=50)
+        >>> result = await fortianalyzer_update_api_ratelimit(read_limit=500, write_limit=50)
         >>> if result['status'] == 'success':
         ...     print("Rate limits updated successfully")
 
         >>> # Only update read limit
-        >>> result = await update_api_ratelimit(read_limit=2000)
+        >>> result = await fortianalyzer_update_api_ratelimit(read_limit=2000)
     """
     try:
         if read_limit is None and write_limit is None:

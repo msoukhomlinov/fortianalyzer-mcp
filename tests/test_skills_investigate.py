@@ -3,7 +3,7 @@
 Same conventions as ``test_skills_threat_intel.py``: handlers are tested
 by patching the underlying tool functions at their defining modules with
 ``autospec=True`` (the composed handlers import them lazily per call),
-and the dispatcher path is exercised end-to-end through ``faz_skill``.
+and the dispatcher path is exercised end-to-end through ``fortianalyzer_skill``.
 ``investigate`` is pure composition, so the mocks are the union of the
 composed skills' readers; attachment lookups are left unpatched where the
 linkage-key fallback keeps the fixture small (the composed skills' own

@@ -147,7 +147,7 @@ def build_warnings(
         warnings.append(
             f"This page filled, so FortiAnalyzer may have stopped the search before the "
             f"end of the window: total ({total}) is a lower bound. Use "
-            "query_logs(count_only=True) for the window's count."
+            "fortianalyzer_query_logs(count_only=True) for the window's count."
         )
     unknown_tz = unknown_timezone_warning(timezone)
     if unknown_tz is not None:
@@ -159,13 +159,13 @@ def build_warnings(
         and total >= max(10 * limit, _HIGH_VOLUME_FLOOR)
     ):
         # Names the tool call explicitly rather than "this query's own
-        # group_by/sample_by": fetch_more_logs emits this same warning and has
+        # group_by/sample_by": fortianalyzer_fetch_more_logs emits this same warning and has
         # neither parameter, so the shorthand pointed its readers at nothing.
         at_least = "at least " if total_is_lower_bound else ""
         warnings.append(
             f"Large result set ({at_least}{total} matches); only this page is returned. Aggregate "
-            "instead of paging rows: query_logs(group_by=...) or "
-            "query_logs(sample_by=[...]), or analyze_policy_traffic for a per-policy "
+            "instead of paging rows: fortianalyzer_query_logs(group_by=...) or "
+            "fortianalyzer_query_logs(sample_by=[...]), or fortianalyzer_analyze_policy_traffic for a per-policy "
             "volume question. Otherwise narrow the time window."
         )
     return warnings

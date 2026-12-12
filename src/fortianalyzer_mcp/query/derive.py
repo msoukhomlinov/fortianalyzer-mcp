@@ -2,7 +2,7 @@
 
 Two of the aggregations this repo performs are over values that no log field
 holds. They were computed inline inside ``get_policy_port_analysis``, and when
-that tool folded into ``analyze_policy_traffic`` the domain knowledge would
+that tool folded into ``fortianalyzer_analyze_policy_traffic`` the domain knowledge would
 have gone with it. As dimensions they survive the merge and become available
 to every caller rather than to one tool.
 

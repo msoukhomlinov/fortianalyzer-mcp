@@ -1753,7 +1753,7 @@ class TestUrlFullMasking:
 class TestNonLogviewVocabulary:
     """Keys that no logview schema has, but a real tool response carries.
 
-    The allowlist was built from ``get_log_fields``, so ``email``, ``domain``
+    The allowlist was built from ``fortianalyzer_get_log_fields``, so ``email``, ``domain``
     and ``message`` were dropped as names that mask nothing. The UEBA, SOAR
     and FortiView readers answer under exactly those names, and each of
     these records is the shape its reader returns.
@@ -2074,7 +2074,7 @@ class TestDeviceListAndSourceLink:
         rather than followed, the same shape as ``devs`` (#79) and
         ``dev_name`` (#83), and made routine by this branch's curated
         ``_DEVICE_PROJECTION`` putting ``name`` in every default
-        ``search_devices`` row (#109 review).
+        ``fortianalyzer_search_devices`` row (#109 review).
 
         It cannot be typed key-name-globally: ``name`` is also the ADOM key,
         the report-layout key and the device-group key, and a blanket entry
@@ -2596,7 +2596,7 @@ class TestProjectionEchoIsNotAnOracle:
     def test_nested_params_fields_are_skipped_too(
         self, masker: OutputMasker, unmasker: ArgUnmasker
     ) -> None:
-        """faz_skill nests every tool argument under ``params``."""
+        """fortianalyzer_skill nests every tool argument under ``params``."""
         token = masker.mask_result({"hostname": SRC_NAME})["hostname"]
 
         resolved = unmasker.unmask_args({"skill": "log_search", "params": {"fields": [token]}})
@@ -2707,7 +2707,7 @@ class TestAggregationArgEchoIsNotAnOracle:
     def test_nested_params_aggregation_args_are_skipped_too(
         self, masker: OutputMasker, unmasker: ArgUnmasker
     ) -> None:
-        """faz_skill nests every tool argument under ``params``."""
+        """fortianalyzer_skill nests every tool argument under ``params``."""
         token = masker.mask_result({"hostname": SRC_NAME})["hostname"]
 
         resolved = unmasker.unmask_args(
@@ -2771,7 +2771,7 @@ class TestAggregationArgEchoIsNotAnOracle:
 
 
 class TestBreakdownsComposite:
-    """``analyze_policy_traffic`` and ``query_logs(sample_by=...)`` both
+    """``fortianalyzer_analyze_policy_traffic`` and ``fortianalyzer_query_logs(sample_by=...)`` both
     return ``{dimension: [{"value": ..., "hits": N}, ...]}``, and the raw
     value survived masking whole (#98): pass 1 only masks a bare ``"value"``
     key when a sibling ``"type"`` key exists (SOAR's ``_mask_indicator_pair``),
@@ -2812,7 +2812,7 @@ class TestBreakdownsComposite:
     def test_analyze_policy_traffic_shape_masks_sensitive_dimensions(
         self, masker: OutputMasker
     ) -> None:
-        """``analyze_policy_traffic``'s per-policy ``results[].breakdowns``."""
+        """``fortianalyzer_analyze_policy_traffic``'s per-policy ``results[].breakdowns``."""
         payload = {
             "status": "success",
             "results": [
@@ -2843,7 +2843,7 @@ class TestBreakdownsComposite:
         assert breakdowns["app"] == [{"value": "HTTPS", "hits": 10}]
 
     def test_query_logs_sample_by_shape_masks_the_same_way(self, masker: OutputMasker) -> None:
-        """``query_logs(sample_by=...)`` returns the identical shape (Task 4)."""
+        """``fortianalyzer_query_logs(sample_by=...)`` returns the identical shape (Task 4)."""
         payload = {
             "status": "success",
             "sample_by": ["srcip", "app"],
@@ -3028,7 +3028,7 @@ class TestBreakdownsTextDimensions:
 
     ``sample_by`` is not validated against a vocabulary -- deliberately, since
     a caller may break down on any field the rows carry -- so
-    ``query_logs(logtype="event", sample_by=["msg"])`` is an ordinary call,
+    ``fortianalyzer_query_logs(logtype="event", sample_by=["msg"])`` is an ordinary call,
     not a contrived one.
 
     The invariant asserted here is parity: a bucket value gets exactly what
@@ -3132,7 +3132,7 @@ class TestBreakdownsTextDimensions:
 
 
 class TestGroupByGroupsRowsAlreadyCovered:
-    """Third leak surface, checked per the review: ``query_logs(group_by=...)``
+    """Third leak surface, checked per the review: ``fortianalyzer_query_logs(group_by=...)``
     returns ``groups: [<native FortiView row>, ...]``. Unlike ``breakdowns``,
     these rows carry the view's OWN field names (``srcip``, ``srcip_hostname``,
     ``threat``/``obf_url``, ``fortigate``) directly as dict keys -- the same
@@ -3425,7 +3425,7 @@ class TestCompositeContainerShapesKeepKeyContext:
     # ---- grpby: the ALREADY-PARSED dict form, not a JSON-string blob ----
     #
     # Distinct from the map-of-blob-string tests above: here the dict IS
-    # the parsed payload (as fetch_fortiview hands it back for some FAZ
+    # the parsed payload (as fortianalyzer_fetch_fortiview hands it back for some FAZ
     # builds), not a wrapper whose values are still JSON strings. Measured
     # live: {"grpby": [{"dstendpoint": "<hostname>"}]} leaked the hostname
     # verbatim while the JSON-STRING form of the identical payload masked
@@ -3695,7 +3695,7 @@ class TestSecondTierAuditKeys:
     FAZ_MASK_DEVICE_IDENTITY off and estate identity is clear by design in
     that configuration:
 
-      - ``name`` on ``list_devices`` masks correctly with the flag on when
+      - ``name`` on ``fortianalyzer_list_devices`` masks correctly with the flag on when
         the record carries a device-proving sibling (``sn``,
         ``platform_str``). The bare ``{"name": ...}`` form is not a device
         object and must stay clear, which is what the sibling machinery
@@ -3731,7 +3731,7 @@ class TestSecondTierAuditKeys:
 
     def test_a_scalar_source_is_not_burned(self, masker: OutputMasker) -> None:
         """Deliberate divergence from target, which burns every non-list
-        shape. ``get_endpoints`` at detail_level="standard" emits a bare
+        shape. ``fortianalyzer_get_endpoints`` at detail_level="standard" emits a bare
         ``source`` (measured during the #80 sweep), so a blanket burn would
         destroy an ordinary enum on every endpoint read. target can burn
         because the name is specific to the alert surface; source cannot,
@@ -3752,7 +3752,7 @@ class TestSecondTierAuditKeys:
     # ---- Serial Number: the system-status vocabulary ----
 
     def test_serial_number_follows_the_flag_like_sn(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """get_system_status spells its keys Title Case With Spaces.
+        """fortianalyzer_get_system_status spells its keys Title Case With Spaces.
         Hostname matched despite the capital H because matching lowercases,
         but "Serial Number" differs from sn by more than case. It is estate
         identity, so it follows FAZ_MASK_DEVICE_IDENTITY exactly as sn
@@ -3941,7 +3941,7 @@ class TestPercentEncodedFreeText:
 class TestSourceListOfStringsIsNotBurned:
     """``source`` has two live shapes, and only one of them is target's.
 
-    Measured on a live FortiAnalyzer, ``get_endpoints(detail_level=
+    Measured on a live FortiAnalyzer, ``fortianalyzer_get_endpoints(detail_level=
     "standard", fields=["*"])``: 394 records, 152 carry ``source``, and
     every one of the 152 is an **array of strings**. Zero dicts, zero
     scalars. The 16 distinct values all contain a space, none contains a
@@ -4007,7 +4007,7 @@ class TestDevidCarriesASerial:
         report_tools.py:416     serials -> devid, names -> devname
 
     So the same serial arrives under ``sn`` and under ``devid`` on one
-    ``list_devices`` row, and before this the two produced different
+    ``fortianalyzer_list_devices`` row, and before this the two produced different
     tokens and only one of them round-tripped. Measured on ``89a3689``
     with the flag on:
 
@@ -4074,7 +4074,7 @@ class TestDevidCarriesASerial:
 # --------------------------------------------------------------------------- #
 
 #: Every dimension name below was read out of the live handler catalogue
-#: (``get_alert_handlers(handler_type="both")``), not invented here: 55
+#: (``fortianalyzer_get_alert_handlers(handler_type="both")``), not invented here: 55
 #: distinct names appear across the shipped rules, and these are the ones
 #: carrying an identifier that the flat allowlist did not type.
 #:

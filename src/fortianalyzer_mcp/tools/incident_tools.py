@@ -98,7 +98,7 @@ async def get_incidents(
         dict with incidents data
 
     Example:
-        >>> result = await get_incidents(time_range="24-hour", limit=50)
+        >>> result = await fortianalyzer_get_incidents(time_range="24-hour", limit=50)
         >>> print(f"Found {result.get('count', 0)} incidents")
     """
     try:
@@ -138,7 +138,7 @@ async def get_incidents(
         return error_response(
             error="validation_error",
             message=e,
-            operation="get_incidents",
+            operation="fortianalyzer_get_incidents",
             adom=adom,
         )
     except Exception as e:
@@ -163,7 +163,7 @@ async def get_incident(
         dict with incident details
 
     Example:
-        >>> result = await get_incident("INC-001")
+        >>> result = await fortianalyzer_get_incident("INC-001")
         >>> print(f"Incident: {result['data']['name']}")
     """
     try:
@@ -198,7 +198,7 @@ async def get_incident_count(
     """Get count of incidents matching criteria.
 
     The time window is applied even though FortiAnalyzer does not document
-    it on this endpoint — see ``get_incidents`` for the measurement.
+    it on this endpoint — see ``fortianalyzer_get_incidents`` for the measurement.
 
     Args:
         adom: ADOM name (default: from config DEFAULT_ADOM)
@@ -209,7 +209,7 @@ async def get_incident_count(
         dict with incident count
 
     Example:
-        >>> result = await get_incident_count(time_range="24-hour")
+        >>> result = await fortianalyzer_get_incident_count(time_range="24-hour")
         >>> print(f"Total incidents: {result['data']['count']}")
     """
     try:
@@ -278,7 +278,7 @@ async def create_incident(
         new incident id at the top level of "data" (as "incid").
 
     Example:
-        >>> result = await create_incident(
+        >>> result = await fortianalyzer_create_incident(
         ...     endpoint="192.0.2.10",
         ...     category="1",
         ...     severity="high",
@@ -372,7 +372,7 @@ async def update_incident(
         dict with update result
 
     Example:
-        >>> result = await update_incident(
+        >>> result = await fortianalyzer_update_incident(
         ...     incident_id="INC-001",
         ...     status="analysis",
         ...     last_user="analyst1"
@@ -395,7 +395,7 @@ async def update_incident(
                     f"incident. Must be one of: {valid}",
                 }
         if status is not None:
-            # Sent as checked, the way create_incident sends it (#187).
+            # Sent as checked, the way fortianalyzer_create_incident sends it (#187).
             status = status.strip().lower()
             if status not in _VALID_INCIDENT_STATUSES:
                 valid = ", ".join(sorted(_VALID_INCIDENT_STATUSES))
@@ -454,7 +454,7 @@ async def get_incident_stats(
         dict with incident statistics
 
     Example:
-        >>> result = await get_incident_stats(time_range="7-day")
+        >>> result = await fortianalyzer_get_incident_stats(time_range="7-day")
         >>> print(f"High severity: {result['data']['severity']['high']}")
     """
     try:

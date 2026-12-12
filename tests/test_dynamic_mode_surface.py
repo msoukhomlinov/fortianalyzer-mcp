@@ -1,6 +1,6 @@
 """Dynamic mode lists its discovery tools only, also after a call (#204, item 19).
 
-``execute_advanced_tool`` imports the tool modules to find the function it
+``fortianalyzer_execute_advanced_tool`` imports the tool modules to find the function it
 runs. Importing them registers every tool on the server, so after one call,
 even with an unknown tool name, ``list_tools`` listed all of them, write
 tools included. The mode is fixed when the server module is imported, so the
@@ -17,12 +17,13 @@ import pytest
 from mcp.server.mcpserver import MCPServer
 
 import fortianalyzer_mcp.server as server
+from fortianalyzer_mcp.naming import install_prefix
 
 DISCOVERY = [
-    "execute_advanced_tool",
-    "faz_guide",
-    "find_fortianalyzer_tool",
-    "list_fortianalyzer_categories",
+    "fortianalyzer_execute_advanced_tool",
+    "fortianalyzer_find_tool",
+    "fortianalyzer_guide",
+    "fortianalyzer_list_categories",
 ]
 #: The throwaway key tests/test_dynamic_mode_filters.py uses.
 MASKING_KEY = "2DE79D232DF5585D68CE47882AE256D6"
@@ -45,15 +46,15 @@ async def listed():
 
 async def main():
     seen = {"at start": await listed()}
-    await server.mcp.call_tool("execute_advanced_tool", {"tool_name": "no_such_tool"})
+    await server.mcp.call_tool("fortianalyzer_execute_advanced_tool", {"tool_name": "no_such_tool"})
     seen["after an unknown name"] = await listed()
     server.faz_client = Client()
     answers = []
     for key in ("after a tool ran", "after it ran again"):
         answer = await server.mcp.call_tool(
-            "execute_advanced_tool",
+            "fortianalyzer_execute_advanced_tool",
             {
-                "tool_name": "get_alerts",
+                "tool_name": "fortianalyzer_get_alerts",
                 "parameters": {"time_range": "2024-01-01 00:00:00|2024-01-02 00:00:00"},
             },
         )
@@ -111,8 +112,9 @@ async def test_a_private_server_leaves_the_shared_one_alone() -> None:
     and the dispatch of a server made for a test removes none of their tools."""
     before = sorted(tool.name for tool in await server.mcp.list_tools())
     private = MCPServer("dynamic-surface-test")
+    install_prefix(private)
     server.register_dynamic_tools(private)
     tools = {tool.name: tool for tool in private._tool_manager.list_tools()}
-    await tools["execute_advanced_tool"].fn(tool_name="no_such_tool")
+    await tools["fortianalyzer_execute_advanced_tool"].fn(tool_name="no_such_tool")
     assert sorted(tool.name for tool in await server.mcp.list_tools()) == before
     assert len(before) > len(DISCOVERY)

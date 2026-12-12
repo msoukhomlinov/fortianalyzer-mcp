@@ -24,6 +24,7 @@ from collections.abc import Awaitable, Coroutine
 from datetime import datetime
 from typing import Any, Literal
 
+from fortianalyzer_mcp.naming import public_name
 from fortianalyzer_mcp.query.groups import VIEW_SORT_DEFAULTS
 from fortianalyzer_mcp.skills.models import (
     AlertEvidence,
@@ -99,7 +100,7 @@ _SEVERITY_TO_PRIORITY = {
 # to keep FAZ comfortable, not to protect the slot pool.
 _ATTACH_CONCURRENCY = 5
 
-# Window for the filter-first triage subject lookup. get_alerts filtering
+# Window for the filter-first triage subject lookup. fortianalyzer_get_alerts filtering
 # on alertid is live-verified on 7.6.7 and 8.0.0 over a 30-day window
 # (exact match; a missing id returns a clean empty success).
 _SUBJECT_LOOKUP_WINDOW = "30-day"
@@ -147,7 +148,7 @@ async def _call(tool_fn: Any, **kwargs: Any) -> tuple[dict[str, Any] | None, str
     never propagated — the caller decides whether the miss is fatal
     (subject) or a degradation warning (context).
     """
-    name = getattr(tool_fn, "__name__", str(tool_fn))
+    name = public_name(getattr(tool_fn, "__name__", str(tool_fn)))
     try:
         result = await tool_fn(**kwargs)
     except Exception as exc:
@@ -496,7 +497,7 @@ async def run_log_search(params: LogSearchParams) -> LogSearchResult:
     """Filter-based log search returning verbatim rows.
 
     Exactly one logview search; concurrency is bounded by the global
-    logsearch semaphore inside ``query_logs``.
+    logsearch semaphore inside ``fortianalyzer_query_logs``.
     """
     from fortianalyzer_mcp.tools.log_tools import query_logs
 
@@ -591,7 +592,7 @@ async def run_triage(params: TriageParams) -> TriageResult:
         subject_id = params.alert_id.strip()
 
         # Subject = the full alert row (it carries severity/status/ack).
-        # Filter-first: get_alerts filtering on alertid over a wide window
+        # Filter-first: fortianalyzer_get_alerts filtering on alertid over a wide window
         # is live-verified on both supported versions and avoids the
         # degraded no-severity path for alerts older than the context
         # window. The window scan stays as the fallback. extra-details is
@@ -1677,7 +1678,7 @@ async def run_identity_profile(params: IdentityProfileParams) -> IdentityProfile
     the endpoint association scan and the activity search are context and
     degrade to warnings / a gap marker. When ``include_activity`` is true
     this skill consumes exactly one logview search slot (bounded by the
-    global logsearch semaphore inside ``query_logs``); the UEBA reads are
+    global logsearch semaphore inside ``fortianalyzer_query_logs``); the UEBA reads are
     plain GETs.
     """
     from fortianalyzer_mcp.tools.log_tools import query_logs
@@ -1985,7 +1986,7 @@ async def run_network_context(params: NetworkContextParams) -> NetworkContextRes
     if params.include_geo:
         attempted.append("top_countries")
         # fields=["*"]: FortiView rows pass through verbatim here, and it also
-        # keeps get_fortiview_data's uncurated-vocabulary warning (which names
+        # keeps fortianalyzer_get_fortiview_data's uncurated-vocabulary warning (which names
         # a `fields` parameter this skill's caller does not have) out of the
         # skill's warnings list.
         coros.append(_call(get_fortiview_data, view_name=_GEO_VIEW, fields=["*"], **common))
@@ -2753,7 +2754,7 @@ async def _hunt_behavior(
     entity_id = int(ref)
 
     if kind == "epid":
-        # No time_range: get_endpoints' window filters by *first-seen*, which
+        # No time_range: fortianalyzer_get_endpoints' window filters by *first-seen*, which
         # would shrink the estate to hosts first-seen in the window and can
         # drop the target itself. The percentile denominator must be the full
         # current inventory (live-verified: a 7-day first-seen filter excluded
@@ -3184,13 +3185,13 @@ async def _hunt_estate(
 ) -> EstateContext | FeatureGap:
     """Estate-scale denominators for the window — context, never a baseline.
 
-    Composes the Layer-1 ``get_endpoint_stats`` / ``get_enduser_stats``
+    Composes the Layer-1 ``fortianalyzer_get_endpoint_stats`` / ``fortianalyzer_get_enduser_stats``
     readers (ADOM-wide count snapshots) when they are available. Those
     readers ship on a separate additive branch; when they are not present
     (``ImportError``/``AttributeError``) the section degrades to a
     ``FeatureGap`` rather than failing — the estate context is optional and
     the percentile denominator (``ranked_endpoint_total``) comes from the
-    behaviour half's own ``get_endpoints`` read regardless.
+    behaviour half's own ``fortianalyzer_get_endpoints`` read regardless.
     """
     try:
         from fortianalyzer_mcp.tools.ueba_tools import (
@@ -3281,7 +3282,7 @@ async def run_hunt(params: HuntParams) -> HuntResult:
     - **Behaviour (entity = epid:N / euid:N):** the entity's FAZ-provided
       behavioural signals, anomaly-scored **by percentile, not a fixed
       threshold** — for an endpoint, its ``risk_score`` ranked within the
-      estate's current risk distribution (``get_endpoints``), its
+      estate's current risk distribution (``fortianalyzer_get_endpoints``), its
       per-severity ``vuln-stats``, and its behavioural alert-handler / IOC
       detections in the window; for an end-user (no ``risk_score``), its
       ``importance`` + those detections. The verdict fires on percentile OR

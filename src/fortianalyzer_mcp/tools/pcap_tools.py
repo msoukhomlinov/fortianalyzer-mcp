@@ -73,7 +73,7 @@ def _unused_path(directory: Path, filename: str) -> Path:
     """``directory / filename``, numbered ``<stem>_1<suffix>``, ``_2`` ... when taken.
 
     A capture name carries a timestamp to the second, so two captures saved
-    in one second can get the same name. save_report numbers its files the
+    in one second can get the same name. fortianalyzer_save_report numbers its files the
     same way.
     """
     candidate = directory / filename
@@ -237,7 +237,7 @@ async def search_ips_logs(
     used to download associated PCAP files.
 
     This is the right entry point for IPS work -- it filters on CVE and PCAP
-    availability, which query_logs(logtype="attack", filters=[...]) cannot.
+    availability, which fortianalyzer_query_logs(logtype="attack", filters=[...]) cannot.
     Note the returned `tid` is NOT a pagination handle (see Returns); raise
     `limit` instead of trying to page, and pass has_pcap=True when the goal
     is a PCAP download.
@@ -300,20 +300,20 @@ async def search_ips_logs(
 
     Example:
         >>> # Find critical and high severity attacks
-        >>> result = await search_ips_logs(
+        >>> result = await fortianalyzer_search_ips_logs(
         ...     severity=["critical", "high"],
         ...     time_range="7-day"
         ... )
 
         >>> # Find attacks with PCAP available from specific source
-        >>> result = await search_ips_logs(
+        >>> result = await fortianalyzer_search_ips_logs(
         ...     srcip="192.168.1.100",
         ...     has_pcap=True,
         ...     time_range="24-hour"
         ... )
 
         >>> # Find specific CVE attacks
-        >>> result = await search_ips_logs(
+        >>> result = await fortianalyzer_search_ips_logs(
         ...     cve="CVE-2025-2945",
         ...     action=["blocked", "dropped"]
         ... )
@@ -405,7 +405,7 @@ async def search_ips_logs(
             response["warning"] = (
                 f"This page filled, so FortiAnalyzer may have stopped the search before "
                 f"the end of the window: total ({total}) is a lower bound. Use "
-                "query_logs(logtype='attack', count_only=True) for the window's count."
+                "fortianalyzer_query_logs(logtype='attack', count_only=True) for the window's count."
             )
         return response
 
@@ -457,7 +457,7 @@ async def get_pcap_by_session(
               device is enough for them.
 
     Example:
-        >>> result = await get_pcap_by_session(
+        >>> result = await fortianalyzer_get_pcap_by_session(
         ...     session_id=906654,
         ...     time_range="7-day"
         ... )
@@ -695,7 +695,7 @@ async def download_pcap_by_url(
     """Download PCAP file using a pcapurl from search results.
 
     Use this when you already have the pcapurl from a previous
-    search_ips_logs call.
+    fortianalyzer_search_ips_logs call.
 
     Args:
         pcapurl: The pcapurl value from an IPS log entry
@@ -711,10 +711,10 @@ async def download_pcap_by_url(
 
     Example:
         >>> # First search for logs
-        >>> logs = await search_ips_logs(severity=["critical"], has_pcap=True)
+        >>> logs = await fortianalyzer_search_ips_logs(severity=["critical"], has_pcap=True)
         >>> # Then download PCAP for first result
         >>> if logs["logs"][0].get("pcapurl"):
-        ...     result = await download_pcap_by_url(
+        ...     result = await fortianalyzer_download_pcap_by_url(
         ...         pcapurl=logs["logs"][0]["pcapurl"],
         ...         filename_prefix=str(logs["logs"][0]["sessionid"])
         ...     )
@@ -837,7 +837,7 @@ async def search_and_download_pcaps(
 ) -> dict[str, Any]:
     """Search for IPS events and download all matching PCAPs.
 
-    Convenience function that combines search_ips_logs and PCAP download
+    Convenience function that combines fortianalyzer_search_ips_logs and PCAP download
     into a single operation. Useful for bulk forensic collection.
 
     Args:
@@ -871,7 +871,7 @@ async def search_and_download_pcaps(
 
     Example:
         >>> # Download all critical attack PCAPs from last 7 days
-        >>> result = await search_and_download_pcaps(
+        >>> result = await fortianalyzer_search_and_download_pcaps(
         ...     severity=["critical"],
         ...     time_range="7-day",
         ...     max_downloads=20
@@ -879,7 +879,7 @@ async def search_and_download_pcaps(
         >>> print(f"Downloaded {result['downloaded']} PCAPs")
 
         >>> # Download PCAPs for attacks from specific IP
-        >>> result = await search_and_download_pcaps(
+        >>> result = await fortianalyzer_search_and_download_pcaps(
         ...     srcip="192.168.1.100",
         ...     time_range="24-hour"
         ... )
@@ -1100,7 +1100,7 @@ async def list_available_pcaps(
             - status: "success" or "error"
             - count: Number of events with PCAP
             - events: List of event summaries with:
-                - session_id: Use for get_pcap_by_session
+                - session_id: Use for fortianalyzer_get_pcap_by_session
                 - attack: Attack name
                 - severity: Severity level
                 - action: Action taken
@@ -1110,7 +1110,7 @@ async def list_available_pcaps(
 
     Example:
         >>> # List critical attacks with PCAP available
-        >>> result = await list_available_pcaps(
+        >>> result = await fortianalyzer_list_available_pcaps(
         ...     severity=["critical"],
         ...     time_range="7-day"
         ... )
@@ -1120,7 +1120,7 @@ async def list_available_pcaps(
     try:
         adom = validate_adom(adom or get_default_adom())
 
-        # Use search_ips_logs with has_pcap=True
+        # Use fortianalyzer_search_ips_logs with has_pcap=True
         search_result: dict[str, Any] = await search_ips_logs(
             adom=adom,
             severity=severity,

@@ -3,12 +3,12 @@
 Full mode gets dict-to-model coercion for free: MCPServer validates a caller's
 JSON into ``FilterCondition`` models before a tool body runs, which is the
 assumption ``TestCompilerRequiresModelsNotDicts`` pins. Dynamic mode's
-``execute_advanced_tool`` bypasses that layer -- it invokes the raw tool
+``fortianalyzer_execute_advanced_tool`` bypasses that layer -- it invokes the raw tool
 function directly -- so ``filters`` arrived as raw dicts, the compilers'
 attribute access raised ``AttributeError``, and the tools' broad handlers
 buried it in a generic ``faz_operation_failed``. Structured filters were
-silently unusable on the whole dynamic surface (``query_logs``,
-``search_devices``, ``list_tasks``); found in review of #94.
+silently unusable on the whole dynamic surface (``fortianalyzer_query_logs``,
+``fortianalyzer_search_devices``, ``fortianalyzer_list_tasks``); found in review of #94.
 
 The dispatch path therefore has to perform the validation MCPServer would
 have: dicts become models before the tool runs, and a malformed condition
@@ -16,7 +16,7 @@ is rejected with the standard ``validation_error`` envelope instead of
 reaching a compiler.
 
 This applies to every ``list[SomeModel]`` tool parameter, not just
-``filters`` -- ``acknowledge_ioc_events``'s ``events`` is the second one, and
+``filters`` -- ``fortianalyzer_acknowledge_ioc_events``'s ``events`` is the second one, and
 is covered further down. Registering a new one means adding it to
 ``server._structured_params``, which gives it the per-entry error message.
 
@@ -33,6 +33,7 @@ import pytest
 from mcp.server.mcpserver import MCPServer
 
 from fortianalyzer_mcp.masking.wrapper import install_masking
+from fortianalyzer_mcp.naming import install_prefix
 from fortianalyzer_mcp.query.filters import FilterCondition
 from fortianalyzer_mcp.server import register_dynamic_tools
 from fortianalyzer_mcp.tool_annotations import READ_ONLY
@@ -51,13 +52,14 @@ def execute_advanced_tool() -> Any:
     test environment.
     """
     server = MCPServer("dynamic-filters-test")
+    install_prefix(server)
     register_dynamic_tools(server)
     tools = {tool.name: tool for tool in server._tool_manager.list_tools()}
-    return tools["execute_advanced_tool"].fn
+    return tools["fortianalyzer_execute_advanced_tool"].fn
 
 
 class FakeDeviceClient:
-    """Captures the array-dialect filter search_devices hands to the client."""
+    """Captures the array-dialect filter fortianalyzer_search_devices hands to the client."""
 
     def __init__(self) -> None:
         self.captured: list[list[Any]] | None = None
@@ -88,7 +90,7 @@ class TestDictFiltersAreCoerced:
         self, execute_advanced_tool: Any, fake_client: FakeDeviceClient
     ) -> None:
         result = await execute_advanced_tool(
-            tool_name="search_devices",
+            tool_name="fortianalyzer_search_devices",
             parameters={"filters": [{"field": "platform", "op": "contains", "value": "VM"}]},
         )
 
@@ -99,7 +101,7 @@ class TestDictFiltersAreCoerced:
         self, execute_advanced_tool: Any, fake_client: FakeDeviceClient
     ) -> None:
         await execute_advanced_tool(
-            tool_name="search_devices",
+            tool_name="fortianalyzer_search_devices",
             parameters={"filters": [{"field": "name", "value": "fgt-01"}]},
         )
 
@@ -110,7 +112,7 @@ class TestDictFiltersAreCoerced:
     ) -> None:
         """An in-process caller may already hold models; both shapes mix."""
         await execute_advanced_tool(
-            tool_name="search_devices",
+            tool_name="fortianalyzer_search_devices",
             parameters={
                 "filters": [
                     FilterCondition(field="platform", op="contains", value="VM"),
@@ -129,7 +131,7 @@ class TestDictFiltersAreCoerced:
         self, execute_advanced_tool: Any, fake_client: FakeDeviceClient
     ) -> None:
         result = await execute_advanced_tool(
-            tool_name="search_devices",
+            tool_name="fortianalyzer_search_devices",
             parameters={"filters": None},
         )
 
@@ -149,7 +151,7 @@ class TestMalformedFiltersAreRejectedAtDispatch:
         self, execute_advanced_tool: Any, fake_client: FakeDeviceClient
     ) -> None:
         result = await execute_advanced_tool(
-            tool_name="search_devices",
+            tool_name="fortianalyzer_search_devices",
             parameters={"filters": [{"field": "name", "op": "matches", "value": "x"}]},
         )
 
@@ -163,7 +165,7 @@ class TestMalformedFiltersAreRejectedAtDispatch:
     ) -> None:
         """``extra='forbid'`` on the model must hold on this path too."""
         result = await execute_advanced_tool(
-            tool_name="search_devices",
+            tool_name="fortianalyzer_search_devices",
             parameters={"filters": [{"field": "name", "op": "eq", "vlaue": "x"}]},
         )
 
@@ -176,7 +178,7 @@ class TestMalformedFiltersAreRejectedAtDispatch:
     ) -> None:
         """The likely LLM mistake: one condition object, no list wrapper."""
         result = await execute_advanced_tool(
-            tool_name="search_devices",
+            tool_name="fortianalyzer_search_devices",
             parameters={"filters": {"field": "name", "op": "eq", "value": "x"}},
         )
 
@@ -189,16 +191,16 @@ class TestMalformedFiltersAreRejectedAtDispatch:
         self, execute_advanced_tool: Any, fake_client: FakeDeviceClient
     ) -> None:
         result = await execute_advanced_tool(
-            tool_name="search_devices",
+            tool_name="fortianalyzer_search_devices",
             parameters={"filters": [{"field": "name", "op": "matches", "value": "x"}]},
         )
 
-        assert result["operation"] == "execute_advanced_tool"
-        assert result["tool_name"] == "search_devices"
+        assert result["operation"] == "fortianalyzer_execute_advanced_tool"
+        assert result["tool_name"] == "fortianalyzer_search_devices"
 
 
 class FakeIocClient:
-    """Captures the events payload acknowledge_ioc_events hands to the client."""
+    """Captures the events payload fortianalyzer_acknowledge_ioc_events hands to the client."""
 
     def __init__(self) -> None:
         self.captured: list[dict[str, str]] | None = None
@@ -225,7 +227,7 @@ def fake_ioc_client(monkeypatch: pytest.MonkeyPatch) -> FakeIocClient:
 class TestIocEventsAreCoerced:
     """``events`` is the second ``list[SomeModel]`` parameter on this path.
 
-    ``acknowledge_ioc_events`` takes ``list[IocEventRef]`` because an IOC event
+    ``fortianalyzer_acknowledge_ioc_events`` takes ``list[IocEventRef]`` because an IOC event
     is addressed by endpoint plus timestamp, not by an id. Dynamic dispatch
     hands it raw dicts, so it needs the same coercion ``filters`` gets --
     otherwise ``IocEventRef.to_payload`` is called on a dict and the tool's
@@ -236,7 +238,7 @@ class TestIocEventsAreCoerced:
         self, execute_advanced_tool: Any, fake_ioc_client: FakeIocClient
     ) -> None:
         result = await execute_advanced_tool(
-            tool_name="acknowledge_ioc_events",
+            tool_name="fortianalyzer_acknowledge_ioc_events",
             parameters={
                 "events": [{"endpoint_id": "1234", "timestamp": "2024-01-15 09:30:00"}],
                 "adom": "root",
@@ -253,7 +255,7 @@ class TestIocEventsAreCoerced:
     ) -> None:
         """Neither endpoint_id nor source_ip identifies nothing -- catch it here."""
         result = await execute_advanced_tool(
-            tool_name="acknowledge_ioc_events",
+            tool_name="fortianalyzer_acknowledge_ioc_events",
             parameters={"events": [{"timestamp": "2024-01-15 09:30:00"}], "adom": "root"},
         )
 
@@ -265,7 +267,7 @@ class TestIocEventsAreCoerced:
         self, execute_advanced_tool: Any, fake_ioc_client: FakeIocClient
     ) -> None:
         result = await execute_advanced_tool(
-            tool_name="acknowledge_ioc_events",
+            tool_name="fortianalyzer_acknowledge_ioc_events",
             parameters={
                 "events": {"endpoint_id": "1234", "timestamp": "2024-01-15 09:30:00"},
                 "adom": "root",
@@ -279,7 +281,7 @@ class TestIocEventsAreCoerced:
 
 
 class FakeTaskClient:
-    """Captures what get_task hands to the client."""
+    """Captures what fortianalyzer_get_task hands to the client."""
 
     def __init__(self) -> None:
         self.task_ids: list[Any] = []
@@ -304,7 +306,7 @@ def fake_task_client(monkeypatch: pytest.MonkeyPatch) -> FakeTaskClient:
 class TestScalarArgumentsAreValidatedLikeFullMode:
     """Plain ``int`` and ``bool`` parameters need full mode's boundary too.
 
-    ``get_task(task_id: int, include_details: bool = False)`` stands in for
+    ``fortianalyzer_get_task(task_id: int, include_details: bool = False)`` stands in for
     every scalar-typed tool. Full mode validates a caller's JSON against that
     signature before the body runs. Dynamic dispatch called the function with
     whatever arrived: a string id went into the request path as written,
@@ -315,7 +317,9 @@ class TestScalarArgumentsAreValidatedLikeFullMode:
     async def test_numeric_string_reaches_the_client_as_an_int(
         self, execute_advanced_tool: Any, fake_task_client: FakeTaskClient
     ) -> None:
-        result = await execute_advanced_tool(tool_name="get_task", parameters={"task_id": "12345"})
+        result = await execute_advanced_tool(
+            tool_name="fortianalyzer_get_task", parameters={"task_id": "12345"}
+        )
 
         assert fake_task_client.task_ids == [12345]
         assert result["status"] == "success"
@@ -324,7 +328,7 @@ class TestScalarArgumentsAreValidatedLikeFullMode:
         self, execute_advanced_tool: Any, fake_task_client: FakeTaskClient
     ) -> None:
         await execute_advanced_tool(
-            tool_name="get_task",
+            tool_name="fortianalyzer_get_task",
             parameters={"task_id": 12345, "include_details": "false"},
         )
 
@@ -337,22 +341,22 @@ class TestScalarArgumentsAreValidatedLikeFullMode:
     ) -> None:
         """The client builds the request path from this value."""
         result = await execute_advanced_tool(
-            tool_name="get_task", parameters={"task_id": "12345/line"}
+            tool_name="fortianalyzer_get_task", parameters={"task_id": "12345/line"}
         )
 
         assert fake_task_client.task_ids == [], "a non-integer id must not reach the client"
         assert result["status"] == "error"
         assert result["error"] == "validation_error"
         assert "task_id" in result["message"]
-        assert result["operation"] == "execute_advanced_tool"
-        assert result["tool_name"] == "get_task"
+        assert result["operation"] == "fortianalyzer_execute_advanced_tool"
+        assert result["tool_name"] == "fortianalyzer_get_task"
 
     async def test_unknown_argument_returns_validation_error(
         self, execute_advanced_tool: Any, fake_task_client: FakeTaskClient
     ) -> None:
         """Refused by name, not dropped: a misspelt argument is a caller bug."""
         result = await execute_advanced_tool(
-            tool_name="get_task", parameters={"task_id": 12345, "details": True}
+            tool_name="fortianalyzer_get_task", parameters={"task_id": 12345, "details": True}
         )
 
         assert result["status"] == "error"
@@ -363,7 +367,7 @@ class TestScalarArgumentsAreValidatedLikeFullMode:
     async def test_missing_required_argument_returns_validation_error(
         self, execute_advanced_tool: Any, fake_task_client: FakeTaskClient
     ) -> None:
-        result = await execute_advanced_tool(tool_name="get_task", parameters={})
+        result = await execute_advanced_tool(tool_name="fortianalyzer_get_task", parameters={})
 
         assert result["status"] == "error"
         assert result["error"] == "validation_error"
@@ -380,6 +384,7 @@ class TestScalarArgumentsAreValidatedLikeFullMode:
         """
         monkeypatch.setenv("FAZ_MASKING_KEY", MASKING_KEY)
         masked_server = MCPServer("dynamic-masked-test")
+        install_prefix(masked_server)
         install_masking(masked_server)
         received: list[tuple[Any, Any]] = []
 
@@ -391,7 +396,7 @@ class TestScalarArgumentsAreValidatedLikeFullMode:
         monkeypatch.setattr(system_tools, "get_task", get_task)
 
         result = await execute_advanced_tool(
-            tool_name="get_task",
+            tool_name="fortianalyzer_get_task",
             parameters={"task_id": "12345", "include_details": "false"},
         )
 

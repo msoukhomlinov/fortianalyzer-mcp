@@ -85,7 +85,7 @@ async def get_linked_indicators(
         dict with the linked indicators under "data"
 
     Example:
-        >>> result = await get_linked_indicators(incident_id="IN00000019")
+        >>> result = await fortianalyzer_get_linked_indicators(incident_id="IN00000019")
         >>> for ind in result["data"]:
         ...     print(ind.get("type"), ind.get("value"))
     """
@@ -148,7 +148,7 @@ async def get_indicator_enrichment(
         when the indicator is unknown or not yet enriched)
 
     Example:
-        >>> result = await get_indicator_enrichment(
+        >>> result = await fortianalyzer_get_indicator_enrichment(
         ...     indicator_value="8.8.8.8", indicator_type="IP"
         ... )
         >>> for ind in result["data"]:

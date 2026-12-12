@@ -47,7 +47,7 @@ async def main():
     server.faz_client = client
     args = {"time_range": "2024-01-01 00:00:00|2024-01-02 00:00:00"}
     dispatched = await server.mcp.call_tool(
-        "faz_read", {"tool_name": "get_alerts", "parameters": args}
+        "fortianalyzer_read", {"tool_name": "fortianalyzer_get_alerts", "parameters": args}
     )
     listed_after = sorted(t.name for t in await server.mcp.list_tools())
 
@@ -58,9 +58,9 @@ async def main():
     token = json.loads(dispatched.content[0].text)["data"][0]["epname"]
 
     await server.mcp.call_tool(
-        "faz_read",
+        "fortianalyzer_read",
         {
-            "tool_name": "search_devices",
+            "tool_name": "fortianalyzer_search_devices",
             "parameters": {"filters": [{"field": "name", "op": "eq", "value": token}]},
         },
     )
@@ -101,7 +101,13 @@ def masked() -> dict[str, Any]:
 
 
 def test_the_surface_is_the_meta_tools(masked: dict[str, Any]) -> None:
-    assert masked["listed"] == ["faz_describe", "faz_guide", "faz_read", "faz_search", "faz_write"]
+    assert masked["listed"] == [
+        "fortianalyzer_describe",
+        "fortianalyzer_guide",
+        "fortianalyzer_read",
+        "fortianalyzer_search",
+        "fortianalyzer_write",
+    ]
 
 
 def test_dispatching_does_not_grow_the_surface(masked: dict[str, Any]) -> None:

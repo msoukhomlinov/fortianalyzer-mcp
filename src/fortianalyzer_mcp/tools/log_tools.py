@@ -81,7 +81,7 @@ COUNT_ONLY_OFFSET = 2_000_000_000
 # appliance can never spin logsearch_start and re-create slot exhaustion.
 MAX_SEARCH_REISSUES = 3
 # Bound concurrent in-flight appliance searches across every call site in this
-# process (query_logs, fetch_more_logs, policy fan-out, PCAP). Poll-before-fetch
+# process (fortianalyzer_query_logs, fortianalyzer_fetch_more_logs, policy fan-out, PCAP). Poll-before-fetch
 # holds a search slot until readiness, so the appliance-slot guard lives here at
 # the shared page runner rather than only in the policy fan-out.
 LOGSEARCH_CONCURRENCY_LIMIT = 4
@@ -98,9 +98,9 @@ _CLEANUP_CANCEL_TIMEOUT = 2.0
 # is single-use -- the first fetch delivers the requested offset/limit slice and
 # the task is then reaped, so a second fetch on the same tid raises "Invalid
 # tid". Pagination therefore works by running a *fresh* search per page (results
-# are stably ordered across searches for a fixed time window). query_logs records
+# are stably ordered across searches for a fixed time window). fortianalyzer_query_logs records
 # the search parameters here under a handle (the first page's tid value) so
-# fetch_more_logs can reconstruct and re-run the same query at a new offset
+# fortianalyzer_fetch_more_logs can reconstruct and re-run the same query at a new offset
 # without the caller re-supplying ADOM/filter/time_range.
 #
 # This is ephemeral process state (not a persisted job-state file or queue) and
@@ -148,7 +148,7 @@ def _is_invalid_tid_error(exc: Exception) -> bool:
 
 
 def _tid_error_response(
-    tid: int, adom: str, detail: object, operation: str = "fetch_more_logs"
+    tid: int, adom: str, detail: object, operation: str = "fortianalyzer_fetch_more_logs"
 ) -> dict[str, Any]:
     """Build a structured error response for an invalid/expired tid/handle."""
     return error_response(
@@ -160,7 +160,7 @@ def _tid_error_response(
         operation=operation,
         adom=adom,
         tid=tid,
-        recommendation="Re-run query_logs to start a new search and obtain a fresh tid.",
+        recommendation="Re-run fortianalyzer_query_logs to start a new search and obtain a fresh tid.",
     )
 
 
@@ -183,7 +183,7 @@ def _aggregation_warnings(
     timezone: str,
     filter_warnings: list[str],
 ) -> list[str]:
-    """The advisories every ``query_logs`` aggregation path shares.
+    """The advisories every ``fortianalyzer_query_logs`` aggregation path shares.
 
     ``build_warnings`` is the rows-path builder, and two of its four conditions
     are not about rows at all: the limit clamp bounds a grouping's top-N and a
@@ -523,14 +523,14 @@ async def query_logs(
         - Filtering on srcip/dstip/srcport/dstport/action/policy_id -> pass
           them as `filters` right here; that is what the structured-filter
           surface replaced the old search_traffic_logs wrapper with.
-        - "How much traffic did policy N carry" -> analyze_policy_traffic. It
+        - "How much traffic did policy N carry" -> fortianalyzer_analyze_policy_traffic. It
           fans out per policy under its own bounded-scan budget and reports
           its own exactness; paging raw rows to answer a volume question
           wastes the context it costs. For one aggregate over a single query
           with no policy fan-out, group_by/sample_by right here do the same
           job.
-        - IPS/attack events, especially with PCAP -> search_ips_logs.
-        - Unsure what is filterable -> get_log_fields(name_filter="...").
+        - IPS/attack events, especially with PCAP -> fortianalyzer_search_ips_logs.
+        - Unsure what is filterable -> fortianalyzer_get_log_fields(name_filter="...").
 
     Args:
         adom: ADOM name (default: from config DEFAULT_ADOM)
@@ -577,7 +577,7 @@ async def query_logs(
             Example: [{"field": "srcip", "op": "eq", "value": "10.0.0.1"},
                       {"field": "dstport", "op": "in", "value": [80, 443]}]
             English field names are accepted where unambiguous (source_ip,
-            destination_port, application); get_log_fields lists the rest.
+            destination_port, application); fortianalyzer_get_log_fields lists the rest.
         fields: Which keys each returned row should carry. Omit for a curated
             default (the fields that answer most questions about this logtype,
             including the ones other tools take as input); pass ["*"] for the
@@ -619,7 +619,7 @@ async def query_logs(
             Dimension names accept the same English aliases as fields/filters
             and the response echoes the canonical spelling ("source_ip" groups
             srcip, under the key "srcip"); a name outside the known field set
-            passes through with a warning naming get_log_fields, so an empty
+            passes through with a warning naming fortianalyzer_get_log_fields, so an empty
             bucket for it means "unrecognised", not "no values".
         count_only: Return just the total row count for the query. The count
             reads every log in the window, so a wide window takes longer than
@@ -650,23 +650,23 @@ async def query_logs(
         - rows: count, total (page-0 baseline, fixed across pages), page_total
           (live), total_is_known, total_is_lower_bound, total_count_stability,
           total_drift_detected, has_more, next_offset, tid (reusable handle for
-          fetch_more_logs), logs, fields_returned (also on an empty page),
+          fortianalyzer_fetch_more_logs), logs, fields_returned (also on an empty page),
           offset, limit (clamped values used), time_basis.
-          Fuller per-field notes return with the faz_guide skills in phase 3.
+          Fuller per-field notes return with the fortianalyzer_guide skills in phase 3.
 
     Note on pagination: a FortiAnalyzer logsearch task id is single-use (it is
     reaped after the first fetch). The `tid` returned here is a reusable handle
-    backed by an in-process record of the search parameters; fetch_more_logs
+    backed by an in-process record of the search parameters; fortianalyzer_fetch_more_logs
     re-runs the same query at a new offset. For a fixed time window the result
     order is stable, so paging is consistent.
 
     Example:
         >>> # Get last hour of traffic logs
-        >>> result = await query_logs(logtype="traffic", time_range="1-hour")
+        >>> result = await fortianalyzer_query_logs(logtype="traffic", time_range="1-hour")
         >>> print(f"Found {result['count']} logs")
 
         >>> # Search for specific source IP
-        >>> result = await query_logs(
+        >>> result = await fortianalyzer_query_logs(
         ...     logtype="traffic",
         ...     filter="srcip==192.168.1.100",
         ...     limit=50
@@ -685,7 +685,7 @@ async def query_logs(
                     "Pass either 'filters' (structured conditions) or 'filter' (a raw "
                     "FortiAnalyzer filter string), not both."
                 ),
-                operation="query_logs",
+                operation="fortianalyzer_query_logs",
                 adom=adom,
                 logtype=logtype,
                 recommendation=(
@@ -731,7 +731,7 @@ async def query_logs(
                     f"Pass at most one of group_by, sample_by or count_only; got "
                     f"{', '.join(chosen)}. Each returns a different response shape."
                 ),
-                operation="query_logs",
+                operation="fortianalyzer_query_logs",
                 adom=adom,
                 logtype=logtype,
                 recommendation=(
@@ -776,7 +776,7 @@ async def query_logs(
                         else "unsupported_group_dimension"
                     ),
                     message=str(e),
-                    operation="query_logs",
+                    operation="fortianalyzer_query_logs",
                     adom=adom,
                     logtype=logtype,
                     recommendation=f"Use sample_by=['{group_by}'] for a bounded breakdown.",
@@ -810,7 +810,7 @@ async def query_logs(
                             "fields of a raw string cannot be checked against the view."
                         )
                     ),
-                    operation="query_logs",
+                    operation="fortianalyzer_query_logs",
                     adom=adom,
                     logtype=logtype,
                     recommendation=(
@@ -869,7 +869,7 @@ async def query_logs(
             return error_response(
                 error="invalid_time_range",
                 message=f"Invalid time_range: {e}",
-                operation="query_logs",
+                operation="fortianalyzer_query_logs",
                 adom=adom,
                 logtype=logtype,
             )
@@ -895,7 +895,7 @@ async def query_logs(
 
         if group_plan is not None:
             # Call the run/poll/fetch implementation directly, not the
-            # get_fortiview_data tool wrapper: the wrapper re-resolves
+            # fortianalyzer_get_fortiview_data tool wrapper: the wrapper re-resolves
             # time_range itself via _parse_time_range, which anchors relative
             # presets on FortiView's own FAZ-system-tz "now" -- a different
             # clock than resolve_time_window's log-clock anchor already used
@@ -931,7 +931,7 @@ async def query_logs(
             if view.get("status") != "success":
                 # Re-wrap rather than pass through verbatim: the FortiView
                 # helper's own failure shapes ({"status": "error"|"timeout",
-                # "message": ...}) carry none of query_logs's envelope fields
+                # "message": ...}) carry none of fortianalyzer_query_logs's envelope fields
                 # (error code, operation, retry_count), and forwarding them
                 # unwrapped would break that contract on this one path.
                 return error_response(
@@ -944,7 +944,7 @@ async def query_logs(
                         view.get("message")
                         or f"FortiView query for view '{group_plan.target}' did not succeed."
                     ),
-                    operation="query_logs",
+                    operation="fortianalyzer_query_logs",
                     adom=adom,
                     logtype=logtype,
                     time_range=time_range_dict,
@@ -1031,7 +1031,7 @@ async def query_logs(
             return error_response(
                 error="search_timeout",
                 message=f"Search timed out after {timeout} seconds",
-                operation="query_logs",
+                operation="fortianalyzer_query_logs",
                 adom=adom,
                 logtype=logtype,
                 time_range=time_range_dict,
@@ -1087,7 +1087,7 @@ async def query_logs(
                 rows, list(sample_by), top_n=top_n
             )
             # total_hits is documented as a floor, so it can never sit below
-            # the rows actually observed. analyze_policy_traffic has carried
+            # the rows actually observed. fortianalyzer_analyze_policy_traffic has carried
             # this shim since v2.4.1; this path had no equivalent, so an
             # appliance that under-reported total-count published a floor that
             # was not one (#109 review).
@@ -1148,7 +1148,7 @@ async def query_logs(
         handle = page["tid"]
 
         # Page 0 is the Baseline total for this handle; there is nothing to
-        # compare against yet (see ADR-0002 / fetch_more_logs for drift handling).
+        # compare against yet (see ADR-0002 / fortianalyzer_fetch_more_logs for drift handling).
         page0_stability = "single_observation" if total_is_known else "unknown"
         page0_basis = "stable_total" if total_is_known else "full_page_heuristic"
         page0_delta = 0 if total_is_known else None
@@ -1167,12 +1167,12 @@ async def query_logs(
         if count == 0 and total_is_known and total is not None and total > offset:
             warnings.append(
                 "FortiAnalyzer reports more matching rows beyond this offset but returned "
-                "an empty page; the search task may have been reaped -- re-run query_logs."
+                "an empty page; the search task may have been reaped -- re-run fortianalyzer_query_logs."
             )
 
-        # Record the search parameters under the handle so fetch_more_logs can
+        # Record the search parameters under the handle so fortianalyzer_fetch_more_logs can
         # reconstruct and re-run the query at a new offset (the appliance tid is
-        # already reaped). cancel_log_search clears the handle.
+        # already reaped). fortianalyzer_cancel_log_search clears the handle.
         _register_search(
             handle,
             {
@@ -1229,7 +1229,7 @@ async def query_logs(
         return error_response(
             error="validation_error",
             message=f"Validation error: {e}",
-            operation="query_logs",
+            operation="fortianalyzer_query_logs",
             adom=adom,
             logtype=logtype,
         )
@@ -1238,7 +1238,7 @@ async def query_logs(
         return error_response(
             error="faz_operation_failed",
             message=str(e),
-            operation="query_logs",
+            operation="fortianalyzer_query_logs",
             adom=adom,
             logtype=logtype,
             retry_count=getattr(e, "retries_attempted", 0),
@@ -1250,17 +1250,17 @@ async def get_log_search_progress(
     adom: str | None = None,
     tid: int = 0,
 ) -> dict[str, Any]:
-    """Report status of a query_logs pagination handle.
+    """Report status of a fortianalyzer_query_logs pagination handle.
 
-    query_logs runs each search synchronously (it returns only after the page
+    fortianalyzer_query_logs runs each search synchronously (it returns only after the page
     has completed), and a FortiAnalyzer logsearch task is single-use and reaped
     on completion. There is therefore no separately pollable in-progress task:
-    a known handle is already complete. Use fetch_more_logs(tid=...) to retrieve
+    a known handle is already complete. Use fortianalyzer_fetch_more_logs(tid=...) to retrieve
     further pages.
 
     Args:
         adom: Unused (kept for backward compatibility)
-        tid: Pagination handle from a previous query_logs call
+        tid: Pagination handle from a previous fortianalyzer_query_logs call
 
     Returns:
         dict: status, progress_percent, note, and tid; or a structured
@@ -1268,7 +1268,9 @@ async def get_log_search_progress(
     """
     if tid <= 0:
         return error_response(
-            error="invalid_tid", message="Invalid TID", operation="get_log_search_progress"
+            error="invalid_tid",
+            message="Invalid TID",
+            operation="fortianalyzer_get_log_search_progress",
         )
 
     context = _get_search_context(tid)
@@ -1277,7 +1279,7 @@ async def get_log_search_progress(
             tid,
             get_default_adom(),
             "search handle is not known",
-            operation="get_log_search_progress",
+            operation="fortianalyzer_get_log_search_progress",
         )
 
     return {
@@ -1286,8 +1288,8 @@ async def get_log_search_progress(
         "tid": tid,
         "adom": context.get("adom"),
         "note": (
-            "query_logs completes searches synchronously; there is no separately "
-            "pollable in-progress task. Use fetch_more_logs(tid=...) to page results."
+            "fortianalyzer_query_logs completes searches synchronously; there is no separately "
+            "pollable in-progress task. Use fortianalyzer_fetch_more_logs(tid=...) to page results."
         ),
     }
 
@@ -1301,22 +1303,22 @@ async def fetch_more_logs(
     fields: list[str] | None = None,
     timeout: int = DEFAULT_SEARCH_TIMEOUT,
 ) -> dict[str, Any]:
-    """Fetch another page of a previous query_logs search using its handle.
+    """Fetch another page of a previous fortianalyzer_query_logs search using its handle.
 
     Because a FortiAnalyzer logsearch tid is single-use, this re-runs the same
     query (same ADOM, logtype, filter, device, and time window) at the requested
     offset/limit using the search parameters recorded for `tid`. You normally
     only pass tid/offset/limit. If the handle is unknown to this server process
     (expired or from another process), the response is a structured error with
-    error="tid_invalid_or_expired" and a recommendation to re-run query_logs.
+    error="tid_invalid_or_expired" and a recommendation to re-run fortianalyzer_query_logs.
 
     Args:
-        adom: ADOM name (default: reuse the ADOM query_logs used for this handle)
-        tid: Reusable pagination handle from a previous query_logs call
+        adom: ADOM name (default: reuse the ADOM fortianalyzer_query_logs used for this handle)
+        tid: Reusable pagination handle from a previous fortianalyzer_query_logs call
         limit: Maximum logs to return (default: 100)
         offset: Offset for pagination (default: 0)
         fields: Override the projection for this page. Omit to reuse the
-            projection the original query_logs call resolved, so a later page
+            projection the original fortianalyzer_query_logs call resolved, so a later page
             has the same shape as the first.
         timeout: Search timeout in seconds (default: 60) -- raise it to page over
             large windows (e.g. 30-day) that take longer than the default to scan
@@ -1360,18 +1362,18 @@ async def fetch_more_logs(
 
     Example:
         >>> # Get first 100 logs
-        >>> result = await query_logs(logtype="traffic", limit=100)
+        >>> result = await fortianalyzer_query_logs(logtype="traffic", limit=100)
         >>> tid = result['tid']
         >>>
         >>> # Get next 100 logs
-        >>> more = await fetch_more_logs(tid=tid, offset=100)
+        >>> more = await fortianalyzer_fetch_more_logs(tid=tid, offset=100)
     """
     try:
         if tid <= 0:
             return error_response(
                 error="invalid_tid",
-                message="Invalid TID. Provide the tid returned by query_logs.",
-                operation="fetch_more_logs",
+                message="Invalid TID. Provide the tid returned by fortianalyzer_query_logs.",
+                operation="fortianalyzer_fetch_more_logs",
             )
 
         # Reconstruct the search from the parameters recorded for this handle.
@@ -1386,7 +1388,7 @@ async def fetch_more_logs(
         effective_fields = fields if fields is not None else context.get("fields")
         projection, projection_warnings = resolve_projection(context["logtype"], effective_fields)
 
-        # The handle is bound to the ADOM query_logs ran under: comparing a
+        # The handle is bound to the ADOM fortianalyzer_query_logs ran under: comparing a
         # baseline from one ADOM against a page from another is meaningless.
         if adom is None:
             adom = context["adom"]
@@ -1395,9 +1397,9 @@ async def fetch_more_logs(
                 error="adom_mismatch",
                 message=(
                     f"This handle is bound to ADOM {context['adom']!r}; it cannot be paged under "
-                    f"ADOM {adom!r}. Re-run query_logs to search a different ADOM."
+                    f"ADOM {adom!r}. Re-run fortianalyzer_query_logs to search a different ADOM."
                 ),
-                operation="fetch_more_logs",
+                operation="fortianalyzer_fetch_more_logs",
                 adom=adom,
                 tid=tid,
             )
@@ -1427,7 +1429,7 @@ async def fetch_more_logs(
             return error_response(
                 error="search_timeout",
                 message=f"Search timed out after {timeout} seconds",
-                operation="fetch_more_logs",
+                operation="fortianalyzer_fetch_more_logs",
                 adom=adom,
                 logtype=context.get("logtype"),
                 tid=tid,
@@ -1520,7 +1522,7 @@ async def fetch_more_logs(
         if count == 0 and paging_total is not None and paging_total > offset:
             warnings.append(
                 "FortiAnalyzer reports more matching rows beyond this offset but returned "
-                "an empty page; the search task may have been reaped -- re-run query_logs."
+                "an empty page; the search task may have been reaped -- re-run fortianalyzer_query_logs."
             )
         if total_drift_detected:
             warnings.append(
@@ -1578,7 +1580,7 @@ async def fetch_more_logs(
         return error_response(
             error="validation_error",
             message=f"Validation error: {e}",
-            operation="fetch_more_logs",
+            operation="fortianalyzer_fetch_more_logs",
             tid=tid,
         )
     except Exception as e:
@@ -1586,7 +1588,7 @@ async def fetch_more_logs(
         return error_response(
             error="faz_operation_failed",
             message=str(e),
-            operation="fetch_more_logs",
+            operation="fortianalyzer_fetch_more_logs",
             adom=adom,
             tid=tid,
             retry_count=getattr(e, "retries_attempted", 0),
@@ -1600,7 +1602,7 @@ async def cancel_log_search(
 ) -> dict[str, Any]:
     """Release a pagination handle (and the FAZ task if still alive).
 
-    Call this when you are done paging a query_logs result to free the in-process
+    Call this when you are done paging a fortianalyzer_query_logs result to free the in-process
     handle. FortiAnalyzer reaps a completed logsearch task on its own, so the
     appliance-side cancel is best-effort; clearing the handle always succeeds.
 
@@ -1608,8 +1610,8 @@ async def cancel_log_search(
         adom: ADOM name (default: reuse the ADOM recorded for this handle). A
             known handle is bound to its ADOM: passing a different one returns
             error="adom_mismatch" and leaves the handle in place, as
-            fetch_more_logs does.
-        tid: Pagination handle from a previous query_logs call
+            fortianalyzer_fetch_more_logs does.
+        tid: Pagination handle from a previous fortianalyzer_query_logs call
 
     Returns:
         dict: Cancellation result with keys:
@@ -1618,16 +1620,18 @@ async def cancel_log_search(
             - tid, adom: Echoed context
 
     Example:
-        >>> result = await cancel_log_search(tid=12345)
+        >>> result = await fortianalyzer_cancel_log_search(tid=12345)
     """
     try:
         if tid <= 0:
             return error_response(
-                error="invalid_tid", message="Invalid TID", operation="cancel_log_search"
+                error="invalid_tid",
+                message="Invalid TID",
+                operation="fortianalyzer_cancel_log_search",
             )
 
-        # Use the ADOM query_logs ran under when the caller omits it. A known
-        # handle is bound to that ADOM, as in fetch_more_logs: a cancel under
+        # Use the ADOM fortianalyzer_query_logs ran under when the caller omits it. A known
+        # handle is bound to that ADOM, as in fortianalyzer_fetch_more_logs: a cancel under
         # another one would go there and still release the handle.
         context = _get_search_context(tid)
         if adom is None:
@@ -1639,7 +1643,7 @@ async def cancel_log_search(
                     f"This handle is bound to ADOM {context['adom']!r}; it cannot be cancelled "
                     f"under ADOM {adom!r}. Pass that ADOM, or leave adom out."
                 ),
-                operation="cancel_log_search",
+                operation="fortianalyzer_cancel_log_search",
                 adom=adom,
                 tid=tid,
             )
@@ -1665,7 +1669,7 @@ async def cancel_log_search(
         return error_response(
             error="faz_operation_failed",
             message=str(e),
-            operation="cancel_log_search",
+            operation="fortianalyzer_cancel_log_search",
             tid=tid,
             retry_count=getattr(e, "retries_attempted", 0),
         )
@@ -1691,7 +1695,7 @@ async def get_log_stats(
             - message: Error message if failed
 
     Example:
-        >>> result = await get_log_stats("root")
+        >>> result = await fortianalyzer_get_log_stats("root")
         >>> print(result['stats'])
     """
     try:
@@ -1799,14 +1803,14 @@ async def get_log_fields(
         undocumented small integer (values such as 0, 4, 6 and 10 are
         observed). Fortinet publishes no legend for it, so treat it as
         opaque: to learn a field's real shape, read the field in a sample row
-        from ``query_logs`` rather than trying to decode the code. The value
+        from ``fortianalyzer_query_logs`` rather than trying to decode the code. The value
         is passed through unchanged in case a future firmware documents it.
         ``desc`` mirrors ``name`` on live 7.6.x -- the catalogue names fields
         but does not describe them, so this tool answers "does this field
         exist", not "what does it mean".
 
     Example:
-        >>> result = await get_log_fields(logtype="traffic", name_filter="src")
+        >>> result = await fortianalyzer_get_log_fields(logtype="traffic", name_filter="src")
         >>> print(f"{result['field_count']} of {result['total_field_count']}")
         >>> for field in result["fields"]["data"][0]["field"]:
         ...     print(field["name"])
@@ -1856,7 +1860,7 @@ async def get_logfiles_state(
             - message: Error message if failed
 
     Example:
-        >>> result = await get_logfiles_state("root", "FGT-001")
+        >>> result = await fortianalyzer_get_logfiles_state("root", "FGT-001")
     """
     try:
         adom = validate_adom(adom or get_default_adom())
@@ -1884,7 +1888,7 @@ async def get_logfiles_state(
 
 
 #: Current log file of a logtype on disk. Rotated files have their own names,
-#: which get_logfiles_state lists.
+#: which fortianalyzer_get_logfiles_state lists.
 _CURRENT_LOG_FILES = {"traffic": "tlog.log", "event": "elog.log"}
 
 #: The logtype a file's name says it holds. The appliance does not check
@@ -1897,7 +1901,7 @@ _LOGTYPE_OF_FILE_PREFIX = {"tlog": "traffic", "elog": "event"}
 #: below the logsearch fetch's 1000 that _clamp_limit applies.
 _LOGFILE_SEARCH_LIMIT_MAX = 500
 
-#: A bare file name as get_logfiles_state lists them ("tlog.log",
+#: A bare file name as fortianalyzer_get_logfiles_state lists them ("tlog.log",
 #: "tlog.1778137200.log.zst"). No separators, so no path to walk.
 _LOGFILE_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
 
@@ -1907,7 +1911,7 @@ def _validate_logfile_name(filename: str) -> str:
     filename = filename.strip()
     if not _LOGFILE_NAME_RE.match(filename) or ".." in filename:
         raise ValidationError(
-            f"Invalid log file name '{filename}'. Pass a name as get_logfiles_state "
+            f"Invalid log file name '{filename}'. Pass a name as fortianalyzer_get_logfiles_state "
             "lists it, e.g. 'tlog.log'."
         )
     return filename
@@ -1963,7 +1967,9 @@ async def _device_serial(
     except Exception as e:
         if not serial_shaped:
             raise
-        logger.warning(f"search_log_file: log statistics not read, device searched as serial: {e}")
+        logger.warning(
+            f"fortianalyzer_search_log_file: log statistics not read, device searched as serial: {e}"
+        )
         warnings.append(
             "The log statistics could not be read, so the device was not looked up by "
             "name. It was searched as the serial it has the shape of; a device named "
@@ -2007,7 +2013,7 @@ async def _device_serial(
                     f"in ADOM '{adom}'. Pass the name of the device with that serial, or the "
                     "serial of the device with that name; both are in candidates."
                 ),
-                operation="search_log_file",
+                operation="fortianalyzer_search_log_file",
                 adom=adom,
                 devname=device,
                 candidates=[
@@ -2030,7 +2036,7 @@ async def _device_serial(
                 f"Device '{device}' logs under {len(serials)} serials in ADOM '{adom}', "
                 "one per HA member. Pass one candidate's devid as device."
             ),
-            operation="search_log_file",
+            operation="fortianalyzer_search_log_file",
             adom=adom,
             devname=device,
             candidates=[{"devid": serial, "devname": device} for serial in serials],
@@ -2040,10 +2046,10 @@ async def _device_serial(
     return error_response(
         error="device_not_found",
         message=f"Device '{device}' has no logs in ADOM '{adom}'.",
-        operation="search_log_file",
+        operation="fortianalyzer_search_log_file",
         adom=adom,
         devname=device,
-        recommendation="get_log_stats lists the devices logging to this ADOM.",
+        recommendation="fortianalyzer_get_log_stats lists the devices logging to this ADOM.",
     )
 
 
@@ -2062,9 +2068,9 @@ async def search_log_file(
 ) -> dict[str, Any]:
     """Search one device's raw log file on disk.
 
-    Prefer query_logs. Use this when query_logs and get_log_stats disagree:
-    query_logs reads the log database, so it returns nothing while
-    get_log_stats shows ``log-db-size`` 0 for devices that are logging. This
+    Prefer fortianalyzer_query_logs. Use this when fortianalyzer_query_logs and fortianalyzer_get_log_stats disagree:
+    fortianalyzer_query_logs reads the log database, so it returns nothing while
+    fortianalyzer_get_log_stats shows ``log-db-size`` 0 for devices that are logging. This
     happens on a FortiManager with the FortiAnalyzer feature enabled. This tool
     reads the file instead, one device at a time, and has no time range:
     narrow it with filters and page with ``offset``.
@@ -2076,12 +2082,12 @@ async def search_log_file(
             file and the field names `filters` and `fields` accept; which rows
             come back is up to the file.
         filter: Raw filter string, e.g. "srcip==10.0.0.1", same syntax as
-            query_logs. Mutually exclusive with `filters`.
-        filters: Structured conditions, as in query_logs. Prefer these.
+            fortianalyzer_query_logs. Mutually exclusive with `filters`.
+        filters: Structured conditions, as in fortianalyzer_query_logs. Prefer these.
         fields: Field names; ["*"] for all, omitted for the curated set
         vdom: VDOM (default: "root")
         filename: File to search (default: the logtype's current file; only
-            traffic and event have one). get_logfiles_state lists rotated
+            traffic and event have one). fortianalyzer_get_logfiles_state lists rotated
             files. The current file grows while you page it, so its pages can
             shift; a rotated file pages stably.
         limit: Maximum rows to return (1-500, the endpoint's maximum)
@@ -2109,7 +2115,7 @@ async def search_log_file(
                     "Pass either 'filters' (structured conditions) or 'filter' (a raw "
                     "FortiAnalyzer filter string), not both."
                 ),
-                operation="search_log_file",
+                operation="fortianalyzer_search_log_file",
                 adom=adom,
                 logtype=logtype,
             )
@@ -2139,10 +2145,10 @@ async def search_log_file(
                         f"Pass filename for logtype '{logtype}': only traffic and event "
                         "have a default file."
                     ),
-                    operation="search_log_file",
+                    operation="fortianalyzer_search_log_file",
                     adom=adom,
                     logtype=logtype,
-                    recommendation="get_logfiles_state lists the device's log files.",
+                    recommendation="fortianalyzer_get_logfiles_state lists the device's log files.",
                 )
         if filters:
             filter, filter_warnings = compile_to_string(filters, logtype)
@@ -2196,14 +2202,14 @@ async def search_log_file(
         return error_response(
             error="validation_error",
             message=f"Validation error: {e}",
-            operation="search_log_file",
+            operation="fortianalyzer_search_log_file",
         )
     except Exception as e:
         logger.error(f"Failed to search log file: {e}")
         return error_response(
             error="faz_operation_failed",
             message=str(e),
-            operation="search_log_file",
+            operation="fortianalyzer_search_log_file",
             retry_count=getattr(e, "retries_attempted", 0),
         )
 
@@ -2230,7 +2236,7 @@ async def get_pcap_file(
 
     Example:
         >>> # Get PCAP from log entry that has pcapurl
-        >>> result = await get_pcap_file(log_entry['pcapurl'], key_type="pcapurl")
+        >>> result = await fortianalyzer_get_pcap_file(log_entry['pcapurl'], key_type="pcapurl")
     """
     try:
         # Validate key_type against the allowlist FAZ accepts.

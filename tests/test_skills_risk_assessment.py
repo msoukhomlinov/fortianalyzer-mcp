@@ -3,7 +3,7 @@
 Same conventions as ``test_skills_wave2.py``: handlers are tested by
 patching the underlying tool functions at their defining modules with
 ``autospec=True`` (the handler imports them lazily per call), and the
-dispatcher path is exercised end-to-end through ``faz_skill``.
+dispatcher path is exercised end-to-end through ``fortianalyzer_skill``.
 
 Scoring is deterministic, so the happy-path tests assert exact composite
 values derived by hand from the documented formula.
@@ -40,7 +40,7 @@ def ok(**fields: Any) -> dict[str, Any]:
 
 
 def logs_ok(failures: int, **overrides: Any) -> dict[str, Any]:
-    """A successful query_logs envelope with a known failure total."""
+    """A successful fortianalyzer_query_logs envelope with a known failure total."""
     payload = {
         "logs": [{"action": "failure"}] * failures,
         "total": failures,

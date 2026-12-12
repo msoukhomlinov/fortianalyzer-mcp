@@ -103,7 +103,7 @@ src/fortianalyzer_mcp/
 │   └── dvm_tools.py      # Device management
 ├── skills/               # Skills layer (beta, FAZ_SKILLS_ENABLED — RFC #44)
 │   ├── catalog.py        # SkillSpec registry + machine-readable catalogue
-│   ├── dispatcher.py     # faz_skill(skill, params) dispatcher tool
+│   ├── dispatcher.py     # fortianalyzer_skill(skill, params) dispatcher tool
 │   ├── handlers.py       # Orchestrations composed from the raw tools
 │   └── models.py         # Versioned pydantic parameter/output schemas
 ├── masking/              # Reversible data masking (beta, MASKING_ENABLED — RFC #40)
@@ -125,7 +125,7 @@ src/fortianalyzer_mcp/
 
 ### Optional Layers (beta, flag-gated)
 
-- **Skills layer** (`skills/`, `FAZ_SKILLS_ENABLED`): registers exactly one extra tool, `faz_skill`, which validates parameters against per-skill pydantic models, runs an orchestration over the raw tool functions, and validates the output schema before returning (validation failure is a skill error, never a malformed passthrough). Composition-root only — zero edits to existing tool modules.
+- **Skills layer** (`skills/`, `FAZ_SKILLS_ENABLED`): registers exactly one extra tool, `fortianalyzer_skill`, which validates parameters against per-skill pydantic models, runs an orchestration over the raw tool functions, and validates the output schema before returning (validation failure is a skill error, never a malformed passthrough). Composition-root only — zero edits to existing tool modules.
 - **Masking layer** (`masking/`, `MASKING_ENABLED`): `install_masking` patches `mcp.tool` before tool modules import, so every registered tool unmasks its arguments on the way in and masks its result on the way out at the OUTERMOST call boundary only (a contextvar guard keeps nested tool-to-tool calls bare). Deterministic FF3-1 tokens, fail-closed placeholders, response-scoped free-text substitution. Module docstrings in `masking/` carry the full design record.
 
 ---
@@ -137,7 +137,7 @@ src/fortianalyzer_mcp/
 ```
 1. User asks Claude: "Show me top bandwidth consumers"
 
-2. Claude Desktop invokes MCP tool: get_fortiview_data(view_name="top-sources")
+2. Claude Desktop invokes MCP tool: fortianalyzer_get_fortiview_data(view_name="top-sources")
    └─> tools/fortiview_tools.py
 
 3. Tool function calls API client method:
@@ -247,16 +247,16 @@ FortiManager(host, username, password, ...)
 
 | Category | Methods | Notes |
 |----------|---------|-------|
-| DVMDB | `list_adoms`, `get_adom`, `list_devices`, `get_device`, `list_device_vdoms`, `list_device_groups` | Uses standard `get()` |
-| DVM | `add_device`, `delete_device`, `add_device_list`, `delete_device_list` | Uses `execute()` |
-| LogView | `logsearch_start`, `logsearch_fetch`, `logsearch_count`, `logsearch_cancel`, `get_logfields`, `get_logstats`, `get_logfiles_state`, `get_pcapfile` | Uses `_raw_request()` |
+| DVMDB | `fortianalyzer_list_adoms`, `fortianalyzer_get_adom`, `fortianalyzer_list_devices`, `fortianalyzer_get_device`, `fortianalyzer_list_device_vdoms`, `fortianalyzer_list_device_groups` | Uses standard `get()` |
+| DVM | `fortianalyzer_add_device`, `fortianalyzer_delete_device`, `add_device_list`, `delete_device_list` | Uses `execute()` |
+| LogView | `logsearch_start`, `logsearch_fetch`, `logsearch_count`, `logsearch_cancel`, `get_logfields`, `get_logstats`, `fortianalyzer_get_logfiles_state`, `get_pcapfile` | Uses `_raw_request()` |
 | FortiView | `fortiview_run`, `fortiview_fetch` | Uses `_raw_request()` |
-| Reports | `get_report_layouts`, `report_run`, `report_fetch`, `report_get_data`, `report_get_state`, `get_report_schedules`, `create_report_schedule`, `get_running_reports` | Uses `_raw_request()` |
-| Events | `get_alerts`, `get_alerts_count`, `acknowledge_alerts`, `unacknowledge_alerts`, `get_alert_logs`, `get_alert_extra_details`, `add_alert_comment`, `get_alert_incident_stats` | Uses `_raw_request()` |
-| Incidents | `get_incidents`, `get_incident`, `get_incidents_count`, `create_incident`, `update_incident`, `get_incident_stats` | Uses `_raw_request()` |
-| IOC | `get_ioc_license_state`, `acknowledge_ioc_events`, `ioc_rescan_run`, `ioc_rescan_status`, `get_ioc_rescan_history` | Uses `_raw_request()` |
-| System | `get_system_status`, `get_ha_status` | Uses standard `get()` |
-| Tasks | `list_tasks`, `get_task`, `get_task_line` | Uses standard `get()` |
+| Reports | `get_report_layouts`, `report_run`, `report_fetch`, `report_get_data`, `report_get_state`, `get_report_schedules`, `create_report_schedule`, `fortianalyzer_get_running_reports` | Uses `_raw_request()` |
+| Events | `fortianalyzer_get_alerts`, `get_alerts_count`, `fortianalyzer_acknowledge_alerts`, `fortianalyzer_unacknowledge_alerts`, `fortianalyzer_get_alert_logs`, `get_alert_extra_details`, `fortianalyzer_add_alert_comment`, `fortianalyzer_get_alert_incident_stats` | Uses `_raw_request()` |
+| Incidents | `fortianalyzer_get_incidents`, `fortianalyzer_get_incident`, `get_incidents_count`, `fortianalyzer_create_incident`, `fortianalyzer_update_incident`, `fortianalyzer_get_incident_stats` | Uses `_raw_request()` |
+| IOC | `fortianalyzer_get_ioc_license_state`, `fortianalyzer_acknowledge_ioc_events`, `ioc_rescan_run`, `ioc_rescan_status`, `fortianalyzer_get_ioc_rescan_history` | Uses `_raw_request()` |
+| System | `fortianalyzer_get_system_status`, `fortianalyzer_get_ha_status` | Uses standard `get()` |
+| Tasks | `fortianalyzer_list_tasks`, `fortianalyzer_get_task`, `get_task_line` | Uses standard `get()` |
 
 ---
 
@@ -402,9 +402,9 @@ def run_http():
 
 **Dynamic Mode:**
 - Only 3 tools loaded:
-  - `find_fortianalyzer_tool(operation)` - Search for tools
-  - `execute_advanced_tool(tool_name, parameters)` - Run any tool
-  - `list_fortianalyzer_categories()` - Show categories
+  - `fortianalyzer_find_tool(operation)` - Search for tools
+  - `fortianalyzer_execute_advanced_tool(tool_name, parameters)` - Run any tool
+  - `fortianalyzer_list_categories()` - Show categories
 - ~3K tokens context
 - 97% reduction
 
@@ -483,19 +483,19 @@ ERROR_CODE_MAP = {
 
 ## Log Investigation Response Contract
 
-`query_logs` returns one of **four** shapes, chosen by which aggregation
+`fortianalyzer_query_logs` returns one of **four** shapes, chosen by which aggregation
 parameter was passed (they are mutually exclusive; passing two is
-`error="conflicting_aggregation"`). `fetch_more_logs` only ever returns the
+`error="conflicting_aggregation"`). `fortianalyzer_fetch_more_logs` only ever returns the
 rows shape.
 
-### Rows (no aggregation) — `query_logs` and `fetch_more_logs`
+### Rows (no aggregation) — `fortianalyzer_query_logs` and `fortianalyzer_fetch_more_logs`
 
 - `status`, `count`, `logs`
 - `total`, `total_is_known` — the handle's **first-page Baseline total** (per ADR-0002),
   held fixed for every page so it does not wobble as the appliance re-counts a frozen
   window; `total_is_known=false` when no baseline was captured or the baseline is a
-  floor. `fetch_more_logs` never promotes a later page's count into `total`
-- `total_is_lower_bound`, `page_total_is_lower_bound` (the latter on `fetch_more_logs`) —
+  floor. `fortianalyzer_fetch_more_logs` never promotes a later page's count into `total`
+- `total_is_lower_bound`, `page_total_is_lower_bound` (the latter on `fortianalyzer_fetch_more_logs`) —
   true when that figure came from a page that filled. A logsearch stops once it has the
   rows for the page it was asked for, so a full page's `total-count` covers only the
   part of the window read by then (#148; 7.6.7, 24 h of traffic: about 252,500 on a
@@ -516,7 +516,7 @@ rows shape.
   `best_effort_page_total` (no baseline, this page has a count) | `full_page_heuristic`.
   Distinct from `total_count_stability` and may differ (e.g. a later page omitting the
   count is `stability=unknown` yet `basis=stable_total`)
-- A handle is bound to its ADOM — `fetch_more_logs` with a differing `adom` returns
+- A handle is bound to its ADOM — `fortianalyzer_fetch_more_logs` with a differing `adom` returns
   `error="adom_mismatch"` (a cross-ADOM baseline/page comparison is meaningless)
 - `has_more`, `next_offset` — `next_offset = offset + count` while paging, `null`
   once `has_more` is false or a page returns `count == 0` (the count==0 guard
@@ -525,7 +525,7 @@ rows shape.
 - `warnings` — deterministic advisories: clamped limit, unknown total, undetected
   timezone, or a high-volume result set
   (`has_more and total >= max(10*limit, 10000)`) that should aggregate with
-  `query_logs(group_by=…)` / `query_logs(sample_by=[…])` instead of paging
+  `fortianalyzer_query_logs(group_by=…)` / `fortianalyzer_query_logs(sample_by=[…])` instead of paging
 - `time_range`, `timezone`, `time_basis` — the resolved `{start, end}` window and
   the FAZ timezone the naive timestamps are interpreted in
 - `fields_returned` — the keys each row actually carries after projection.
@@ -583,22 +583,22 @@ reaches: the page cannot fill, the search reads the whole window, and
 `total-count` is the count. `total_is_known` is false if that page comes back
 with rows.
 
-Every error path (across `query_logs`, `fetch_more_logs`, and
-`analyze_policy_traffic`) returns one envelope built by
+Every error path (across `fortianalyzer_query_logs`, `fortianalyzer_fetch_more_logs`, and
+`fortianalyzer_analyze_policy_traffic`) returns one envelope built by
 `utils/responses.py::error_response`:
 `{status:"error", error:<machine code>, message, operation, retry_count}` plus
 `adom`/`logtype`/`tid` where relevant. `retry_count` is the number of transient
 request retries `client._execute_resilient` performed (0 on non-retry paths).
 `message` is redacted (secrets masked) and length-bounded.
 
-`analyze_policy_traffic` (which replaced `get_policy_traffic_profile`,
+`fortianalyzer_analyze_policy_traffic` (which replaced `get_policy_traffic_profile`,
 `get_policy_port_analysis` and `get_policy_protocol_summary` in 2.12.0) adds
 top-level `adom`/`time_range`/`timezone` and a
 per-policy `filter`, plus per-policy `total_hits`, `total_hits_is_known`, and
 `total_hit_source` (`"logsearch_total-count"` when every slice reported a total,
 `"observed_rows"` when any slice did not). The analysis window is resolved
 **once** at tool entry and threaded into the slice queries, so the reported
-window and the slices never drift. Like `query_logs`, each slice re-runs a fresh
+window and the slices never drift. Like `fortianalyzer_query_logs`, each slice re-runs a fresh
 search per page because the appliance `tid` is single-use. `total_hits` is the
 sum of the per-slice `total-count`s those searches already return (issue #30), so
 it is at least `observed_hits` by construction; a slice that times out or omits
@@ -608,7 +608,7 @@ its rows, none truncated), so `total_hits == observed_hits`.
 
 ### Glossary
 
-- **Pagination handle** — the reusable `tid` `query_logs` returns, backed by an
+- **Pagination handle** — the reusable `tid` `fortianalyzer_query_logs` returns, backed by an
   in-process registry of the search parameters; distinct from the appliance's
   single-use logsearch task id.
 - **Single-use tid** — a FortiAnalyzer logsearch task id is reaped after its first
@@ -667,10 +667,10 @@ FortiAnalyzer reports require:
 1. **Layout** (report definition) - read-only blueprints
 2. **Schedule** (looked up, never created; a layout without one runs through `schedule-param`)
 3. **Run** (starts generation, returns TID)
-4. **Poll** (check progress via `get_running_reports`)
+4. **Poll** (check progress via `fortianalyzer_get_running_reports`)
 5. **Download** (get data as base64 ZIP)
 
-We abstracted this into `run_and_wait_report` + `save_report`.
+We abstracted this into `fortianalyzer_run_and_wait_report` + `fortianalyzer_save_report`.
 
 ---
 

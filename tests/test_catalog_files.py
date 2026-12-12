@@ -37,13 +37,18 @@ def test_capabilities_classification_is_independent_of_the_generator():
 
     caps = {
         c["toolName"]: c
-        for c in json.loads((Path(__file__).resolve().parent.parent / "capabilities.json").read_text())[
-            "capabilities"
-        ]
+        for c in json.loads(
+            (Path(__file__).resolve().parent.parent / "capabilities.json").read_text()
+        )["capabilities"]
     }
-    for name in ("query_logs", "get_system_status", "faz_read", "faz_search"):
+    for name in (
+        "fortianalyzer_query_logs",
+        "fortianalyzer_get_system_status",
+        "fortianalyzer_read",
+        "fortianalyzer_search",
+    ):
         assert caps[name]["type"] == "read", name
         assert caps[name]["annotations"]["readOnly"] is True, name
-    for name in ("delete_device", "faz_write"):
+    for name in ("fortianalyzer_delete_device", "fortianalyzer_write"):
         assert caps[name]["type"] == "write", name
         assert caps[name]["annotations"]["destructive"] is True, name

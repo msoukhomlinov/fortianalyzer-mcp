@@ -462,7 +462,7 @@ class TestPCAPSearchPollPath:
     async def test_get_pcap_by_session_found_via_poll_path(
         self, monkeypatch: pytest.MonkeyPatch, tmp_path
     ) -> None:
-        """get_pcap_by_session routes its session lookup through the poll path:
+        """fortianalyzer_get_pcap_by_session routes its session lookup through the poll path:
         a matching row (without a pcapurl) returns the 'no_pcap' result after
         exactly one start, >=1 count, and one fetch -- never a fetch-before-
         complete invalid-tid string."""
@@ -520,7 +520,7 @@ class TestPCAPSearchPollPath:
     async def test_search_and_download_pcaps_proceeds_via_poll_path(
         self, monkeypatch: pytest.MonkeyPatch, tmp_path
     ) -> None:
-        """search_and_download_pcaps routes its search through the poll path:
+        """fortianalyzer_search_and_download_pcaps routes its search through the poll path:
         with pcap-bearing rows it proceeds past the search into the download
         loop after exactly one start, >=1 count, and one fetch. (The download
         itself is stubbed to return no data, so it 'proceeds' but reports a
@@ -558,7 +558,7 @@ class TestPCAPSearchPollPath:
     async def test_search_and_download_pcaps_empty_via_poll_path(
         self, monkeypatch: pytest.MonkeyPatch, tmp_path
     ) -> None:
-        """With no pcap-bearing rows, search_and_download_pcaps completes the
+        """With no pcap-bearing rows, fortianalyzer_search_and_download_pcaps completes the
         poll path and returns its empty result -- not a raw invalid-tid string."""
         monkeypatch.setenv("FAZ_ALLOWED_OUTPUT_DIRS", str(tmp_path))
         rows = [
@@ -820,7 +820,7 @@ class TestSearchAndDownloadQuota:
 
 
 class TestPcapBySessionRowSelection:
-    """get_pcap_by_session uses the returned row that carries a capture."""
+    """fortianalyzer_get_pcap_by_session uses the returned row that carries a capture."""
 
     @pytest.fixture(autouse=True)
     def _fast_polls(self, monkeypatch: pytest.MonkeyPatch) -> None:

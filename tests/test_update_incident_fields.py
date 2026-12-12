@@ -1,8 +1,8 @@
-"""update_incident refuses an update with nothing in it, and an incident severity (#204 item 10).
+"""fortianalyzer_update_incident refuses an update with nothing in it, and an incident severity (#204 item 10).
 
-With no field to change, update_incident sent an ``update`` with no fields
+With no field to change, fortianalyzer_update_incident sent an ``update`` with no fields
 and answered success. It also took ``critical`` and ``info`` as severities,
-which create_incident refuses: the incident enum is ``high``, ``medium`` and
+which fortianalyzer_create_incident refuses: the incident enum is ``high``, ``medium`` and
 ``low``. Both are now validation errors, and nothing is sent.
 """
 

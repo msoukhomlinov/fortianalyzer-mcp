@@ -1,14 +1,14 @@
 """The wait wrappers return the tid when a poll fails (#187 item A3).
 
-run_and_wait_report, run_and_wait_ioc_rescan and get_fortiview_data start a
+fortianalyzer_run_and_wait_report, fortianalyzer_run_and_wait_ioc_rescan and fortianalyzer_get_fortiview_data start a
 job on the appliance and then poll it. A poll that raised was answered with
 an error that held no tid, so the caller could not look at the job it had
 started, and a retry started a second one. The error now carries the tid and
 says how to look the job up.
 
-query_logs(group_by=...) runs the same FortiView polling. Its error envelope
+fortianalyzer_query_logs(group_by=...) runs the same FortiView polling. Its error envelope
 does not change: a FortiView tid under ``tid`` there would read as a
-fetch_more_logs handle.
+fortianalyzer_fetch_more_logs handle.
 """
 
 from __future__ import annotations
@@ -92,7 +92,7 @@ class TestRunAndWaitReport:
         assert result["tid"] == "tid-a3"
         assert result["message"] == (
             f"{POLL_ERROR}. The report was started as tid 'tid-a3' before this error: "
-            "look it up with get_running_reports() or fetch_report(tid='tid-a3') "
+            "look it up with fortianalyzer_get_running_reports() or fortianalyzer_fetch_report(tid='tid-a3') "
             "before starting another."
         )
 
@@ -120,7 +120,7 @@ class TestRunAndWaitIocRescan:
         assert result["tid"] == 4711
         assert result["message"] == (
             f"{POLL_ERROR}. The rescan was started as tid 4711 before this error: "
-            "look it up with get_ioc_rescan_status(tid=4711) before starting another."
+            "look it up with fortianalyzer_get_ioc_rescan_status(tid=4711) before starting another."
         )
 
     async def test_an_error_before_the_run_has_no_tid(
@@ -152,7 +152,7 @@ class TestGetFortiviewData:
         assert result["view_name"] == "top-sources"
         assert result["message"] == (
             f"{POLL_ERROR}. The query was started as tid 4242 before this error: "
-            "look it up with fetch_fortiview(tid=4242, view_name='top-sources') "
+            "look it up with fortianalyzer_fetch_fortiview(tid=4242, view_name='top-sources') "
             "before starting another."
         )
 
@@ -221,7 +221,7 @@ class TestGetFortiviewData:
             "status": "error",
             "error": "validation_error",
             "message": "Invalid parameter (url: GET /fortiview/run)",
-            "operation": "get_fortiview_data",
+            "operation": "fortianalyzer_get_fortiview_data",
             "retry_count": 0,
             "adom": "root",
             "tid": 4242,
@@ -231,7 +231,7 @@ class TestGetFortiviewData:
     async def test_query_logs_group_by_keeps_its_error_envelope(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """Control: the same polling failure under query_logs is unchanged."""
+        """Control: the same polling failure under fortianalyzer_query_logs is unchanged."""
         monkeypatch.setattr(log_tools, "get_faz_client", lambda: FortiViewClient())
 
         result = await log_tools.query_logs(

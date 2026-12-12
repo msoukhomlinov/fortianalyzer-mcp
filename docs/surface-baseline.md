@@ -6,9 +6,9 @@ plus the server instructions; tokens are bytes / 4.
 
 | Profile | Tools | Total bytes | ~Tokens | Instructions | Descriptions | inputSchema | outputSchema |
 |---|---|---|---|---|---|---|---|
-| `full` | 75 | 145,971 | 36,492 | 1,998 | 52,758 | 71,775 | 6,168 |
-| `dynamic` | 4 | 4,537 | 1,134 | 1,998 | 413 | 1,005 | 259 |
-| `dispatch` | 5 | 5,257 | 1,314 | 1,998 | 369 | 1,651 | 229 |
+| `full` | 75 | 149,303 | 37,326 | 2,327 | 54,364 | 72,125 | 6,168 |
+| `dynamic` | 4 | 4,890 | 1,223 | 2,327 | 413 | 1,005 | 261 |
+| `dispatch` | 5 | 5,666 | 1,417 | 2,327 | 369 | 1,681 | 233 |
 
 ## How the surface got here
 
@@ -17,14 +17,19 @@ plus the server instructions; tokens are bytes / 4.
   bytes, with 0 undescribed parameters.
 - Phase 2 (#2) added a described `preview` parameter to the 14 write tools (the injected `ctx` is the SDK context and is
   not in the schema): `full` +1,792 bytes, all in `inputSchema`.
-- Phase 3 (#3) moved the 13 KB instructions text into `faz_guide` and cut the instructions to 1,902 bytes: `full` fell
-  to about 145.9 KB with 75 tools, `dynamic` from 15,201 to about 4.4 KB with 4 tools. `faz_guide` is the one added tool
+- Phase 3 (#3) moved the 13 KB instructions text into `fortianalyzer_guide` and cut the instructions to 1,902 bytes: `full` fell
+  to about 145.9 KB with 75 tools, `dynamic` from 15,201 to about 4.4 KB with 4 tools. `fortianalyzer_guide` is the one added tool
   in both modes; in `dynamic` it is kept because the tid table and filter grammar have no other way to reach a model
   that only sees the discovery surface.
-- Phase 4 (#4) added the opt-in `dispatch` profile (`faz_search`, `faz_describe`, `faz_read`, `faz_write`, `faz_guide`),
+- Phase 4 (#4) added the opt-in `dispatch` profile (`fortianalyzer_search`, `fortianalyzer_describe`, `fortianalyzer_read`, `fortianalyzer_write`, `fortianalyzer_guide`),
   one sentence in the instructions (+96 bytes in every mode) and a third audit profile. `dispatch` costs 720 bytes more
   than `dynamic` and has 0 undescribed parameters; it splits reads from writes by tool, so a client that gates on
-  annotations can auto-approve `faz_read` and confirm `faz_write`.
+  annotations can auto-approve `fortianalyzer_read` and confirm `fortianalyzer_write`.
+
+- 2.21.0 prefixed every tool with `fortianalyzer_` (`docs/tool-rename-map.md`). Names, the tool names quoted in
+  descriptions and the instructions all got 14 characters longer per mention: `full` 145,971 -> 149,303 (+3,332, +2.3%),
+  `dynamic` 4,537 -> 4,890 (+353), `dispatch` 5,257 -> 5,666 (+409). About 330 bytes of every mode is the instructions
+  text. The tool count is unchanged. This is the cost of the fleet naming convention, accepted by the owner.
 
 ## Budgets (ratchet)
 
@@ -32,11 +37,11 @@ Set in `tests/conformance/surface-audit-<mode>.profile.json` and checked locally
 
 | Profile | `max_surface_bytes` | `max_tools` |
 |---|---|---|
-| `full` | 148,000 (+1.4%) | 75 (exact) |
-| `dynamic` | 4,600 (+1.4%) | 4 (exact) |
-| `dispatch` | 5,400 (+2.7%) | 5 (exact) |
+| `full` | 150,500 (+0.8%) | 75 (exact) |
+| `dynamic` | 4,950 (+1.2%) | 4 (exact) |
+| `dispatch` | 5,750 (+1.5%) | 5 (exact) |
 
-Headroom is small so wording edits pass, while a new tool or a pasted large docstring fails and forces a conscious
+The 2.21.0 bump was set to the measured prefixed surface plus a small margin (was 148,000 / 4,600 / 5,400), tighter than the earlier headroom. Headroom is small so wording edits pass, while a new tool or a pasted large docstring fails and forces a conscious
 budget bump in the same PR. Lower the budget whenever the surface shrinks.
 
 ## Findings

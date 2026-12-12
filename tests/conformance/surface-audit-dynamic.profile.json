@@ -3,7 +3,7 @@
   "audit_line_pattern": "API Request:",
   "credentials_source": "tests/conformance/surface-audit-dynamic.placeholder.env",
   "internal_patterns": [],
-  "max_surface_bytes": 4600,
+  "max_surface_bytes": 4950,
   "max_tools": 4,
   "surface_calls": []
 }

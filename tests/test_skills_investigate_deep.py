@@ -3,10 +3,10 @@
 Same conventions as ``test_skills_investigate.py``: composed handlers
 import their tool functions lazily, so they are patched at their defining
 modules with ``autospec=True``; the dispatcher path is exercised through
-``faz_skill``. investigate_deep composes the whole ``investigate`` bundle
+``fortianalyzer_skill``. investigate_deep composes the whole ``investigate`` bundle
 (reused as the base) plus a backward root-cause chain and a forward
 per-entity lateral log_search fan-out, so the mocks are the union of the
-base composition's readers plus ``query_logs`` for the forward pass.
+base composition's readers plus ``fortianalyzer_query_logs`` for the forward pass.
 """
 
 from typing import Any
@@ -54,7 +54,7 @@ def ok(**fields: Any) -> dict[str, Any]:
 
 
 def logs_ok(rows: list[dict[str, Any]]) -> dict[str, Any]:
-    """A successful query_logs envelope."""
+    """A successful fortianalyzer_query_logs envelope."""
     return {"status": "success", "tid": 1, "logs": rows, "total": len(rows)}
 
 

@@ -1,4 +1,4 @@
-"""Packaged skills for the ``faz_guide`` tool.
+"""Packaged skills for the ``fortianalyzer_guide`` tool.
 
 The long-form usage rules that used to ship in the server instructions
 (about 13 KB on every handshake) live here and are returned on request. They
@@ -30,15 +30,15 @@ A tid from one family is never valid in another. Pairings:
 
 | Started by        | Consumed by                          | What the tid is |
 |-------------------|--------------------------------------|-----------------|
-| query_logs        | fetch_more_logs, cancel_log_search   | int, REUSABLE pagination handle -- NOT the appliance task id |
-| run_fortiview     | fetch_fortiview                      | int appliance task id, one-shot, only valid with the SAME view_name |
-| run_report        | fetch_report, get_report_data        | a UUID string, not an int |
-| run_ioc_rescan    | get_ioc_rescan_status                | int appliance task id, different job type |
-| search_ips_logs   | nothing                              | vestigial echo of an already-reaped id -- not usable for anything |
+| fortianalyzer_query_logs        | fortianalyzer_fetch_more_logs, fortianalyzer_cancel_log_search   | int, REUSABLE pagination handle -- NOT the appliance task id |
+| fortianalyzer_run_fortiview     | fortianalyzer_fetch_fortiview                      | int appliance task id, one-shot, only valid with the SAME view_name |
+| fortianalyzer_run_report        | fortianalyzer_fetch_report, fortianalyzer_get_report_data        | a UUID string, not an int |
+| fortianalyzer_run_ioc_rescan    | fortianalyzer_get_ioc_rescan_status                | int appliance task id, different job type |
+| fortianalyzer_search_ips_logs   | nothing                              | vestigial echo of an already-reaped id -- not usable for anything |
 
 The logsearch tid is the one that misleads. The appliance reaps its task
 after the first fetch, so the int you get back is a local, reusable handle
-into an in-process registry; fetch_more_logs re-runs the search at the new
+into an in-process registry; fortianalyzer_fetch_more_logs re-runs the search at the new
 offset rather than reading a cursor. Consequences you will observe and should
 not treat as bugs: `total` is frozen at the page-0 baseline for the handle's
 life while `page_total` carries the live per-page count, drift between them
@@ -46,14 +46,14 @@ is reported via `total_count_stability`/`total_drift_detected` instead of
 being smoothed over, a handle is bound to the ADOM that created it
 (`adom_mismatch`), and a `count == 0` page terminates paging.
 
-Prefer the wrappers that hide the two-step entirely: get_fortiview_data,
-run_and_wait_report, run_and_wait_ioc_rescan. Reach for the raw
+Prefer the wrappers that hide the two-step entirely: fortianalyzer_get_fortiview_data,
+fortianalyzer_run_and_wait_report, fortianalyzer_run_and_wait_ioc_rescan. Reach for the raw
 run/fetch pairs only when you need to poll or cancel yourself.
 """,
     ),
     "filter-grammar": Skill(
         "Write a log, device or task filter that matches what you meant: structured `filters`, ops, raw `filter` syntax, negation.",
-        "Any query_logs, search_devices, list_tasks or other call that takes `filters`/`filter`.",
+        "Any fortianalyzer_query_logs, fortianalyzer_search_devices, fortianalyzer_list_tasks or other call that takes `filters`/`filter`.",
         """\
 ## Filters
 
@@ -69,7 +69,7 @@ handled for you:
 
 English field names are accepted where they are unambiguous (source_ip,
 destination_port, application, policy_id); bare "port" and "country" are not,
-because they do not say src or dst. get_log_fields(name_filter="...") lists
+because they do not say src or dst. fortianalyzer_get_log_fields(name_filter="...") lists
 what a logtype actually carries -- the unfiltered catalogue runs to hundreds of
 entries.
 
@@ -85,7 +85,7 @@ FortiAnalyzer's own parser accepts more than that, but nothing beyond this set
 is verified against this API here, so treat anything else as an experiment you
 run through `filter`.
 
-search_devices and list_tasks take the same `filters` parameter, with two
+fortianalyzer_search_devices and fortianalyzer_list_tasks take the same `filters` parameter, with two
 exceptions: `not_contains` is rejected there, because every candidate spelling
 silently matches zero rows on the appliance -- use `ne` with exact values or
 exclude matches yourself -- and `contains` is rejected on the code-valued
@@ -121,9 +121,9 @@ therefore agree or nothing matches. `os_version_filter` takes
 13 read tools take `fields`. Not every read tool does -- check the
 docstring. They are:
 
-  query_logs, fetch_more_logs, search_log_file, get_alerts, get_alert_logs,
-  get_incidents, get_endpoints, get_endusers, get_report_history,
-  get_fortiview_data, search_devices, list_adoms, list_devices
+  fortianalyzer_query_logs, fortianalyzer_fetch_more_logs, fortianalyzer_search_log_file, fortianalyzer_get_alerts, fortianalyzer_get_alert_logs,
+  fortianalyzer_get_incidents, fortianalyzer_get_endpoints, fortianalyzer_get_endusers, fortianalyzer_get_report_history,
+  fortianalyzer_get_fortiview_data, fortianalyzer_search_devices, fortianalyzer_list_adoms, fortianalyzer_list_devices
 
   fields omitted   -> the curated set for that vocabulary, where one exists
   fields=["*"]     -> the full object
@@ -131,7 +131,7 @@ docstring. They are:
 
 The curated set carries identity, the discriminator, the magnitude, the
 human-readable summary, and every key another tool takes as input -- so
-`sessionid` survives for get_pcap_by_session and `alertid` for get_alert_logs.
+`sessionid` survives for fortianalyzer_get_pcap_by_session and `alertid` for fortianalyzer_get_alert_logs.
 It is a default, not a ceiling: ask for `["*"]` whenever you need the rest.
 
 Which vocabularies are curated is not uniform, and the response says which
@@ -143,15 +143,15 @@ case you got:
 - NOT curated: uncommon logtypes (voip, icap, dlp, ...), every FortiView view,
   and report history -- there is no verified catalogue of what those emit, so
   omitting `fields` returns the FULL row plus a warning naming `fields`, never
-  a guessed subset. list_adoms and list_devices have no curated default either;
+  a guessed subset. fortianalyzer_list_adoms and fortianalyzer_list_devices have no curated default either;
   omitting `fields` there means no projection at all.
 
 `fields_returned` in every response lists the keys the rows carry, and is
 reported even when a page comes back empty -- that is the only signal of what
 is queryable next when there are no rows to inspect.
 
-Where the trim happens differs, and it matters for response size: list_adoms,
-list_devices and search_devices project on the appliance, so `fields` also
+Where the trim happens differs, and it matters for response size: fortianalyzer_list_adoms,
+fortianalyzer_list_devices and fortianalyzer_search_devices project on the appliance, so `fields` also
 shrinks what crosses the wire. Everywhere else the appliance sends the whole
 row and the trim is in-process -- it saves your context, not bandwidth.
 
@@ -160,18 +160,18 @@ row and the trim is in-process -- it saves your context, not bandwidth.
 The biggest wins, all consequences of the Projection section above rather than
 separate advice:
 
-- list_adoms and list_devices have no curated default, so they return every
+- fortianalyzer_list_adoms and fortianalyzer_list_devices have no curated default, so they return every
   field, most of them empty placeholders. Pass e.g. fields=["name","state"] or
   fields=["name","ip","os_ver","platform_str"] and the response shrinks by an
-  order of magnitude. search_devices trims by default; these two do not.
+  order of magnitude. fortianalyzer_search_devices trims by default; these two do not.
 - The uncurated vocabularies above (FortiView views, uncommon logtypes, report
   history) return full rows for the same reason. Name the columns you want.
-- get_log_fields takes name_filter -- the unfiltered catalogue is hundreds of
+- fortianalyzer_get_log_fields takes name_filter -- the unfiltered catalogue is hundreds of
   entries.
 
 ## Error shapes are not yet uniform
 
-The log-search and traffic families, plus search_devices and list_tasks,
+The log-search and traffic families, plus fortianalyzer_search_devices and fortianalyzer_list_tasks,
 return a machine-readable envelope:
 `{status, error, message, operation, retry_count}`, often with a
 `recommendation` naming the tool call that recovers. The remaining tool
@@ -181,11 +181,11 @@ so branch on `status` first and treat `error` as present-if-available.
     ),
     "find-log-evidence": Skill(
         "Answer a log question (rows, top-N, counts, per-policy) with the right tool and an honest exactness claim.",
-        "Choosing between query_logs, get_fortiview_data, search_log_file, search_ips_logs and analyze_policy_traffic.",
+        "Choosing between fortianalyzer_query_logs, fortianalyzer_get_fortiview_data, fortianalyzer_search_log_file, fortianalyzer_search_ips_logs and fortianalyzer_analyze_policy_traffic.",
         """\
 ## Aggregation
 
-Three parameters on query_logs, mutually exclusive, and the names carry the
+Three parameters on fortianalyzer_query_logs, mutually exclusive, and the names carry the
 guarantee:
 
   group_by="srcip"        exact. The appliance counted it.
@@ -227,28 +227,28 @@ returns every bucket.
 Before quoting any sample_by number, read `is_exact`. When it is false,
 `analysis_mode` is "bounded_sample" and `total_hits` is a floor, not a total.
 
-analyze_policy_traffic is the same idea fanned out across policies: it takes
+fortianalyzer_analyze_policy_traffic is the same idea fanned out across policies: it takes
 the same sample_by and top_n and reports each policy separately under a shared
 query budget.
 
 ## Choosing among overlapping tools
 
-- Raw log rows, any logtype, any filter -> query_logs.
-- query_logs finds nothing while get_log_stats shows the device logging with
+- Raw log rows, any logtype, any filter -> fortianalyzer_query_logs.
+- fortianalyzer_query_logs finds nothing while fortianalyzer_get_log_stats shows the device logging with
   `log-db-size` 0 (a FortiManager with the FortiAnalyzer feature) ->
-  search_log_file, which reads one device's log file instead.
+  fortianalyzer_search_log_file, which reads one device's log file instead.
 - "How much / top N", where the dimension is one FortiAnalyzer aggregates
-  natively for that logtype -> query_logs(group_by="srcip"), or
-  get_fortiview_data(view_name=...) when you want the view's own columns. Both
-  are exact *unfiltered*; a filtered get_fortiview_data is not -- the view may
+  natively for that logtype -> fortianalyzer_query_logs(group_by="srcip"), or
+  fortianalyzer_get_fortiview_data(view_name=...) when you want the view's own columns. Both
+  are exact *unfiltered*; a filtered fortianalyzer_get_fortiview_data is not -- the view may
   ignore the filter without erroring and return an unfiltered top-N, which is
   why group_by forwards only the filters named above.
 - "How much / top N" for any other dimension, for any logtype, or with a filter
-  group_by does not take -> query_logs(sample_by=["..."]). Bounded, and the
+  group_by does not take -> fortianalyzer_query_logs(sample_by=["..."]). Bounded, and the
   response says so.
-- Per-policy breakdowns across several policies -> analyze_policy_traffic.
-- IPS/attack events, especially with PCAP -> search_ips_logs.
-- Unsure what is filterable -> get_log_fields(name_filter="...").
+- Per-policy breakdowns across several policies -> fortianalyzer_analyze_policy_traffic.
+- IPS/attack events, especially with PCAP -> fortianalyzer_search_ips_logs.
+- Unsure what is filterable -> fortianalyzer_get_log_fields(name_filter="...").
 """,
     ),
     "time-ranges": Skill(
@@ -268,13 +268,13 @@ only ("1-hour", "6-hour", "12-hour", "24-hour", "1-day", "7-day", "30-day",
 "90-day"), plus the appliance's own "last-N-hours/-days/-weeks/-months"
 spelling and custom pairs; sub-hour presets are a hard error there.
 
-Where a relative window ends depends on the tool. query_logs (and
-fetch_more_logs, which reuses its window) and analyze_policy_traffic end it at
+Where a relative window ends depends on the tool. fortianalyzer_query_logs (and
+fortianalyzer_fetch_more_logs, which reuses its window) and fortianalyzer_analyze_policy_traffic end it at
 the appliance's newest ingested log, or at this server's clock when no log
-time is found. run_report and run_and_wait_report pass the period to the
+time is found. fortianalyzer_run_report and fortianalyzer_run_and_wait_report pass the period to the
 appliance to resolve. Every other tool (alerts, incidents, FortiView,
-get_report_history, search_ips_logs, UEBA) ends it at this server's clock. So
-with the newest log three days old, query_logs and get_alerts given the same
+fortianalyzer_get_report_history, fortianalyzer_search_ips_logs, UEBA) ends it at this server's clock. So
+with the newest log three days old, fortianalyzer_query_logs and fortianalyzer_get_alerts given the same
 "1-hour" cover different hours. The bounds go out in the appliance's
 timezone, because FortiAnalyzer reads naive timestamps in its own.
 """,

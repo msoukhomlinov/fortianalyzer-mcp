@@ -126,9 +126,9 @@ async def run_fortiview(
         dict with TID for fetching results
 
     Example:
-        >>> result = await run_fortiview("top-sources", time_range="24-hour", sort_by="bandwidth")
+        >>> result = await fortianalyzer_run_fortiview("top-sources", time_range="24-hour", sort_by="bandwidth")
         >>> tid = result["tid"]
-        >>> # Use fetch_fortiview to get results
+        >>> # Use fortianalyzer_fetch_fortiview to get results
     """
     try:
         # Validate inputs
@@ -199,15 +199,15 @@ async def fetch_fortiview(
     Retrieves results from a previously started FortiView query.
 
     Args:
-        tid: Task ID from run_fortiview
-        view_name: Same view name used in run_fortiview
+        tid: Task ID from fortianalyzer_run_fortiview
+        view_name: Same view name used in fortianalyzer_run_fortiview
         adom: ADOM name (default: from config DEFAULT_ADOM)
 
     Returns:
         dict with FortiView analytics data
 
     Example:
-        >>> result = await fetch_fortiview(tid=12345, view_name="top-sources")
+        >>> result = await fortianalyzer_fetch_fortiview(tid=12345, view_name="top-sources")
         >>> for item in result["data"]:
         ...     print(f"{item['srcip']}: {item['bytes']} bytes")
     """
@@ -247,7 +247,7 @@ async def fetch_fortiview(
         if not complete:
             response["warning"] = (
                 "Query is still running; data is a partial aggregate. "
-                "Fetch again until complete=true, or use get_fortiview_data."
+                "Fetch again until complete=true, or use fortianalyzer_get_fortiview_data."
             )
         return response
     except Exception as e:
@@ -278,8 +278,8 @@ async def _get_fortiview_data_impl(
 ) -> dict[str, Any]:
     """Run the FortiView run/poll/fetch workflow against an already-resolved window.
 
-    Split out of :func:`get_fortiview_data` so a caller that has already
-    resolved its own time window through a different anchor -- ``query_logs``'s
+    Split out of :func:`fortianalyzer_get_fortiview_data` so a caller that has already
+    resolved its own time window through a different anchor -- ``fortianalyzer_query_logs``'s
     ``group_by`` dispatch resolves via the log-clock-anchored
     :func:`~fortianalyzer_mcp.utils.log_clock.resolve_time_window`, not this
     module's FAZ-system-tz "now" anchor -- can reuse this workflow without
@@ -288,10 +288,10 @@ async def _get_fortiview_data_impl(
     ``time_range``/``timezone`` drift from the window FortiView actually
     scanned, which ``is_exact: true`` cannot afford.
 
-    Does not itself catch exceptions: :func:`get_fortiview_data` catches for
-    its own callers, while ``query_logs`` lets an exception here fall through
+    Does not itself catch exceptions: :func:`fortianalyzer_get_fortiview_data` catches for
+    its own callers, while ``fortianalyzer_query_logs`` lets an exception here fall through
     to its own outer handler so the failure comes back as one full
-    ``query_logs`` error envelope rather than a second, differently-shaped one.
+    ``fortianalyzer_query_logs`` error envelope rather than a second, differently-shaped one.
 
     ``started``, when given, receives the ``tid`` as soon as the query is
     started, so a caller that catches can name the query it started (#187).
@@ -300,7 +300,7 @@ async def _get_fortiview_data_impl(
     """
     # Convert device string to API format. Serial-shaped values must go under
     # devid (a serial under devname silently matches nothing), and every
-    # all-devices spelling -- including the All_FortiGate that query_logs's
+    # all-devices spelling -- including the All_FortiGate that fortianalyzer_query_logs's
     # own device parameter advertises -- is translated to FortiView's
     # All_Device, which is the only one this endpoint answers for.
     device_filter = build_fortiview_device_filter(device)
@@ -402,7 +402,7 @@ async def get_fortiview_data(
     Handles the two-step TID workflow automatically.
 
     Args:
-        view_name: FortiView view type (see run_fortiview for options)
+        view_name: FortiView view type (see fortianalyzer_run_fortiview for options)
         adom: ADOM name (default: from config DEFAULT_ADOM)
         device: Device filter (serial number or name, optional). Omit for all
             devices; any "All_*" group is translated to FortiView's own
@@ -419,9 +419,9 @@ async def get_fortiview_data(
             (docs/probes/2026-07-fortiview-surface.md). A silently ignored
             filter returns an unfiltered top-N that looks exact. When the
             answer must be filtered, prefer
-            query_logs(sample_by=[...], filters=[...]), which applies the
+            fortianalyzer_query_logs(sample_by=[...], filters=[...]), which applies the
             filter and labels its result as a bounded sample. This is also why
-            query_logs(group_by=...) forwards a filter here only on the field
+            fortianalyzer_query_logs(group_by=...) forwards a filter here only on the field
             each view was measured to accept, and refuses any other.
         limit: Maximum results (default: 20). This caps the *groups* the view
             ranks; a full-length list means the ranking was cut off, not that
@@ -447,7 +447,7 @@ async def get_fortiview_data(
         started carries its ``tid`` and ``view_name``.
 
     Example:
-        >>> result = await get_fortiview_data(
+        >>> result = await fortianalyzer_get_fortiview_data(
         ...     "top-sources",
         ...     time_range="24-hour",
         ...     limit=10,
@@ -490,7 +490,7 @@ async def get_fortiview_data(
         return error_response(
             error="validation_error",
             message=e,
-            operation="get_fortiview_data",
+            operation="fortianalyzer_get_fortiview_data",
             adom=adom,
             **started_ids,
         )
@@ -504,7 +504,7 @@ async def get_fortiview_data(
                 "view_name": view_name,
                 "message": (
                     f"{redact(str(e))}. The query was started as tid {tid} before this "
-                    f"error: look it up with fetch_fortiview(tid={tid}, "
+                    f"error: look it up with fortianalyzer_fetch_fortiview(tid={tid}, "
                     f"view_name='{view_name}') before starting another."
                 ),
             }

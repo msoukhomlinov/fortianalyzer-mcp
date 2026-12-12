@@ -1,4 +1,4 @@
-"""run_and_wait_ioc_rescan reads a failed state before the percentage (#204 item 8).
+"""fortianalyzer_run_and_wait_ioc_rescan reads a failed state before the percentage (#204 item 8).
 
 The poll checked ``percentage >= 100`` before the failed states, so
 ``{"state": "failed", "percentage": 100}`` returned ``status: success``. A
