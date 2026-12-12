@@ -62,7 +62,8 @@ async def test_over_cap_returns_the_overflow_error_and_nothing_else() -> None:
     assert result["error"] == "RESULT_TOO_LARGE"
     assert result["attempted_bytes"] == size and result["cap_bytes"] == 1000
     assert "1000-byte cap" in result["message"] and "narrow" in result["next"]
-    assert any("limit" in line for line in result["narrowing"])
+    assert "tid" not in result  # no log-search handle in this result
+    assert not any("fortianalyzer_fetch_more_logs" in line for line in result["narrowing"])
     assert "logs" not in result and "198.51.100.7" not in json.dumps(result)
 
 
@@ -91,13 +92,52 @@ async def test_zero_installs_nothing() -> None:
     assert tool is big
 
 
-async def test_paging_tools_get_paging_advice() -> None:
-    async def fortianalyzer_fetch_more_logs() -> dict[str, Any]:
-        return {"x": "y" * 5000}
+async def test_overflowing_first_search_carries_a_usable_handle(estate_faz: Any) -> None:
+    """The envelope names the tid of the search that ran; fetch_more_logs honours it."""
+    bare = inspect.unwrap(log_tools.query_logs)
+    tool = capped(500, bare, name="fortianalyzer_query_logs")
+    kwargs = {"adom": "acme", "logtype": "traffic", "time_range": AFTER_RANGE, "fields": ["*"]}
+    result = await tool(limit=200, **kwargs)
+    assert result["error"] == "RESULT_TOO_LARGE" and "logs" not in result
+    tid = result["tid"]
+    assert isinstance(tid, int)
+    paging = [line for line in result["narrowing"] if "fetch_more_logs" in line]
+    assert len(paging) == 1 and f"tid={tid}" in paging[0]
+    page = await log_tools.fetch_more_logs(tid=tid, limit=3, offset=0)
+    assert page["status"] == "success" and page["tid"] == tid and page["count"] == 3
 
-    result = await capped(1000, fortianalyzer_fetch_more_logs)()
-    advice = " ".join(result["narrowing"])
-    assert "same tid" in advice and "stays valid" in advice
+
+async def test_no_handle_in_the_result_means_no_tid_advice() -> None:
+    async def fortianalyzer_query_logs(limit: int = 1) -> dict[str, Any]:
+        return {"status": "success", "logs": [{"x": "y" * 5000}]}  # a page with no handle
+
+    result = await capped(1000, fortianalyzer_query_logs)()
+    assert "tid" not in result
+    assert "tid" not in " ".join(result["narrowing"])
+
+
+async def test_a_one_shot_task_id_is_never_carried() -> None:
+    async def fortianalyzer_fetch_fortiview(limit: int = 1) -> dict[str, Any]:
+        return {"status": "success", "tid": 77, "logs": ["y" * 5000]}
+
+    result = await capped(1000, fortianalyzer_fetch_fortiview)()
+    assert "tid" not in result and "77" not in json.dumps(result)
+
+
+async def test_every_advice_names_only_parameters_the_tool_has() -> None:
+    from fortianalyzer_mcp import server
+    from fortianalyzer_mcp.result_cap import _advice
+
+    named = ("time_range", "fields", "limit", "top_n", "group_by", "count_only")
+    tools = await server.mcp.list_tools()
+    assert len(tools) > 50
+    for tool in tools:
+        props = set(tool.input_schema["properties"]) if hasattr(tool, "input_schema") else set()
+        text = " ".join(_advice(props, None))
+        for name in named:
+            assert name not in text or name in props, (tool.name, name)
+    fetch = next(t for t in tools if t.name == "fortianalyzer_fetch_more_logs")
+    assert {"tid", "limit", "offset"} <= set(fetch.input_schema["properties"])
 
 
 async def test_under_cap_results_are_identical_to_the_bare_tool(estate_faz: Any) -> None:
@@ -268,6 +308,11 @@ def test_the_cap_covers_every_mode(mode: str) -> None:
     assert result["error"] == "RESULT_TOO_LARGE"
     assert result["attempted_bytes"] == serialised_size(uncapped)
     assert "data" not in result
+    from fortianalyzer_mcp.result_cap import _advice
+    from fortianalyzer_mcp.tools import event_tools
+
+    own = set(inspect.signature(event_tools.get_alerts).parameters)
+    assert result["narrowing"] == _advice(own, None)  # the resolved tool's parameters, per mode
 
 
 @pytest.mark.parametrize("mode", ["dispatch", "dynamic"])

@@ -24,7 +24,7 @@ from fortianalyzer_mcp.instructions import build_instructions
 from fortianalyzer_mcp.naming import LEGACY, PREFIX, install_prefix
 from fortianalyzer_mcp.param_docs import install_param_docs
 from fortianalyzer_mcp.query.filters import FilterCondition
-from fortianalyzer_mcp.result_cap import install_result_cap
+from fortianalyzer_mcp.result_cap import install_result_cap, note_params
 from fortianalyzer_mcp.tool_annotations import READ_ONLY, READ_ONLY_LOCAL, UNCONSTRAINED
 from fortianalyzer_mcp.utils.config import get_settings
 from fortianalyzer_mcp.utils.responses import error_response
@@ -584,6 +584,7 @@ async def _run_operation(
         )  # fmt: skip
 
     if tool_name in _skill_specs():
+        note_params(_skill_specs()[tool_name].params_model.model_fields)
         return await tool_map[tool_name](params, operation)
 
     for param, (model, shape) in _structured_params().items():
@@ -597,6 +598,7 @@ async def _run_operation(
             )
 
     tool_func = tool_map[tool_name]
+    note_params(inspect.signature(tool_func).parameters)
     if preview:
         params["preview"] = True
     try:

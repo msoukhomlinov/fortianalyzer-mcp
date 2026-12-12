@@ -29,7 +29,7 @@ from fortianalyzer_mcp.naming import public_name
 from fortianalyzer_mcp.utils.responses import error_response
 
 # One mutable holder per outermost call; write_policy flips it when a write is sent.
-_CALL: ContextVar[dict[str, bool] | None] = ContextVar("faz_result_cap_call", default=None)
+_CALL: ContextVar[dict[str, Any] | None] = ContextVar("faz_result_cap_call", default=None)
 
 _PAGING_TOOLS = {"fortianalyzer_query_logs", "fortianalyzer_fetch_more_logs"}
 
@@ -50,22 +50,58 @@ def serialised_size(result: Any) -> int:
         return len(text.encode("utf-8", "surrogatepass"))
 
 
-def _advice(target: str) -> list[str]:
-    advice = [
-        "use a shorter time window",
-        "request fewer fields (fields=[...])",
-        "lower limit or top_n",
-    ]
-    if target in _PAGING_TOOLS:
+def note_params(names: Any) -> None:
+    """Called by the dispatchers with the parameter names of the operation they resolved."""
+    holder = _CALL.get()
+    if holder is not None:
+        holder["params"] = set(names)
+
+
+def _handle(target: str, result: Any) -> int | None:
+    """The reusable log-search handle in a dropped result, else None.
+
+    Only a log page from fortianalyzer_query_logs / fortianalyzer_fetch_more_logs carries one
+    (guide: tid-families). A FortiView, report or rescan id is one-shot or another family and
+    is never carried, because the paging advice would not apply to it.
+    """
+    if not isinstance(result, dict):
+        return None
+    tid = result.get("tid")
+    if (
+        target in _PAGING_TOOLS
+        and "logs" in result
+        and isinstance(tid, int)
+        and not isinstance(tid, bool)
+    ):
+        return tid
+    return None
+
+
+def _advice(params: set[str], tid: int | None) -> list[str]:
+    """Narrowing steps the tool can follow: only parameters it really has."""
+    advice = []
+    if "time_range" in params:
+        advice.append("use a shorter time_range")
+    if "fields" in params:
+        advice.append("request fewer fields (fields=[...])")
+    for name in ("limit", "top_n"):
+        if name in params:
+            advice.append(f"lower {name}")
+    if tid is not None:
         advice.append(
-            "to page, call fortianalyzer_fetch_more_logs with the same tid, a lower limit "
-            "and an offset; the tid stays valid"
+            f"page with fortianalyzer_fetch_more_logs(tid={tid}, limit=<lower>, offset=<n>); "
+            f"{tid} is the reusable log-search handle of the search that just ran and stays valid"
         )
+    if {"group_by", "count_only"} <= params:
         advice.append("or aggregate instead of reading rows (group_by, count_only)")
-    return advice
+    return advice or ["narrow the request's scope or filters; this tool has no size parameter"]
 
 
-def overflow_error(operation: str, target: str, size: int, cap: int) -> dict[str, Any]:
+def overflow_error(
+    operation: str, target: str, size: int, cap: int, params: set[str], result: Any
+) -> dict[str, Any]:
+    tid = _handle(target, result)
+    extra = {"tid": tid} if tid is not None else {}
     return error_response(
         error="RESULT_TOO_LARGE",
         message=(
@@ -76,8 +112,9 @@ def overflow_error(operation: str, target: str, size: int, cap: int) -> dict[str
         attempted_bytes=size,
         cap_bytes=cap,
         next="narrow the request and call again",
-        narrowing=_advice(target),
+        narrowing=_advice(params, tid),
         retryable=False,
+        **extra,
     )
 
 
@@ -111,7 +148,7 @@ def install_result_cap(mcp: Any, max_bytes: int | None = None) -> None:
     cap = max_bytes
     original_tool = mcp.tool
 
-    def check(fn: Any, kwargs: dict[str, Any], result: Any, holder: dict[str, bool]) -> Any:
+    def check(fn: Any, kwargs: dict[str, Any], result: Any, holder: dict[str, Any]) -> Any:
         size = serialised_size(result)
         if size <= cap:
             return result
@@ -121,7 +158,10 @@ def install_result_cap(mcp: Any, max_bytes: int | None = None) -> None:
         target = given if isinstance(given, str) else name
         if holder["write_sent"]:
             return omitted_write(name, target, size, cap)
-        return overflow_error(name, target, size, cap)
+        params = holder.get("params")
+        if params is None:  # a direct call: the tool's own signature
+            params = set() if "tool_name" in kwargs else set(inspect.signature(fn).parameters)
+        return overflow_error(name, target, size, cap, params, result)
 
     def patched_tool(*args: Any, **kwargs: Any) -> Any:
         decorator = original_tool(*args, **kwargs)
