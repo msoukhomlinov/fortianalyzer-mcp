@@ -304,6 +304,8 @@ through `fortianalyzer_read`; full mode: `fortianalyzer_skill` with skill
 - `around_change`: `length_hours` before `change_time` against the same length after
   it (`gap_hours` leaves out the settling period). Best for a short change window,
   but compares a weekday afternoon with whatever came before it.
+  To find the time, run `config_changes` with adom, device and time_range. Pass a
+  result.changes row as `change_ref` in place of `change_time` in the same ADOM.
 - `same_weekday`: the `length_hours` from `change_time` against the same weekday and
   clock hours `baseline_weeks` earlier. Prefer it when the change window is shorter
   than a week: it cancels the weekday and office-hours cycle.

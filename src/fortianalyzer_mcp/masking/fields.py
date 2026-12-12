@@ -243,6 +243,7 @@ FIELD_TYPES: dict[str, str] = {
     "remotedevname": HOSTNAME,
     "domainctrlname": HOSTNAME,
     # --- username carriers
+    "cfgobj": USERNAME,  # configuration object labels may identify users or hosts
     "user": USERNAME,
     # fortiview-sources ships this beside the covered "unauthuser"; the
     # live sweep measured 5 of 5 payload shapes riding out verbatim

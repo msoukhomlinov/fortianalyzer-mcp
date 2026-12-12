@@ -10,9 +10,11 @@ All parameter models use ``extra="forbid"`` so a mistyped parameter is a
 validation error instead of a silent no-op.
 """
 
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, WithJsonSchema, field_validator, model_validator
+
+from fortianalyzer_mcp.skills.config_changes import ConfigChange
 
 #: Version of the skill output schemas. Bumped only on breaking contract
 #: changes; additive fields do not bump it.
@@ -1634,6 +1636,11 @@ class CompareWindowsSpec(BaseModel):
     after: str | None = Field(default=None, description="explicit: 'start|end' (FAZ-local)")
     change_time: str | None = Field(
         default=None, description="around_change / same_weekday: 'YYYY-MM-DD HH:MM:SS' FAZ-local"
+    )
+    # Describe the row by reference to keep both comparison schemas under 4 KiB.
+    # Validate against the complete output contract when the skill is called.
+    change_ref: Annotated[ConfigChange, WithJsonSchema({"type": "object"})] | None = Field(
+        default=None, description="around_change: one config_changes row in place of change_time"
     )
     length_hours: float | None = Field(
         default=None, gt=0, le=720, description="Elapsed hours of each window (not explicit)"

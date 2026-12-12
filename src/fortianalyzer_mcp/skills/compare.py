@@ -603,12 +603,12 @@ def _refuse_scope(params: CompareWindowsParams, metrics: list[str]) -> None:
             )
 
 
-def _windows(spec: CompareWindowsSpec, tz: ZoneInfo | None) -> ComparisonWindows:
+def _windows(spec: CompareWindowsSpec, tz: ZoneInfo | None, adom: str) -> ComparisonWindows:
     # A field this mode does not read would be dropped silently: refuse it by name.
     unused = {
-        "explicit": {"change_time", "length_hours", "gap_hours", "baseline_weeks"},
+        "explicit": {"change_ref", "change_time", "length_hours", "gap_hours", "baseline_weeks"},
         "around_change": {"before", "after", "baseline_weeks"},
-        "same_weekday": {"before", "after", "gap_hours"},
+        "same_weekday": {"change_ref", "before", "after", "gap_hours"},
     }[spec.mode] & spec.model_fields_set
     if unused:
         raise SkillParamError(
@@ -621,12 +621,19 @@ def _windows(spec: CompareWindowsSpec, tz: ZoneInfo | None) -> ComparisonWindows
                 "explicit", faz_tz=tz, before=spec.before, after=spec.after
             )
         else:
-            if spec.change_time is None or spec.length_hours is None:
+            change_time = spec.change_time
+            if spec.change_ref is not None:
+                if change_time is not None:
+                    raise ValueError("provide change_ref or change_time, not both")
+                if spec.change_ref.adom != adom or spec.change_ref.timezone != str(tz):
+                    raise ValueError("change_ref needs the same ADOM and FAZ time zone")
+                change_time = spec.change_ref.change_time
+            if change_time is None or spec.length_hours is None:
                 raise ValueError(f"{spec.mode} needs change_time and length_hours")
             cw = build_comparison_windows(
                 spec.mode,
                 faz_tz=tz,
-                change_time=spec.change_time,
+                change_time=change_time,
                 length=timedelta(hours=spec.length_hours),
                 gap=timedelta(hours=spec.gap_hours),
                 baselines=spec.baseline_weeks,
@@ -692,9 +699,9 @@ async def run_compare_windows(params: CompareWindowsParams) -> CompareWindowsRes
     await client.ensure_connected()
     # The system timezone is cached by the client and, like the connect, is not counted.
     tz = await client.get_system_timezone()
-    cw = _windows(params.windows, tz)
-    wb, wa = cw.by_role("before"), cw.by_role("after")
     adom = validate_adom(params.adom or get_default_adom())
+    cw = _windows(params.windows, tz, adom)
+    wb, wa = cw.by_role("before"), cw.by_role("after")
     device = params.device
     budget = Budget(params.query_budget)
     fetch = Fetch(budget, params.timeout, log_tools.LOGSEARCH_CONCURRENCY_LIMIT)

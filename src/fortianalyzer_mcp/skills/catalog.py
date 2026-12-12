@@ -15,6 +15,7 @@ from fortianalyzer_mcp.skills import (
     abuse_candidates,
     auth_anomalies,
     compare,
+    config_changes,
     enrich_ips,
     handlers,
     policy_hygiene,
@@ -267,6 +268,15 @@ SKILLS: dict[str, SkillSpec] = {
             params_model=DeepInvestigateParams,
             output_model=DeepInvestigation,
             handler=handlers.run_investigate_deep,
+        ),
+        SkillSpec(
+            id="config_changes",
+            tier="analysis",
+            description="Audit FortiGate configuration changes by admin, device, VDOM, object "
+            "and session from system event logs. Pass a change row to compare_windows.",
+            params_model=config_changes.ConfigChangesParams,
+            output_model=config_changes.ConfigChangesResult,
+            handler=config_changes.run_config_changes,
         ),
         SkillSpec(
             id="compare_windows",
