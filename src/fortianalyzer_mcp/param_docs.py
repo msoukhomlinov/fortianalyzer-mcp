@@ -82,6 +82,13 @@ def install_param_docs(mcp: Any) -> None:
                 doc, descs = split_args(fn.__doc__)
                 if descs and describe_params(fn, descs):
                     kwargs["description"] = doc
+                else:
+                    # 3.13 dedents docstrings at compile time, 3.12 does not: always dedent so
+                    # the served description is the same on both.
+                    tail = fn.__doc__[len(fn.__doc__.rstrip()) :]
+                    kwargs["description"] = inspect.cleandoc(fn.__doc__) + (
+                        "\n" if "\n" in tail else ""
+                    )
             return original_tool(*args, **kwargs)(fn)
 
         return register

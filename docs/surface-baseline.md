@@ -31,6 +31,10 @@ plus the server instructions; tokens are bytes / 4.
   `dynamic` 4,537 -> 4,890 (+353), `dispatch` 5,257 -> 5,666 (+409). About 330 bytes of every mode is the instructions
   text. The tool count is unchanged. This is the cost of the fleet naming convention, accepted by the owner.
 
+## Interpreter independence
+
+The served surface is byte-identical on Python 3.12 and 3.13 (#62; `install_param_docs` dedents every description, because 3.13 dedents docstrings at compile time and 3.12 does not). Budgets below therefore hold for both and were measured on both. `tests/conformance/surface-digest.json` records bytes and sha256 per profile per interpreter and a test requires them to be equal.
+
 ## Budgets (ratchet)
 
 Set in `tests/conformance/surface-audit-<mode>.profile.json` and checked locally by `tests/test_surface_budget.py` (part of `uv run pytest`; not gated by CI):

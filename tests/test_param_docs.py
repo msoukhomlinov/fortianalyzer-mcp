@@ -91,7 +91,9 @@ def test_unresolvable_hints_leave_description_untouched():
 
     assert describe_params(t, {"x": "the x"}) is False
     mcp.tool()(t)
-    assert "description" not in seen and not hasattr(t, "__signature__")
+    # the whole docstring is kept (Args included), dedented the same on 3.12 and 3.13
+    assert seen["description"] == "Do it.\n\nArgs:\n    x: the x\n"
+    assert not hasattr(t, "__signature__")
 
 
 def test_partial_apply_is_refused_and_description_kept():
