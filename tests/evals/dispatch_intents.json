@@ -490,5 +490,41 @@
   "expected": [
    "fortianalyzer_skill_posture_security"
   ]
+ },
+ {
+  "intent": "which source IPs should we block for this customer, ranked with evidence",
+  "expected": [
+   "fortianalyzer_skill_abuse_candidates"
+  ]
+ },
+ {
+  "intent": "rank the abusive public IP addresses hitting the firewall as block-list candidates",
+  "expected": [
+   "fortianalyzer_skill_abuse_candidates"
+  ]
+ },
+ {
+  "intent": "who keeps scanning and probing us from the internet and should be banned",
+  "expected": [
+   "fortianalyzer_skill_abuse_candidates"
+  ]
+ },
+ {
+  "intent": "persistent port scanners with denied sessions over the last week",
+  "expected": [
+   "fortianalyzer_skill_abuse_candidates"
+  ]
+ },
+ {
+  "intent": "top attacking sources to put on a deny list with a confidence band",
+  "expected": [
+   "fortianalyzer_skill_abuse_candidates"
+  ]
+ },
+ {
+  "intent": "abuse candidates excluding CDN, monitoring and private ranges",
+  "expected": [
+   "fortianalyzer_skill_abuse_candidates"
+  ]
  }
 ]

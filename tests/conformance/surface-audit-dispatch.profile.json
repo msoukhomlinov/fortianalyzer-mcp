@@ -3,7 +3,7 @@
   "audit_line_pattern": "",
   "credentials_source": "tests/conformance/surface-audit-dispatch.placeholder.env",
   "internal_patterns": [],
-  "max_surface_bytes": 5950,
+  "max_surface_bytes": 6050,
   "max_tools": 5,
   "surface_calls": []
 }

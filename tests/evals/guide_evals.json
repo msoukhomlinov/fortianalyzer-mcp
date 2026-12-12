@@ -132,5 +132,27 @@
       "section": "Security posture from the logs",
       "must_contain": ["plaintext address before masking", "bounded_sample"]
     }
+  ],
+  "abuse-sources": [
+    {
+      "question": "What does a high band need and what caps a UDP source?",
+      "section": "Reading confidence",
+      "must_contain": ["at least two", "capped at `low`"]
+    },
+    {
+      "question": "Why is a quiet window not proof a source stopped, and what is not assessed?",
+      "section": "Reading confidence",
+      "must_contain": ["coverage_limited", "not_assessed"]
+    },
+    {
+      "question": "Which sources are left out and can I block on one signal?",
+      "section": "Exclusions and shared infrastructure",
+      "must_contain": ["allowlist", "Never block on a single signal"]
+    },
+    {
+      "question": "Is discovery exact and can I group by /24?",
+      "section": "Running it",
+      "must_contain": ["discovery.bounded", "`/24` is refused"]
+    }
   ]
 }

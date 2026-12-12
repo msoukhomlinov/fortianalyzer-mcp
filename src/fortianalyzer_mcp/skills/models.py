@@ -1898,3 +1898,145 @@ class PostureSecurityResult(BaseModel):
     queries_max: int
     partial: bool
     warnings: list[str] = Field(default_factory=list)
+
+
+class AbuseCandidatesParams(BaseModel):
+    """Parameters for the ``abuse_candidates`` skill (one ADOM per call, read-only)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    adom: str | None = Field(default=None, description="One ADOM")
+    device: str | None = Field(
+        default=None, description="Scope: one device (name or serial); applied to every query"
+    )
+    window: str | None = Field(
+        default=None, description="Explicit 'start|end' (FAZ-local). Not with last_hours."
+    )
+    last_hours: float | None = Field(
+        default=None,
+        gt=0,
+        le=720,
+        description="Relative window: the last N elapsed hours. Not with window. Default: "
+        "FAZ_ABUSE_WINDOW_HOURS.",
+    )
+    top_n: int = Field(
+        default=10,
+        ge=1,
+        le=50,
+        description="Most sources examined in depth and returned, ranked by exact denied count.",
+    )
+    group: Literal["ip", "/24"] = Field(
+        default="ip",
+        description="'ip' (default). '/24' is refused: no measured FortiAnalyzer filter "
+        "selects a subnet, so a /24 could not be counted exactly.",
+    )
+    query_budget: int = Field(
+        default=200,
+        ge=24,
+        le=600,
+        description="Most FAZ calls for the whole run: coverage, discovery, the denied "
+        "counts and each candidate's signals (about 4 plus one per persistence sub-window "
+        "each). Spent calls are reported; signals that did not fit are listed unavailable.",
+    )
+    timeout: int = Field(default=60, ge=5, le=300, description="Seconds allowed per FAZ call")
+    exclude: list[str] = Field(
+        default_factory=list,
+        max_length=100,
+        description="Extra addresses or CIDRs to leave out for this call (validated). "
+        "They are reported as excluded, reason caller_exclude.",
+    )
+
+
+AbuseBand = Literal["high", "medium", "low"]
+AbuseExactness = Literal["exact", "lower_bound", "bounded_sample", "unavailable"]
+
+
+class AbuseSignal(BaseModel):
+    """One input to a candidate's score. ``points`` is ``weight * subscore`` when the
+    signal is available and 0 otherwise (an unavailable signal contributes nothing)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: str
+    kind: str = Field(
+        description="Independent signal class: volume, breadth, persistence, "
+        "threat, context (not a class) or reputation (not a class)"
+    )
+    available: bool
+    reason: str | None = None
+    value: dict[str, Any] = Field(default_factory=dict)
+    exactness: AbuseExactness
+    coverage: Literal["covered", "coverage_limited", "unmeasured"]
+    query: str
+    window: str
+    subscore: float | None = None
+    weight: int
+    points: float = 0.0
+    fired: bool = False
+
+
+class AbuseCandidate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    srcip: str
+    rank: int
+    band: AbuseBand
+    score: float
+    score_possible: int = Field(
+        description="Sum of the weights of the signals that were available for this source"
+    )
+    classes_fired: list[str]
+    reasons: list[str] = Field(description="Why the band is what it is, caps included")
+    udp_single_port: bool = False
+    signals: list[AbuseSignal]
+
+
+class AbuseExcluded(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    srcip: str
+    reason: str
+    detail: str = ""
+    denied_rows_sampled: int
+
+
+class AbuseNotAssessed(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    signal: str
+    reason: str
+
+
+class AbuseCandidatesResult(BaseModel):
+    """Output of ``abuse_candidates``: ranked, evidence-backed block-list candidates.
+
+    Read-only: nothing is written to any device. ``candidates`` are public sources only,
+    ranked by band, then score; ``excluded`` lists what was left out and why, before any scoring.
+    ``not_assessed`` names every input that was not available, and none of them changed
+    any score.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    adom: str
+    window: dict[str, Any]
+    scope: dict[str, Any]
+    discovery: dict[str, Any]
+    thresholds: dict[str, Any]
+    scoring: dict[str, Any]
+    coverage: dict[str, Any]
+    candidates: list[AbuseCandidate]
+    candidates_total: int
+    candidates_trimmed: int = 0
+    counts: dict[str, int]
+    excluded: list[AbuseExcluded]
+    excluded_total: int
+    excluded_trimmed: int = 0
+    excluded_counts: dict[str, int]
+    below_threshold: dict[str, Any]
+    not_assessed: list[AbuseNotAssessed]
+    summary: list[str]
+    queries_used: int
+    queries_max: int
+    partial: bool
+    warnings: list[str] = Field(default_factory=list)
