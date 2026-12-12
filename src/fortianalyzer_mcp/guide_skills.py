@@ -305,6 +305,8 @@ repeated or skipped hour is refused.
   mean the lookup was impossible (`backfill`: `unmeasured_filter`,
   `budget_exhausted`): treat them as unknown.
 - `exactness` is `exact` only when the appliance counted it; nothing here is a sample.
+- Over the result cap the least significant entity rows are dropped: `counts` then
+  describes the rows returned, `counts_total` all rows, `rows_trimmed` what was cut.
 
 ## Never claim a drop or a rise without coverage
 

@@ -769,3 +769,38 @@ async def test_deny_rate_with_tiny_expected_cells_is_not_tested(estate_faz) -> N
     assert (m["before"], m["after"]) == (1.0, 0)
     assert m["significance"]["state"] == "not_tested"
     assert "small_expected_counts" in m["caveats"]
+
+
+async def test_a_trim_leaves_counts_summary_and_partial_consistent(estate_faz, monkeypatch) -> None:
+    many = {**sources("192.0.2", [3] * 60), "192.0.2.250": 200}
+    estate_faz.rows = build(many, {**many, **sources("198.51.100", [40] * 60)}) + heartbeat()
+    cap = 20_000
+    full = await run(metrics=["top_sources"], top_n=50)
+    total = full["entity_metrics"][0]["counts"]
+    monkeypatch.setattr(get_settings(), "FAZ_MAX_RESULT_BYTES", cap)
+    res = await run(metrics=["top_sources"], top_n=50)
+    group = res["entity_metrics"][0]
+    kept: dict[str, int] = {}
+    for r in group["entities"]:
+        kept[r["status"]] = kept.get(r["status"], 0) + 1
+    assert group["counts"] == kept  # what is returned
+    assert group["counts_total"] == total  # what existed before the trim
+    assert group["rows_trimmed"] and group["rows_trimmed"] == {
+        k: v - kept.get(k, 0) for k, v in total.items() if v > kept.get(k, 0)
+    }
+    assert sum(group["rows_trimmed"].values()) == len(full["entity_metrics"][0]["entities"]) - len(
+        group["entities"]
+    )
+    assert res["partial"] is True and res["summary"][-1].endswith("partial.")
+    assert any(
+        f"{sum(group['rows_trimmed'].values())} least-significant" in w for w in res["warnings"]
+    )
+    line = next(x for x in res["summary"] if x.startswith("top_sources:"))
+    sig = sum(r["significance"]["state"] == "significant" for r in group["entities"])
+    assert f"{sig} significant entity change" in line
+    assert len(json.dumps(res)) <= cap
+    # No trim: nothing is reported as dropped.
+    monkeypatch.setattr(get_settings(), "FAZ_MAX_RESULT_BYTES", 0)
+    again = await run(metrics=["top_sources"], top_n=50)
+    assert again["entity_metrics"][0]["rows_trimmed"] == {}
+    assert again["entity_metrics"][0]["counts"] == again["entity_metrics"][0]["counts_total"]

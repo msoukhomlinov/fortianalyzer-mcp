@@ -153,6 +153,8 @@ NON_IDENTIFIER_STRINGS = {
     "caveats",
     "coverage",
     "scope",
+    "counts_total",  # status name -> integer
+    "rows_trimmed",  # status name -> integer
     # windows and counters
     "time_range",
     "timestamp",

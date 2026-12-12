@@ -983,6 +983,7 @@ async def run_compare_windows(params: CompareWindowsParams) -> CompareWindowsRes
                 coverage=cov,  # type: ignore[arg-type]
                 entities=rows,
                 counts=statuses,
+                counts_total=dict(statuses),
                 caveats=notes,
             )
         )
@@ -1038,8 +1039,7 @@ async def run_compare_windows(params: CompareWindowsParams) -> CompareWindowsRes
         warnings=warnings,
     )
     # Trim first: the summary reads the rows that remain and the final partial flag.
-    _fit_cap(result, get_settings().FAZ_MAX_RESULT_BYTES)
-    result.summary = _summary(result, wb, wa)
+    _finalise(result, wb, wa, get_settings().FAZ_MAX_RESULT_BYTES)
     return result
 
 
@@ -1098,24 +1098,54 @@ def _summary(r: CompareWindowsResult, wb: Window, wa: Window) -> list[str]:
     return lines
 
 
-def _fit_cap(result: CompareWindowsResult, cap: int) -> None:
-    """Trim the least interesting entity rows until the result fits under the cap."""
+def _derive(
+    result: CompareWindowsResult,
+    wb: Window,
+    wa: Window,
+    base_partial: bool,
+    base_warnings: list[str],
+) -> None:
+    """Recompute everything that depends on the entity rows that remain.
+
+    One place for every derived field (per-status counts, what was trimmed, caveat, partial,
+    warnings, summary), so a trim cannot leave any of them describing rows that are gone.
+    """
+    trimmed_total = 0
+    for e in result.entity_metrics:
+        e.counts = {}
+        for row in e.entities:
+            e.counts[row["status"]] = e.counts.get(row["status"], 0) + 1
+        e.rows_trimmed = {
+            k: v - e.counts.get(k, 0) for k, v in e.counts_total.items() if v > e.counts.get(k, 0)
+        }
+        gone = sum(e.rows_trimmed.values())
+        trimmed_total += gone
+        if gone and "rows_trimmed_for_result_cap" not in e.caveats:
+            e.caveats.append("rows_trimmed_for_result_cap")
+    result.warnings = list(base_warnings)
+    if trimmed_total:
+        result.warnings.append(
+            f"{trimmed_total} least-significant entity row(s) were dropped to fit "
+            "FAZ_MAX_RESULT_BYTES (see rows_trimmed per ranking); lower top_n for a complete table."
+        )
+    result.partial = base_partial or bool(trimmed_total)
+    result.summary = _summary(result, wb, wa)
+
+
+def _finalise(result: CompareWindowsResult, wb: Window, wa: Window, cap: int) -> None:
+    """Trim the least interesting entity rows until the result fits, deriving after each cut.
+
+    The size is measured on the fully derived result (summary and trim fields included), so
+    nothing added afterwards can push it back over the cap.
+    """
+    base_partial, base_warnings = result.partial, list(result.warnings)
+    _derive(result, wb, wa, base_partial, base_warnings)
     if not cap:
         return
     limit = int(cap * CAP_HEADROOM)
-    trimmed = 0
     while len(result.model_dump_json()) > limit:
         big = max(result.entity_metrics, key=lambda e: len(e.entities), default=None)
         if big is None or len(big.entities) <= 1:
             break
-        cut = max(1, len(big.entities) // 4)
-        del big.entities[-cut:]
-        trimmed += cut
-        if "rows_trimmed_for_result_cap" not in big.caveats:
-            big.caveats.append("rows_trimmed_for_result_cap")
-    if trimmed:
-        result.warnings.append(
-            f"{trimmed} least-significant entity row(s) were dropped to fit FAZ_MAX_RESULT_BYTES; "
-            "lower top_n for a complete table."
-        )
-        result.partial = True
+        del big.entities[-max(1, len(big.entities) // 4) :]
+        _derive(result, wb, wa, base_partial, base_warnings)

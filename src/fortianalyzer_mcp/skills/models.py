@@ -1678,7 +1678,14 @@ class CompareEntityMetric(BaseModel):
     alpha_per_row: float | None
     coverage: Literal["covered", "coverage_limited", "unmeasured"]
     entities: list[dict[str, Any]]
-    counts: dict[str, int] = Field(description="Rows per status")
+    counts: dict[str, int] = Field(description="Rows per status among the entities RETURNED")
+    counts_total: dict[str, int] = Field(
+        description="Rows per status before any trim for the result cap"
+    )
+    rows_trimmed: dict[str, int] = Field(
+        default_factory=dict,
+        description="Rows per status dropped to fit FAZ_MAX_RESULT_BYTES (empty when none)",
+    )
     caveats: list[str] = Field(default_factory=list)
 
 
