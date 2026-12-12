@@ -252,7 +252,7 @@ Claude should respond using the MCP tools.
 
 ## Available Tools
 
-The MCP server provides **74 tools** across 12 categories (75 with the optional skills dispatcher enabled — see the README's "Skills Layer" and "Data Masking" sections for the two beta, off-by-default features). The lists below are a representative selection per category; the README's "Available Tools" section is the full reference.
+The MCP server provides **74 tools** across 12 categories plus `fortianalyzer_guide` (76 with the optional skills dispatcher enabled — see the README's "Skills Layer" and "Data Masking" sections for the two beta, off-by-default features). The lists below are a representative selection per category; the README's "Available Tools" section is the full reference.
 
 ### System Tools (11)
 - `fortianalyzer_get_system_status` - Get FortiAnalyzer system status

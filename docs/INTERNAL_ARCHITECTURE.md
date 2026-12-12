@@ -125,7 +125,7 @@ src/fortianalyzer_mcp/
 
 ### Optional Layers (beta, flag-gated)
 
-- **Skills layer** (`skills/`, `FAZ_SKILLS_ENABLED`): registers exactly one extra tool, `fortianalyzer_skill`, which validates parameters against per-skill pydantic models, runs an orchestration over the raw tool functions, and validates the output schema before returning (validation failure is a skill error, never a malformed passthrough). Composition-root only — zero edits to existing tool modules.
+- **Skills layer** (`skills/`, `FAZ_SKILLS_ENABLED`): in `full` mode registers one extra tool, `fortianalyzer_skill` (in `dispatch` and `dynamic` each skill is a `fortianalyzer_skill_<id>` catalogue operation and no tool is added), which validates parameters against per-skill pydantic models, runs an orchestration over the raw tool functions, and validates the output schema before returning (validation failure is a skill error, never a malformed passthrough). Composition-root only — zero edits to existing tool modules.
 - **Masking layer** (`masking/`, `MASKING_ENABLED`): `install_masking` patches `mcp.tool` before tool modules import, so every registered tool unmasks its arguments on the way in and masks its result on the way out at the OUTERMOST call boundary only (a contextvar guard keeps nested tool-to-tool calls bare). Deterministic FF3-1 tokens, fail-closed placeholders, response-scoped free-text substitution. Module docstrings in `masking/` carry the full design record.
 
 ---
@@ -396,7 +396,7 @@ def run_http():
 #### Tool Modes
 
 **Full Mode (opt-in since 2.20.0; `dispatch` is the default):**
-- All 74 tools loaded (75 with the skills dispatcher enabled)
+- All 74 tools plus `fortianalyzer_guide` loaded (75; 76 with the skills dispatcher enabled)
 - ~50K+ tokens context
 - Best for large context windows
 

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Docs
+
+- **Docs sweep and one lab probe runbook.** README, `.env.example`, `SCOPING.md`, `docs/architecture.md`, `docs/surface-baseline.md` and the setup and internal-architecture pages now match the code: 22 skills and the `adoms` support column, 75 tools in `full` (76 with `FAZ_SKILLS_ENABLED`), skills as catalogue operations in `dispatch` and `dynamic`, current surface bytes, search recall (0.935 on 108 intents), and every `Settings` variable (added to the README block and `.env.example`: `FORTIANALYZER_CA_BUNDLE`, `MCP_ALLOW_NO_AUTH`, `FAZ_MASKING_ACCEPT_V1_TOKENS`, `FAZ_EXPORT_*`, `FAZ_FANOUT_*`, `FAZ_ALLOW_ALL_ADOMS`). GitHub Actions is recorded as disabled (owner decision), the owner decisions on stateless preview, the refusal shape, the `pyfmg` pin, the audit-log default, per-ADOM masking keys and CI are recorded, and the remaining new deviations are listed as pending owner review. New `docs/probes/RUN-ALL-LAB-PROBES.md` consolidates the #23, #26, #44 and #38 probe plans into one read-only operator runbook, checked by `tests/test_probe_runbook.py`. No code, version or generated-file change.
+
 ### Fixed
 
 - **Served surface differed between Python 3.12 and 3.13 (#62).** 3.13 dedents docstrings at compile time and 3.12 does not, so 5 tool descriptions without an `Args:` block (`fortianalyzer_get_ioc_license_state`, `_get_system_status`, `_get_ha_status`, `_get_api_ratelimit`, and the dynamic-mode category listing) were served with indented docstring text on 3.12: `full` was 150,722 bytes there and failed its 150,500 budget. `install_param_docs` now dedents every docstring-derived description, so `tools/list` and the instructions are byte-identical on both. New tests assert a per-profile digest per interpreter (`tests/conformance/surface-digest.json`) and that the two versions agree; `docs/testing.md` says to run the suite on both before merging, since CI is off. No budget changed.
