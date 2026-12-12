@@ -2344,6 +2344,12 @@ class AuthCheck(BaseModel):
     evidence: list[dict[str, Any]] = Field(default_factory=list)
     evidence_total: int = 0
     evidence_trimmed: int = 0
+    unassessed_events: int | None = Field(
+        default=None,
+        description="new_country only: successful logins that could not be assessed (no "
+        "username, no srccountry, too little baseline or uncovered baseline logging). Any "
+        "such login keeps the check from passing.",
+    )
 
 
 class AuthAnomaliesResult(BaseModel):

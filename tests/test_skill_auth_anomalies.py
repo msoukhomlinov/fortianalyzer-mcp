@@ -29,6 +29,7 @@ from fortianalyzer_mcp.skills.models import AbuseSignal, AuthAnomaliesParams
 from fortianalyzer_mcp.skills.runner import run_skill
 from fortianalyzer_mcp.tools import fortiview_tools, log_tools
 from fortianalyzer_mcp.utils.config import Settings, get_settings
+from tests import estate
 from tests.estate import (
     AFTER_RANGE,
     BEFORE_RANGE,
@@ -415,11 +416,11 @@ async def test_new_country_alone_is_info_and_with_failures_from_the_same_source_
     res = await run()
     assert chk(res, "new_country")["status"] == "warn"  # victim1: the spray source logged in
     assert rowf(chk(res, "new_country"), user="victim1")["failures_from_same_source"] is True
-    rows = [r for r in faz.rows if r.get("user") != "victim1" and r.get("srcip") != "x"]
-    use(monkeypatch, rows)
+    rows = [r for r in faz.rows if r.get("user") not in ("victim1", "gina", "ivy")]
+    use(monkeypatch, rows)  # frank alone is new; nobody else is unassessable
     res = await run()
     c = chk(res, "new_country")
-    assert c["status"] == "info" and "advisory" in c["reason"]
+    assert c["status"] == "info" and "advisory" in c["reason"] and c["unassessed_events"] == 0
     assert res["counts"]["info"] == 1
 
 
@@ -447,7 +448,7 @@ async def test_a_baseline_with_a_logging_gap_is_insufficient_not_a_false_anomaly
     use(monkeypatch, rows)
     row = rowf(chk(await run(), "new_country"), user="zed")
     assert (
-        row["label"] == "insufficient_baseline" and "not covered in the baseline" in row["reason"]
+        row["label"] == "insufficient_baseline" and "baseline logging not covered" in row["reason"]
     )
 
 
@@ -881,9 +882,9 @@ async def test_the_query_budget_is_enforced_reported_and_partial_when_short(faz)
 
 async def test_the_result_cap_trims_rows_and_everything_derived_follows(faz, monkeypatch) -> None:
     whole = await run(top_n=50)
-    monkeypatch.setattr(get_settings(), "FAZ_MAX_RESULT_BYTES", 9000)
+    monkeypatch.setattr(get_settings(), "FAZ_MAX_RESULT_BYTES", 9500)
     res = await run(top_n=50)
-    assert len(json.dumps(res, separators=(",", ":"))) <= 9000 and res["partial"] is True
+    assert len(json.dumps(res, separators=(",", ":"))) <= 9500 and res["partial"] is True
     assert any("dropped to fit FAZ_MAX_RESULT_BYTES" in w for w in res["warnings"])
     trimmed = 0
     for c in res["checks"]:
@@ -1020,3 +1021,117 @@ async def test_unverified_fields_and_unbuilt_inputs_are_reported(faz) -> None:
     assert all("srccountry" not in str(k["fields"]) for k in asked)  # not requested once unlisted
     faz.fail.add("get_logfields")
     assert any("event field list unreadable" in u for u in (await run())["unverified"])
+
+
+# ------------------------------------------------ review findings: unassessable logins
+
+
+def _on(dev: str, row: dict[str, Any]) -> dict[str, Any]:
+    return {**row, "devname": dev}
+
+
+def _beat_on(dev: str, skip: tuple[int, int] | None = None) -> list[dict[str, Any]]:
+    return [{**r, "devname": dev} for r in beat() if not (skip and skip[0] <= r["itime"] < skip[1])]
+
+
+def _second_device(monkeypatch: pytest.MonkeyPatch) -> None:
+    glx = [
+        *estate.DEVICES["globex"],
+        {**estate.DEVICES["globex"][0], "name": "FGT-GLX-02", "sn": "FGT60F0000000009"},
+    ]
+    monkeypatch.setitem(estate.DEVICES, "globex", glx)
+
+
+def _only(rows: list[dict[str, Any]], *users: str) -> list[dict[str, Any]]:
+    """The estate without every authentication user except those named (traffic stays)."""
+    return [r for r in rows if r.get("user") not in USERS or r.get("user") in users]
+
+
+async def test_history_on_an_uncovered_device_is_not_assessable_from_a_covered_one(
+    monkeypatch,
+) -> None:
+    """zed logged in from Australia on FGT-GLX-01 while it was not logging, then from Brazil on
+    the covered FGT-GLX-02: the baseline may be missing zed's other countries, so no claim."""
+    gap = (epoch("2024-03-01 04:00:00"), epoch("2024-03-01 10:00:00"))
+    _second_device(monkeypatch)
+    rows = _beat_on("FGT-GLX-01", gap) + _beat_on("FGT-GLX-02")
+    rows += [_login(f"0{i + 1}:00:00", "198.51.100.110", "zed", "Australia") for i in range(3)]
+    rows += [_on("FGT-GLX-02", _login("15:00:00", "198.51.100.140", "zed", "Brazil"))]
+    use(monkeypatch, rows)
+    c = chk(await run(), "new_country")
+    row = rowf(c, user="zed")
+    assert row["label"] == "insufficient_baseline" and "FGT-GLX-01" in row["reason"]
+    assert c["status"] == "unknown" and c["unassessed_events"] == 1
+
+
+async def test_a_covered_baseline_still_judges_the_same_user(monkeypatch) -> None:
+    _second_device(monkeypatch)
+    rows = _beat_on("FGT-GLX-01") + _beat_on("FGT-GLX-02")
+    rows += [_login(f"0{i + 1}:00:00", "198.51.100.110", "zed", "Australia") for i in range(3)]
+    rows += [_on("FGT-GLX-02", _login("15:00:00", "198.51.100.140", "zed", "Brazil"))]
+    use(monkeypatch, rows)
+    c = chk(await run(), "new_country")
+    assert rowf(c, user="zed")["label"] == "new_country" and c["unassessed_events"] == 0
+
+
+async def test_a_login_without_country_is_counted_and_never_a_clean_pass(monkeypatch) -> None:
+    rows = beat() + [
+        _login(f"0{i + 1}:00:00", "198.51.100.110", "hank", "Australia") for i in range(3)
+    ]
+    rows += [_login("15:00:00", "198.51.100.111", "hank", "Australia")]  # judged: not new
+    rows += [{**_login("16:00:00", "198.51.100.112", "kim", "x"), "srccountry": ""}]
+    use(monkeypatch, rows)
+    res = await run()
+    c = chk(res, "new_country")
+    assert c["status"] == "unknown" and c["unassessed_events"] == 1
+    assert rowf(c, user="kim")["label"] == "country_unknown"
+    assert c["exactness"] != "exact" and res["partial"] is True
+    assert "no new country found" in c["reason"] and "advisory" not in c["reason"]
+    assert res["overall"] != "pass"
+    # the same data with the country present is a clean pass
+    rows[-1] = _login("16:00:00", "198.51.100.112", "hank", "Australia")
+    use(monkeypatch, rows)
+    assert chk(await run(), "new_country")["status"] == "pass"
+
+
+async def test_a_login_with_no_username_is_counted_as_unassessed(monkeypatch) -> None:
+    rows = beat() + [
+        _login(f"0{i + 1}:00:00", "198.51.100.110", "hank", "Australia") for i in range(3)
+    ]
+    rows += [
+        {**_login("15:00:00", "198.51.100.111", "hank", "Australia"), "user": "", "xauthuser": ""}
+    ]
+    use(monkeypatch, rows)
+    c = chk(await run(), "new_country")
+    assert c["status"] == "unknown" and c["unassessed_events"] == 1
+
+
+async def test_only_unassessable_users_is_unknown_not_an_advisory_info(faz, monkeypatch) -> None:
+    use(monkeypatch, _only(faz.rows, "gina"))  # gina has no baseline history; nobody is new
+    res = await run()
+    c = chk(res, "new_country")
+    assert [r["label"] for r in c["evidence"]] == ["insufficient_baseline"]
+    assert c["status"] == "unknown" and "advisory" not in c["reason"]
+    assert "no new country found" in c["reason"] and c["unassessed_events"] == 1
+    assert res["counts"]["info"] == 0 and res["partial"] is True and res["overall"] != "pass"
+
+
+async def test_new_and_unassessable_users_together_are_unknown_naming_both(
+    faz, monkeypatch
+) -> None:
+    use(monkeypatch, _only(faz.rows, "gina", "frank"))
+    c = chk(await run(), "new_country")
+    assert {r["label"] for r in c["evidence"]} == {"new_country", "insufficient_baseline"}
+    assert c["status"] == "unknown" and "1 user(s) with a new country (advisory)" in c["reason"]
+
+
+async def test_half_open_failures_without_a_source_are_counted_not_a_clean_pass(
+    monkeypatch,
+) -> None:
+    lost = {**_fail("13:00:00", "x", None, "negotiation failed"), "remip": None, "srcip": None}
+    ok = _login("14:00:00", "198.51.100.111", "hank", "Australia")
+    use(monkeypatch, [*beat(), ok, lost])
+    c = chk(await run(), "half_open_ike")
+    assert c["status"] == "unknown" and "carry no source address" in c["reason"]
+    use(monkeypatch, [*beat(), ok])  # without them the same estate passes
+    assert chk(await run(), "half_open_ike")["status"] == "pass"

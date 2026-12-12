@@ -31,9 +31,13 @@ Checks (status ``pass | warn | fail | unknown | skipped | info``):
   user) from one source, >= FAZ_AUTH_HALF_OPEN_MIN: scan or DoS style. ``warn``.
 * ``new_country``: a successful login from a country the user did not log in from in the
   baseline. A user with fewer than FAZ_AUTH_BASELINE_MIN_LOGINS baseline logins with a country
-  (or whose baseline devices were not covered) is ``insufficient_baseline``, never an anomaly.
-  ``info``, or ``warn`` when the same source also failed logins. No country field on the
-  events means ``unknown``: no offline country source exists (#32).
+  is ``insufficient_baseline``, never an anomaly; so is every user when ANY in-scope device
+  (one with login events in either window) was not covered in the baseline, because the user's
+  history may sit on it. A login with no ``srccountry`` (``country_unknown`` row) or no username
+  is counted in ``unassessed_events``. Any unassessed login makes the check ``unknown`` with
+  exactness ``lower_bound``; ``info`` (a new country alone) needs nothing unassessable, and
+  ``warn`` is a new country with failures from the same source. No country field on any event
+  is ``unknown``: no offline country source exists (#32).
 * ``concurrent_sessions``: a dial-up user with a second session from a different source while
   one is open. Needs ``tunnel-down`` events carrying user and source, else ``unknown``.
 * ``admin_non_management``: admin logins from outside the management ranges
@@ -60,7 +64,7 @@ import bisect
 import ipaddress
 import re
 from collections import Counter
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -116,7 +120,10 @@ DEFINITIONS = {
     "and flagged",
     "half_open_ike": "an IPsec failure event with no user, from one source",
     "insufficient_baseline": "the user has fewer than FAZ_AUTH_BASELINE_MIN_LOGINS baseline logins "
-    "with a country, or a device was not covered in the baseline: not an anomaly",
+    "with a country, or an in-scope device was not covered in the baseline (the history may be "
+    "there): not an anomaly, and not a clean result either",
+    "unassessed_events": "new_country: successful logins that could not be assessed (no username, "
+    "no srccountry, insufficient baseline); any makes the check unknown, never pass or info",
     "distinct_users": "usernames seen in the rows read (a lower bound on an incomplete read); "
     "users lists at most 5, labelled by users_listed_cap",
     "vpn_type": "ipsec-dialup, ssl-web, ssl-tunnel, ssl-unspecified (an SSL-VPN event naming "
@@ -547,9 +554,23 @@ def _country(c: str | None) -> str | None:
     return None if c is None or c.strip().casefold() in NO_COUNTRY else c.strip()
 
 
-def new_country_rows(ctx: Ctx, evs: list[AEv]) -> tuple[list[dict[str, Any]], int]:
-    """``(rows, users_judged_not_new)``; only called with a complete baseline read."""
+UNASSESSED = ("insufficient_baseline", "country_unknown")
+
+
+def new_country_rows(ctx: Ctx, evs: list[AEv]) -> tuple[list[dict[str, Any]], int, int]:
+    """``(rows, users_judged_not_new, unassessed_events)``; only called with a complete
+    baseline read.
+
+    A user's history can have come from any in-scope device, so one device that was not
+    covered in the baseline window makes every user's history unassessable (the devices
+    are all those with login events in either window, ``ctx.cov["baseline"]``). A successful
+    login with no country, or with no username, is counted in ``unassessed_events`` and never
+    dropped: a user with such a login also gets a ``country_unknown`` row."""
     s = ctx.s
+    base_bad = sorted(
+        d for d, (state, _) in ctx.cov.get("baseline", {}).items() if state != "covered"
+    )
+    unassessed = 0
     hist: dict[str, Counter[str]] = {}
     shown: dict[str, str] = {}
     for e in ctx.base.events if ctx.base else []:
@@ -559,24 +580,42 @@ def new_country_rows(ctx: Ctx, evs: list[AEv]) -> tuple[list[dict[str, Any]], in
             shown.setdefault(c.casefold(), c)
     failed = {(e.vtype, e.src) for e in evs if e.outcome == "failure" and e.src}
     by_user: dict[str, list[AEv]] = {}
+    no_country: dict[str, list[AEv]] = {}
     for e in evs:
-        if e.outcome == "success" and e.user and e.vtype != "admin" and _country(e.country):
+        if e.outcome != "success" or e.vtype == "admin":
+            continue
+        if not e.user:
+            unassessed += 1
+        elif _country(e.country):
             by_user.setdefault(e.user, []).append(e)
+        else:
+            no_country.setdefault(e.user, []).append(e)
     rows: list[dict[str, Any]] = []
+    for user, lost in no_country.items():
+        unassessed += len(lost)
+        for vt in sorted({e.vtype for e in lost}):
+            n_vt = sum(e.vtype == vt for e in lost)
+            rows.append(
+                {
+                    "vpn_type": vt, "user": user, "label": "country_unknown",
+                    "reason": f"{n_vt} successful login(s) carry no srccountry: not assessable",
+                    "unassessed_logins": n_vt,
+                }
+            )  # fmt: skip
     not_new = 0
     for user, logins in by_user.items():
         h = hist.get(user, Counter())
-        base_cov = all(
-            ctx.cov.get("baseline", {}).get(d, ("unmeasured", None))[0] == "covered"
-            for d in {e.dev for e in logins}
-        )
         n = sum(h.values())
         types = sorted({e.vtype for e in logins})
-        if n < s.FAZ_AUTH_BASELINE_MIN_LOGINS or not base_cov:
+        if n < s.FAZ_AUTH_BASELINE_MIN_LOGINS or base_bad:
+            unassessed += len(logins)
             why = (
                 f"{n} baseline login(s) with a country, {s.FAZ_AUTH_BASELINE_MIN_LOGINS} needed"
                 if n < s.FAZ_AUTH_BASELINE_MIN_LOGINS
-                else "a device the user logged in on was not covered in the baseline window"
+                else "baseline logging not covered on "
+                + ", ".join(base_bad[:5])
+                + ("..." if len(base_bad) > 5 else "")
+                + ": the user's history may be on a device that was not logging"
             )
             for vt in types:
                 rows.append(
@@ -612,7 +651,7 @@ def new_country_rows(ctx: Ctx, evs: list[AEv]) -> tuple[list[dict[str, Any]], in
             r["vpn_type"],
         )
     )
-    return rows, not_new
+    return rows, not_new, unassessed
 
 
 def concurrent_rows(evs: list[AEv]) -> tuple[list[dict[str, Any]] | None, str | None]:
@@ -781,6 +820,14 @@ def build_checks(ctx: Ctx) -> tuple[list[AuthCheck], dict[str, Any]]:
         q = quality([ctx.vpn], ctx.cov)
         rows4 = half_open_rows(evs, s)
         status, why = settle("warn" if any(r["label"] == "half_open" for r in rows4) else None, q)
+        nosrc4 = sum(e.half_open and not e.src for e in evs)
+        if nosrc4:  # counted, never dropped: a pass cannot stand on events that have no row
+            note = f"{nosrc4} half-open failure(s) carry no source address and are not in any row"
+            status, why = (
+                ("unknown", note)
+                if status == "pass"
+                else (status, f"{why}; {note}" if why else note)
+            )
         out.append(_check("half_open_ike", ctx, status, why, th4, q, rows4, ctx.vpn.rows_read))
 
     # 5. new country
@@ -852,7 +899,7 @@ def _new_country(ctx: Ctx, evs: list[AEv], th: dict[str, Any]) -> AuthCheck:
     )
     reads = [ctx.vpn, *([ctx.base] if ctx.base else [])]
     q = quality(reads, ctx.cov)
-    succ = [e for e in evs if e.outcome == "success" and e.user and e.vtype != "admin"]
+    succ = [e for e in evs if e.outcome == "success" and e.vtype != "admin"]
     if ctx.base is None:
         return _check(
             "new_country",
@@ -873,25 +920,51 @@ def _new_country(ctx: Ctx, evs: list[AEv], th: dict[str, Any]) -> AuthCheck:
             th, q, [], ctx.vpn.rows_read, win,
         )  # fmt: skip
     if succ and not any(_country(e.country) for e in succ):
-        return _check(
+        chk = _check(
             "new_country", ctx, "unknown",
             f"no srccountry on the {len(succ)} successful login event(s): a new country cannot "
             "be judged (field not verified on VPN events; no offline country source is built, #32)",
-            th, q, [], ctx.vpn.rows_read, win,
+            th, replace(q, ok=False, exactness="lower_bound"), [], ctx.vpn.rows_read, win,
         )  # fmt: skip
-    rows, not_new = new_country_rows(ctx, evs)
-    combined = any(r["label"] == "new_country" and r["failures_from_same_source"] for r in rows)
-    if combined:
+        chk.unassessed_events = len(succ)
+        return chk
+    rows, not_new, unassessed = new_country_rows(ctx, evs)
+    new = [r for r in rows if r["label"] == "new_country"]
+    users = {r["user"] for r in rows if r["label"] in UNASSESSED}
+    note = (
+        f"{unassessed} successful login(s) could not be assessed"
+        + (f" ({len(users)} user(s): insufficient baseline or no srccountry)" if users else "")
+        if unassessed
+        else ""
+    )
+    if unassessed:  # an unassessable login is never a clean one
+        q = replace(
+            q,
+            ok=False,
+            why=q.why or note,
+            exactness="lower_bound" if q.exactness == "exact" else q.exactness,
+        )
+    if any(r["failures_from_same_source"] for r in new):
         status, why = "warn", "new country together with failures from the same source"
-    elif rows:
+    elif unassessed:
+        status = "unknown"
+        why = (
+            f"{len(new)} user(s) with a new country (advisory); {note}"
+            if new
+            else f"no new country found among the logins that could be assessed; {note}"
+        )
+    elif new:
         status, why = "info", "advisory: a new country alone is not a finding (travelling users)"
     else:
         status, why = settle(None, q)
         if status == "pass" and not succ:
             why = "no successful VPN login with a user in the window"
+    if note and status == "warn":
+        why = f"{why}; {note}"
     if not q.ok and status in ("warn", "info"):
         why = f"{why}; lower bound: {q.why}"
     chk = _check("new_country", ctx, status, why, th, q, rows, ctx.vpn.rows_read, win)
+    chk.unassessed_events = unassessed
     return chk
 
 

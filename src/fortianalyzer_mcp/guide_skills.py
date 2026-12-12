@@ -565,9 +565,10 @@ on a failed page, the row cap, a total that differs from the rows read, a row wi
 time or no exact total; a device with a log gap is `coverage_limited`. Then no "no failures"
 claim is made: the check is `unknown`, or a hit stands as a `lower bound`. An empty read is
 `unknown`, not pass. A user with fewer than FAZ_AUTH_BASELINE_MIN_LOGINS baseline logins is
-`insufficient_baseline`, never a new-country anomaly; with no `srccountry` on the events,
-new_country is `unknown`. A new country alone is `info`; `warn` only with failures from the
-same source.
+`insufficient_baseline`, and so is every user when any in-scope device was not covered in the
+baseline (their history may be there). A login with no `srccountry` or username is counted in
+`unassessed_events`; any such login makes new_country `unknown`. A new country alone is `info`
+only when nothing is unassessable; `warn` with failures from the same source.
 
 ## Feeding abuse_candidates
 
