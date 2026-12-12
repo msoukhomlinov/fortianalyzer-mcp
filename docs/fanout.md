@@ -108,7 +108,7 @@ A batch only reads logs. No indicator goes to an enrichment service.
   null. `first_seen` and `last_seen` are UTC epoch seconds from the newest and oldest
   matched pages. Counts and pages are separate reads, so newly ingested logs may change the
   results. `sample_rows` contains up to `sweep_limit` newest matches with timestamps, source and destination IPs, action and device name. `top_internal_hosts`
-  ranks up to five private IPv4 or ULA IPv6 endpoints by occurrences in that sample only.
+  ranks up to five private IPv4 or ULA IPv6 endpoints by the number of sample rows containing the host.
   Output masking applies to those addresses and the sampled rows.
 
 ## Result shape

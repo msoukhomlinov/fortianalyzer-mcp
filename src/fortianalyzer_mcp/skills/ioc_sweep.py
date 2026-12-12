@@ -103,16 +103,17 @@ async def run_batch(params: HuntParams, time_range: str, warnings: list[str]) ->
         )
         rows = (sample or {}).get("logs") or []
         match.sample_rows = rows
-        hosts = Counter(
-            ip
-            for row in rows
-            for ip in (row.get("srcip"), row.get("dstip"))
-            if isinstance(ip, str) and classify_address(ip)[1] in ("private", "ula")
-        )
+        hosts: Counter[str] = Counter()
+        for row in rows:
+            src, dst = row.get("srcip"), row.get("dstip")
+            for ip in (src,) if src == dst else (src, dst):
+                if isinstance(ip, str) and classify_address(ip)[1] in ("private", "ula"):
+                    hosts[ip] += 1
         match.top_internal_hosts = [{"ip": ip, "rows": n} for ip, n in hosts.most_common(5)]
         # LogView pages are newest first. The oldest match can be outside the sample.
         edges = rows[:]
-        drift = _drift(sample, match.hits)
+        available = coverage[match.logtype]
+        drift = _drift(sample, match.hits) or (available is not None and match.hits > available)
         if match.hits > params.sweep_limit:
             tail = await query(
                 match.logtype, filter=clause, fields=_TIMES, limit=1, offset=match.hits - 1

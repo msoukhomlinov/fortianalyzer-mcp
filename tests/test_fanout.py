@@ -1052,3 +1052,27 @@ async def test_ioc_page_drift(
     assert result["partial"] is partial
     match = result["by_adom"]["acme"]["result"]["sweep"]["hits_by_logtype"][0]
     assert (match["first_seen"] is None and match["last_seen"] is None) is partial
+
+
+async def test_batch_filtered_count_exceeds_coverage(
+    monkeypatch: pytest.MonkeyPatch, faz: CountingFaz
+) -> None:
+    async def query(**kw: Any) -> dict[str, Any]:
+        result = {
+            "status": "success",
+            "total": 2 if kw.get("filter") else 1,
+            "total_is_known": True,
+        }
+        if not kw.get("count_only"):
+            result["logs"] = [
+                {"itime": t, "srcip": "10.1.1.1", "dstip": "10.1.1.1"} for t in (20, 10)
+            ]
+        return result
+
+    monkeypatch.setattr(log_tools, "query_logs", query)
+    result = (await fan("hunt", **BATCH, adoms=["acme"]))["result"]
+    assert result["partial"] and result["estate"]["adoms_hit"] == ["acme"]
+    assert result["estate"]["adoms_checked"] == []
+    match = result["by_adom"]["acme"]["result"]["sweep"]["hits_by_logtype"][0]
+    assert match["first_seen"] is None and match["last_seen"] is None
+    assert match["top_internal_hosts"] == [{"ip": "10.1.1.1", "rows": 2, "adom": "acme"}]
