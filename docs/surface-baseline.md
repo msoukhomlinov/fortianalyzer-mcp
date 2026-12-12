@@ -38,8 +38,8 @@ Set in `tests/conformance/surface-audit-<mode>.profile.json` and checked locally
 | Profile | `max_surface_bytes` | `max_tools` |
 |---|---|---|
 | `full` | 150,500 (+0.8%) | 75 (exact) |
-| `dynamic` | 5,150 (+1.6%) | 4 (exact) |
-| `dispatch` | 5,950 (+1.8%) | 5 (exact) |
+| `dynamic` | 5,250 (+1.2%) | 4 (exact) |
+| `dispatch` | 6,050 (+1.5%) | 5 (exact) |
 
 The 2.21.0 bump was set to the measured prefixed surface plus a small margin (was 148,000 / 4,600 / 5,400), tighter than the earlier headroom. Headroom is small so wording edits pass, while a new tool or a pasted large docstring fails and forces a conscious
 budget bump in the same PR. Lower the budget whenever the surface shrinks.
@@ -51,6 +51,8 @@ budget bump in the same PR. Lower the budget whenever the surface shrinks.
 `posture_health` (#26) likewise adds no tool and no schema; the one cost is the guide index line for the `posture-check` skill (+84 bytes in every mode: `full` 150,184 -> 150,268, `dynamic` 4,986 -> 5,070, `dispatch` 5,762 -> 5,846). The `dynamic` and `dispatch` budgets are raised by 100 bytes each to 5,150 and 5,950; `full` stays at 150,500.
 
 `posture_security` (#27) adds no tool and no schema; the guide index line for `posture-check` grows by 20 bytes in every mode (`dynamic` 5,070 -> 5,090, `dispatch` 5,846 -> 5,866, `full` 150,268 -> 150,288), inside the existing headroom, so no budget changes.
+
+`abuse_candidates` (#29) adds no tool and no schema. The one cost is a new guide skill `abuse-sources`: its index line in the server instructions is +96 bytes in every mode (`dynamic` 5,090 -> 5,186, `dispatch` 5,866 -> 5,962, `full` 150,288 -> 150,384). `dynamic` and `dispatch` had 60 and 84 bytes of headroom, so their budgets are raised by 100 bytes each to 5,250 and 6,050 (the same step as #25 and #26); `full` stays at 150,500. The skill body is served on request and is not part of the handshake.
 
 ## Findings
 

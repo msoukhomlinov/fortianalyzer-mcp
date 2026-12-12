@@ -168,6 +168,21 @@ NON_IDENTIFIER_STRINGS = {
     # posture_security: the fixed rollup sentence the skill defines. Source addresses ride
     # in evidence rows keyed srcip / dstip, which masking types by name.
     "rollup_rule",
+    # abuse_candidates: labels and counts the skill defines itself. Candidate and excluded
+    # addresses ride in rows keyed srcip (and dstip in the destination evidence), which
+    # masking types by name; these fields hold fixed vocabularies (signal ids, signal
+    # classes, exclusion reasons and details such as cgnat or documentation, band reasons
+    # written from templates), counts, or dicts whose address-bearing keys are typed by name.
+    # Operator ranges and the caller's exclude list are counted, never echoed.
+    "classes_fired",
+    "reasons",
+    "kind",
+    "signal",
+    "detail",
+    "discovery",
+    "scoring",
+    "excluded_counts",
+    "below_threshold",
     "counts_total",  # status name -> integer
     "rows_trimmed",  # status name -> integer
     # windows and counters

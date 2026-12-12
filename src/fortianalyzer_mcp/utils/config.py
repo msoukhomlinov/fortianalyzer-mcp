@@ -360,6 +360,113 @@ class Settings(BaseSettings):
             )
         return self
 
+    # abuse_candidates skill (#29). Policy, not fact: the operator sets them.
+    FAZ_ABUSE_WINDOW_HOURS: int = Field(
+        default=168,
+        ge=1,
+        le=720,
+        description="abuse_candidates: window length in hours when the call names none "
+        "(default 168, seven days, so persistence reads as k of 7 days).",
+    )
+    FAZ_ABUSE_MIN_DENIED: int = Field(
+        default=50,
+        ge=1,
+        le=1000000,
+        description="abuse_candidates: denied traffic-log rows in the window below which a "
+        "source is not ranked (counted exactly per candidate).",
+    )
+    FAZ_ABUSE_PERSISTENCE_SUBWINDOWS: int = Field(
+        default=7,
+        ge=3,
+        le=24,
+        description="abuse_candidates: the window is split into this many equal sub-windows "
+        "to see in how many the source was denied. A sub-window is at least one hour, so "
+        "a short window uses fewer.",
+    )
+    FAZ_ABUSE_BAND_HIGH: int = Field(
+        default=60,
+        ge=2,
+        le=100,
+        description="abuse_candidates: score (0-100) from which a candidate with at least "
+        "two independent signal classes is high.",
+    )
+    FAZ_ABUSE_BAND_MEDIUM: int = Field(
+        default=35,
+        ge=1,
+        le=99,
+        description="abuse_candidates: score from which a candidate is medium. Must be "
+        "below FAZ_ABUSE_BAND_HIGH.",
+    )
+    FAZ_ABUSE_OWN_RANGES: Annotated[list[str], NoDecode] = Field(
+        default_factory=list,
+        description="abuse_candidates: the MSSP's own public addresses or CIDRs, never "
+        "candidates (comma-separated, at most 500).",
+    )
+    FAZ_ABUSE_CUSTOMER_RANGES: Annotated[list[str], NoDecode] = Field(
+        default_factory=list,
+        description="abuse_candidates: customers' public addresses or CIDRs, never "
+        "candidates (comma-separated, at most 500).",
+    )
+    FAZ_ABUSE_PARTNER_RANGES: Annotated[list[str], NoDecode] = Field(
+        default_factory=list,
+        description="abuse_candidates: known partners' addresses or CIDRs, never "
+        "candidates (comma-separated, at most 500).",
+    )
+    FAZ_ABUSE_ALLOWLIST: Annotated[list[str], NoDecode] = Field(
+        default_factory=list,
+        description="abuse_candidates: scanners to keep (external monitoring, own "
+        "vulnerability scanners): addresses or CIDRs, never candidates (comma-separated, "
+        "at most 500).",
+    )
+    FAZ_ABUSE_CDN_RANGES: Annotated[list[str], NoDecode] = Field(
+        default_factory=list,
+        description="abuse_candidates: CDN and cloud egress addresses or CIDRs the operator "
+        "knows of, excluded as shared infrastructure (comma-separated, at most 500). An "
+        "offline provider list (#32) adds to this.",
+    )
+
+    @field_validator(
+        "FAZ_ABUSE_OWN_RANGES",
+        "FAZ_ABUSE_CUSTOMER_RANGES",
+        "FAZ_ABUSE_PARTNER_RANGES",
+        "FAZ_ABUSE_ALLOWLIST",
+        "FAZ_ABUSE_CDN_RANGES",
+        mode="before",
+    )
+    @classmethod
+    def _split_abuse_ranges(cls, v: object) -> object:
+        if isinstance(v, str):
+            return [p.strip() for p in v.split(",") if p.strip()]
+        return v
+
+    @field_validator(
+        "FAZ_ABUSE_OWN_RANGES",
+        "FAZ_ABUSE_CUSTOMER_RANGES",
+        "FAZ_ABUSE_PARTNER_RANGES",
+        "FAZ_ABUSE_ALLOWLIST",
+        "FAZ_ABUSE_CDN_RANGES",
+    )
+    @classmethod
+    def _check_abuse_ranges(cls, items: list[str], info: object) -> list[str]:
+        import ipaddress
+
+        name = getattr(info, "field_name", "range list")
+        if len(items) > 500:
+            raise ValueError(f"{name} lists more than 500 entries")
+        out: list[str] = []
+        for item in items:
+            try:
+                out.append(str(ipaddress.ip_network(item, strict=False)))
+            except ValueError as exc:
+                raise ValueError(f"{name}: {item!r} is not an IP address or CIDR") from exc
+        return list(dict.fromkeys(out))
+
+    @model_validator(mode="after")
+    def _check_abuse_bands(self) -> "Settings":
+        if self.FAZ_ABUSE_BAND_MEDIUM >= self.FAZ_ABUSE_BAND_HIGH:
+            raise ValueError("FAZ_ABUSE_BAND_MEDIUM must be less than FAZ_ABUSE_BAND_HIGH")
+        return self
+
     @field_validator("FAZ_POSTURE_MIN_FOS")
     @classmethod
     def _check_posture_min_fos(cls, value: str) -> str:

@@ -421,4 +421,55 @@ decided on the plaintext address before masking; never classify a masked token.
 Counts are log rows, not distinct sessions.
 """,
     ),
+    "abuse-sources": Skill(
+        "Rank public source IPs as block-list candidates from one ADOM's logs and read the confidence, exclusions and what was not assessed.",
+        "Which sources should we block, who keeps probing a customer, a ranked list of abusive IPs with evidence. Read-only: it writes nothing anywhere.",
+        """\
+## Running it
+
+Run `abuse_candidates` (dispatch: `fortianalyzer_skill_abuse_candidates` through
+`fortianalyzer_read`; full mode: `fortianalyzer_skill` with skill `abuse_candidates`).
+One ADOM per call (`adom`). `window` ("start|end") or `last_hours`, not both (default
+FAZ_ABUSE_WINDOW_HOURS, 168). `top_n` (default 10, at most 50) sources are examined in
+depth. `exclude` adds addresses or CIDRs for this call. `group` is `ip`; `/24` is refused
+(no measured filter selects a subnet). `query_budget` (default 200) is enforced and
+reported as `queries_used/queries_max`; a signal that did not fit is listed unavailable and
+the result is `partial`.
+
+Discovery is one bounded sample of denied rows (at most 1000): FortiView top-sources cannot
+be filtered on action, so `discovery.bounded` says whether more sources may exist. The
+per-candidate counts after that are exact where `exactness` says `exact`.
+
+## Reading confidence
+
+Each candidate has `band` (high, medium, low), `score` and every signal with its weight,
+`subscore`, `points`, `exactness`, `coverage`, `query` and `window`: the points add up to
+the score. Signals: denied sessions per hour, distinct destination IPs and ports (bounded
+sample), IPS events and max severity, persistence (present in k of n sub-windows) and
+accepted sessions from the same source. `high` needs the score and at least two
+independent signal classes (volume, breadth, persistence, threat); accepted sessions and
+reputation are never a class. UDP-only evidence on one port is capped at `low` (UDP
+sources can be spoofed). Unavailable signals add 0 points, do not change the others and
+are listed under `not_assessed`; read that list before trusting a band.
+
+`coverage_limited` means a device had a logging gap: counts may be low, and a quiet
+sub-window with no logs is not counted as absence.
+
+## Exclusions and shared infrastructure
+
+Applied before scoring and reported under `excluded` with `reason`: non_public (private,
+CGNAT, loopback, link-local, multicast, reserved, documentation, ULA), caller_exclude,
+allowlist (scanners to keep), own_range, customer_range, partner, cdn (operator list
+or provider), unparsable. Shared infrastructure (CDN and cloud egress, CGNAT on the
+public side) harms real users when blocked: with no CDN list `not_assessed` says so, so
+check the address before blocking. Never block on a single signal or on a band alone.
+Public or private is decided on the plaintext address before masking; with masking on, the
+masked `srcip` token can be sent back and is unmasked.
+
+## Feeding a block list
+
+This skill writes nothing. Export to a block list is #30 (not built): it will take these
+candidates (high and medium, evidence attached) and leave the decision to a person.
+""",
+    ),
 }

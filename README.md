@@ -221,6 +221,18 @@ LOG_LEVEL=INFO  # DEBUG for troubleshooting
 # FAZ_POSTURE_TREND_FAIL_PCT=200
 # FAZ_POSTURE_SECURITY_WINDOW_HOURS=24
 
+# abuse_candidates (ranges are comma-separated addresses or CIDRs, at most 500 each)
+# FAZ_ABUSE_WINDOW_HOURS=168
+# FAZ_ABUSE_MIN_DENIED=50
+# FAZ_ABUSE_PERSISTENCE_SUBWINDOWS=7
+# FAZ_ABUSE_BAND_HIGH=60
+# FAZ_ABUSE_BAND_MEDIUM=35
+# FAZ_ABUSE_OWN_RANGES=
+# FAZ_ABUSE_CUSTOMER_RANGES=
+# FAZ_ABUSE_PARTNER_RANGES=
+# FAZ_ABUSE_ALLOWLIST=
+# FAZ_ABUSE_CDN_RANGES=
+
 # Hard cap on one tool result, bytes, after masking (default 524288; 0 = no cap)
 # FAZ_MAX_RESULT_BYTES=524288
 
@@ -760,9 +772,24 @@ With `FAZ_SKILLS_ENABLED=true`, one additional tool is registered: `fortianalyze
 
 `posture_security` params: `adom`, `device`, `window` (`start|end`) or `last_hours` (not both), `query_budget` (default 60, 16 to 200: half, at most 24, is reserved for the trend check, which calls `compare_windows`), `timeout`. Six checks, each with `status` (`pass`, `warn`, `fail`, `unknown`, `skipped`, `info`), `reason`, `evidence`, `threshold`, `query`, `window` and `exactness` (`exact`, `lower_bound`, `bounded_sample`): `mgmt_ports_public`, `blocklist_destinations` (always `skipped`, "no blocklist provider configured (#32)", until #32 registers a provider), `ips_av_not_blocked`, `utm_coverage` (`info`, never counted), `trend_vs_previous`, `watch_countries`. `overall` is the worst of the counting checks ordered fail, warn, unknown, pass; `skipped` and `info` do not count (`checks_measured` says how many gave pass, warn or fail). Source addresses are classified public or private on the plaintext value before masking, never on a masked token.
 
+**`abuse_candidates` settings.** Policy, validated at start and echoed in every result (`thresholds`; the range lists are echoed as entry counts only, never as values):
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `FAZ_ABUSE_WINDOW_HOURS` | `168` | Window length when the call gives neither `window` nor `last_hours` (1-720). Seven days, so persistence reads as k of 7 days. |
+| `FAZ_ABUSE_MIN_DENIED` | `50` | Denied traffic-log rows in the window (counted exactly per candidate) below which a source is not ranked; the number below it is reported as `below_threshold`. |
+| `FAZ_ABUSE_PERSISTENCE_SUBWINDOWS` | `7` | The window is split into this many equal sub-windows (3-24, each at least one hour, so a short window uses fewer) to see in how many the source was denied. |
+| `FAZ_ABUSE_BAND_HIGH` | `60` | Score (0-100) from which a candidate with at least two independent signal classes is `high`. |
+| `FAZ_ABUSE_BAND_MEDIUM` | `35` | Score from which a candidate is `medium`; must be below the high value. |
+| `FAZ_ABUSE_OWN_RANGES`, `FAZ_ABUSE_CUSTOMER_RANGES`, `FAZ_ABUSE_PARTNER_RANGES` | empty | Public addresses or CIDRs that are never candidates (excluded with reason `own_range`, `customer_range`, `partner`). |
+| `FAZ_ABUSE_ALLOWLIST` | empty | Scanners to keep (external monitoring, your own vulnerability scanners): excluded with reason `allowlist`. |
+| `FAZ_ABUSE_CDN_RANGES` | empty | CDN and cloud egress addresses or CIDRs you know of: excluded with reason `cdn`. An offline provider list (#32) adds to this; with neither, the result lists `cdn_cloud_ranges` under `not_assessed`. |
+
+`abuse_candidates` params: `adom`, `device`, `window` (`start|end`) or `last_hours` (not both), `top_n` (default 10, at most 50 sources examined in depth), `group` (`ip`; `/24` is refused because no measured FortiAnalyzer filter selects a subnet), `query_budget` (default 200, 24 to 600; every FAZ call counts and the result reports `queries_used`/`queries_max`), `timeout`, `exclude` (extra addresses or CIDRs for this call, validated). Read-only; nothing is written to any device (export is #30). Discovery is one bounded `sample_by srcip` read of denied traffic (FortiView `top-sources` can only be filtered on `srcip`), labelled `bounded_sample`. Per candidate: exact denied count (count matrix) per hour, distinct destination IPs and ports and the protocol mix (bounded sample), IPS events and max severity, persistence (present in k of n sub-windows, exact counts), and accepted sessions from the same source. Each signal carries `weight`, `subscore`, `points`, `exactness`, `coverage`, `query` and `window`; the weights (25 denied, 20 destinations, 20 persistence, 20 IPS, 5 accepted, 10 reputation) are echoed under `scoring`. Bands: `high` needs the score and at least two independent signal classes (volume, breadth, persistence, threat); UDP-only evidence on a single port is capped at `low` (spoofable). Unavailable inputs (reputation #31, ASN and geo #33, offline blocklists and CDN lists #32, cross-tenant breadth #22, stored SOAR verdicts) are listed under `not_assessed`, add 0 points and change no other signal. Non-public sources (private, CGNAT, loopback, link-local, multicast, reserved, documentation, ULA, bogons), the caller's `exclude` and the lists above are excluded before scoring and reported under `excluded` with a reason. A logging gap labels counts `coverage_limited`. Candidate addresses are classified on the plaintext address before masking; with masking on the `srcip` token can be sent back to a tool and is unmasked.
+
 **Skills in `dispatch` and `dynamic` mode.** `FAZ_SKILLS_ENABLED=true` means "expose skills" in every mode. In `full` it registers the `fortianalyzer_skill` tool. In `dispatch` (the default) and `dynamic` it adds no tool: each skill becomes a catalogue operation `fortianalyzer_skill_<id>` (for example `fortianalyzer_skill_investigate_deep`) that `fortianalyzer_search` ranks, `fortianalyzer_describe` documents (the params schema, trimmed to stay under the 4,096-character text cap) and `fortianalyzer_read` runs through the same code path as `fortianalyzer_skill`, so masking and error envelopes are identical. A skill classified as write would be refused by `fortianalyzer_read` (`NOT_A_READ_OPERATION`) and run only through `fortianalyzer_write`; all current skills are reads. With the variable unset or false no skill entry exists in the catalogue.
 
-This is **Waves 1–3** of the skills roadmap — **19 skills**. Wave 3 adds behavioral analysis (`investigate_deep`, `hunt`) on top of two new UEBA `/stats` readers (`fortianalyzer_get_endpoint_stats`, `fortianalyzer_get_enduser_stats`) that supply estate-scale denominators; see [RFC #44](https://github.com/rstierli/fortianalyzer-mcp/issues/44). The 19, grouped by tier:
+This is **Waves 1–3** of the skills roadmap — **20 skills**. Wave 3 adds behavioral analysis (`investigate_deep`, `hunt`) on top of two new UEBA `/stats` readers (`fortianalyzer_get_endpoint_stats`, `fortianalyzer_get_enduser_stats`) that supply estate-scale denominators; see [RFC #44](https://github.com/rstierli/fortianalyzer-mcp/issues/44). The 20, grouped by tier:
 
 | Skill | Tier | What it does |
 |---|---|---|
@@ -784,6 +811,7 @@ This is **Waves 1–3** of the skills roadmap — **19 skills**. Wave 3 adds beh
 | `compare_windows` | analysis | Before/after comparison of two windows (explicit, around a change, or the same weekday earlier) done inside FortiAnalyzer: sessions by action, deny rate, top sources/destinations/policies/countries/apps/IPS signatures, threat counts, optional alert and incident counts. Per-hour rates, exactness, a named significance test gated by `min_count`, log-coverage gaps, exact back-fill for entities cut by `top_n`, a deterministic summary and a call budget (default 40) |
 | `posture_health` | analysis | Is everything reporting and healthy? A pass/warn/fail/unknown checklist for one ADOM: device connectivity, newest log and logging gaps per device and log type, firmware below `FAZ_POSTURE_MIN_FOS`, version spread, FortiAnalyzer HA and IOC licence. Each check returns evidence, the threshold used, the query and exactness; FortiGate HA member state, FortiGate licence and FortiAnalyzer disk or quota stay `unknown` until a lab probe confirms the fields (`docs/probes/2026-12-posture-health-fields-PLAN.md`). `overall` is the worst check with unknown above pass, never pass on missing data; default budget 30 calls |
 | `posture_security` | analysis | What do the logs say about exposure? Six named checks for one ADOM: accepted sessions from public sources to management ports, blocklisted destinations (skipped until #32), IPS/AV events detected but not blocked, UTM coverage (info), deny-rate and threat trend against the previous equal window (via `compare_windows`), outbound to watched countries. Pass/warn/fail/unknown/skipped with evidence, window, query, exactness and threshold; skipped and unknown are never pass; default budget 60 calls |
+| `abuse_candidates` | analysis | Ranked block-list candidates from one ADOM's logs: public source IPs by denied sessions per hour, destination breadth, IPS events and severity, persistence over sub-windows and accepted sessions, each with exact counts where a filter exists, evidence, a weighted score breakdown and a high/medium/low band (high needs two independent signal classes; UDP-only single-port evidence is capped at low). Private, CGNAT, CDN, allow-listed, own and partner ranges are excluded with a reason before scoring; unavailable enrichment is listed, never assumed. Read-only; default budget 200 calls |
 | `hunt` | analysis | Proactive hunt: sweep the estate for an indicator (IP/URL/domain/hash), TTP or raw filter (verbatim matches + SOAR reputation) and/or profile one entity (`epid:`/`euid:`) for percentile-calibrated abnormal behaviour (risk rank + vuln-stats + behavioural detections) |
 
 Every skill returns a versioned pydantic result (`schema_version` in every response), takes `extra="forbid"` params, and is read-only. Enrichment/context sections degrade independently to a documented `FeatureGap` marker when a data source is unlicensed or unavailable — only a failed *subject* fails the skill.

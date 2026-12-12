@@ -11,8 +11,10 @@ from typing import Any
 
 from pydantic import BaseModel
 
-from fortianalyzer_mcp.skills import compare, handlers, posture, posture_security
+from fortianalyzer_mcp.skills import abuse_candidates, compare, handlers, posture, posture_security
 from fortianalyzer_mcp.skills.models import (
+    AbuseCandidatesParams,
+    AbuseCandidatesResult,
     AlertRulesParams,
     AlertRulesResult,
     AppUsageParams,
@@ -279,6 +281,21 @@ SKILLS: dict[str, SkillSpec] = {
             params_model=PostureSecurityParams,
             output_model=PostureSecurityResult,
             handler=posture_security.run_posture_security,
+        ),
+        SkillSpec(
+            id="abuse_candidates",
+            tier="analysis",
+            description="Who keeps scanning, probing or attacking us, and which source IPs to block, "
+            "ban or put on a deny list: ranked block-list candidates from one ADOM's logs, public source IPs "
+            "with denied sessions, destination breadth, IPS events, persistence over sub-windows "
+            "and accepted sessions, each with exact counts where the filter exists, evidence, "
+            "a score breakdown and a high/medium/low band (high needs two independent signal "
+            "classes). Private, CGNAT, CDN, allow-listed and own ranges are excluded with a "
+            "reason; unavailable enrichment is listed, never assumed. Read-only; default "
+            "budget 200 FAZ calls.",
+            params_model=AbuseCandidatesParams,
+            output_model=AbuseCandidatesResult,
+            handler=abuse_candidates.run_abuse_candidates,
         ),
     )
 }
