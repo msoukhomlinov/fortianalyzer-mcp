@@ -82,6 +82,8 @@ def test_default_posture(write_policy: Any) -> None:
     assert policy.resolve("delete_device", "DESTRUCTIVE")[0] == "deny"
     assert policy.resolve("create_incident", "CREATES")[0] == "allow"
     assert policy.resolve("acknowledge_alerts", "UPDATES")[0] == "allow"
+    # Owner decision 2026-12-12: update_incident is an update, not destructive.
+    assert policy.resolve("update_incident", policy.WRITE_TOOLS["update_incident"])[0] == "allow"
 
 
 def test_read_only_switch_denies_every_write_even_over_an_allow_rule(write_policy: Any) -> None:
@@ -330,10 +332,7 @@ async def test_a_denied_write_from_a_skill_style_direct_call_is_refused(
     client: FakeClient, write_policy: Any
 ) -> None:
     write_policy()
-    assert (
-        code(await incident_tools.update_incident(adom="root", incident_id="1", status="closed"))
-        == "OP_NOT_ALLOWED"
-    )
+    assert code(await dvm_tools.delete_device(**DELETE)) == "OP_NOT_ALLOWED"
 
 
 # -- the real elicitation round trip ------------------------------------------
