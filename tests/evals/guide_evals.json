@@ -121,6 +121,16 @@
       "question": "What may I not claim when a check is unknown or the result is partial?",
       "section": "Never claim",
       "must_contain": ["`unknown` is not `pass`", "evidence_trimmed"]
+    },
+    {
+      "question": "What does skipped mean and does it count in overall?",
+      "section": "Security posture from the logs",
+      "must_contain": ["never a pass", "checks_measured"]
+    },
+    {
+      "question": "Can I classify a masked address as public?",
+      "section": "Security posture from the logs",
+      "must_contain": ["plaintext address before masking", "bounded_sample"]
     }
   ]
 }

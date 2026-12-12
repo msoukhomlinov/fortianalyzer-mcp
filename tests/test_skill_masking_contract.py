@@ -165,6 +165,9 @@ NON_IDENTIFIER_STRINGS = {
     "overall",
     "overall_known",
     "exactness",
+    # posture_security: the fixed rollup sentence the skill defines. Source addresses ride
+    # in evidence rows keyed srcip / dstip, which masking types by name.
+    "rollup_rule",
     "counts_total",  # status name -> integer
     "rows_trimmed",  # status name -> integer
     # windows and counters

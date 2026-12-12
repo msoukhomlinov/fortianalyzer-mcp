@@ -213,6 +213,14 @@ LOG_LEVEL=INFO  # DEBUG for troubleshooting
 # FAZ_POSTURE_MAX_VERSION_SPREAD=2
 # FAZ_POSTURE_LICENSE_WARN_DAYS=30
 
+# posture_security (empty FAZ_POSTURE_MGMT_PORTS or FAZ_POSTURE_WATCH_COUNTRIES: that check is skipped)
+# FAZ_POSTURE_MGMT_PORTS=22,23,3389,445,5900,8443,541,10443
+# FAZ_POSTURE_WATCH_COUNTRIES=Russian Federation,China
+# FAZ_POSTURE_THREAT_FAIL_COUNT=0
+# FAZ_POSTURE_TREND_WARN_PCT=50
+# FAZ_POSTURE_TREND_FAIL_PCT=200
+# FAZ_POSTURE_SECURITY_WINDOW_HOURS=24
+
 # Hard cap on one tool result, bytes, after masking (default 524288; 0 = no cap)
 # FAZ_MAX_RESULT_BYTES=524288
 
@@ -739,9 +747,22 @@ With `FAZ_SKILLS_ENABLED=true`, one additional tool is registered: `fortianalyze
 | `FAZ_POSTURE_MAX_VERSION_SPREAD` | `2` | Most distinct FortiOS `major.minor` releases across the fleet before the spread check warns. |
 | `FAZ_POSTURE_LICENSE_WARN_DAYS` | `30` | An IOC licence expiring within this many days is `warn`; an expired one is `fail`. |
 
+**`posture_security` settings.** Policy, validated at start and echoed in every result (`thresholds`; each check also echoes its own):
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `FAZ_POSTURE_MGMT_PORTS` | `22,23,3389,445,5900,8443,541,10443` | Destination ports treated as management or remote access (comma-separated, 1-65535, at most 50): SSH, Telnet, RDP, SMB, VNC, 8443, FGFM and 10443, a common FortiGate admin-sport. Add your own admin-sport. **Empty turns the check off: it reports `skipped`, never `pass`.** |
+| `FAZ_POSTURE_WATCH_COUNTRIES` | empty (check `skipped`) | Destination countries to watch for accepted outbound traffic, spelled as FortiAnalyzer logs `dstcountry` (comma-separated, at most 20, no comma inside a name). |
+| `FAZ_POSTURE_THREAT_FAIL_COUNT` | `0` | Critical/high IPS events plus AV events that were detected or passed, not blocked: more than this is `fail`; any other unblocked event is `warn`. |
+| `FAZ_POSTURE_TREND_WARN_PCT` | `50` | A statistically significant rise of the deny rate or an IPS/AV count against the previous equal window of at least this percent is `warn`. |
+| `FAZ_POSTURE_TREND_FAIL_PCT` | `200` | The same, at least this percent: `fail`. Must exceed the warn value. |
+| `FAZ_POSTURE_SECURITY_WINDOW_HOURS` | `24` | Window length when the call gives neither `window` nor `last_hours` (1-720). |
+
+`posture_security` params: `adom`, `device`, `window` (`start|end`) or `last_hours` (not both), `query_budget` (default 60, 16 to 200: half, at most 24, is reserved for the trend check, which calls `compare_windows`), `timeout`. Six checks, each with `status` (`pass`, `warn`, `fail`, `unknown`, `skipped`, `info`), `reason`, `evidence`, `threshold`, `query`, `window` and `exactness` (`exact`, `lower_bound`, `bounded_sample`): `mgmt_ports_public`, `blocklist_destinations` (always `skipped`, "no blocklist provider configured (#32)", until #32 registers a provider), `ips_av_not_blocked`, `utm_coverage` (`info`, never counted), `trend_vs_previous`, `watch_countries`. `overall` is the worst of the counting checks ordered fail, warn, unknown, pass; `skipped` and `info` do not count (`checks_measured` says how many gave pass, warn or fail). Source addresses are classified public or private on the plaintext value before masking, never on a masked token.
+
 **Skills in `dispatch` and `dynamic` mode.** `FAZ_SKILLS_ENABLED=true` means "expose skills" in every mode. In `full` it registers the `fortianalyzer_skill` tool. In `dispatch` (the default) and `dynamic` it adds no tool: each skill becomes a catalogue operation `fortianalyzer_skill_<id>` (for example `fortianalyzer_skill_investigate_deep`) that `fortianalyzer_search` ranks, `fortianalyzer_describe` documents (the params schema, trimmed to stay under the 4,096-character text cap) and `fortianalyzer_read` runs through the same code path as `fortianalyzer_skill`, so masking and error envelopes are identical. A skill classified as write would be refused by `fortianalyzer_read` (`NOT_A_READ_OPERATION`) and run only through `fortianalyzer_write`; all current skills are reads. With the variable unset or false no skill entry exists in the catalogue.
 
-This is **Waves 1–3** of the skills roadmap — **18 skills**. Wave 3 adds behavioral analysis (`investigate_deep`, `hunt`) on top of two new UEBA `/stats` readers (`fortianalyzer_get_endpoint_stats`, `fortianalyzer_get_enduser_stats`) that supply estate-scale denominators; see [RFC #44](https://github.com/rstierli/fortianalyzer-mcp/issues/44). The 18, grouped by tier:
+This is **Waves 1–3** of the skills roadmap — **19 skills**. Wave 3 adds behavioral analysis (`investigate_deep`, `hunt`) on top of two new UEBA `/stats` readers (`fortianalyzer_get_endpoint_stats`, `fortianalyzer_get_enduser_stats`) that supply estate-scale denominators; see [RFC #44](https://github.com/rstierli/fortianalyzer-mcp/issues/44). The 19, grouped by tier:
 
 | Skill | Tier | What it does |
 |---|---|---|
@@ -762,6 +783,7 @@ This is **Waves 1–3** of the skills roadmap — **18 skills**. Wave 3 adds beh
 | `investigate_deep` | analysis | Deep reactive investigation: the `investigate` bundle plus a time-ordered backward root-cause chain (deterministic, no attribution) and a forward blast-radius — lateral log activity + affected assets per traced entity (slot-capped, windowed) |
 | `compare_windows` | analysis | Before/after comparison of two windows (explicit, around a change, or the same weekday earlier) done inside FortiAnalyzer: sessions by action, deny rate, top sources/destinations/policies/countries/apps/IPS signatures, threat counts, optional alert and incident counts. Per-hour rates, exactness, a named significance test gated by `min_count`, log-coverage gaps, exact back-fill for entities cut by `top_n`, a deterministic summary and a call budget (default 40) |
 | `posture_health` | analysis | Is everything reporting and healthy? A pass/warn/fail/unknown checklist for one ADOM: device connectivity, newest log and logging gaps per device and log type, firmware below `FAZ_POSTURE_MIN_FOS`, version spread, FortiAnalyzer HA and IOC licence. Each check returns evidence, the threshold used, the query and exactness; FortiGate HA member state, FortiGate licence and FortiAnalyzer disk or quota stay `unknown` until a lab probe confirms the fields (`docs/probes/2026-12-posture-health-fields-PLAN.md`). `overall` is the worst check with unknown above pass, never pass on missing data; default budget 30 calls |
+| `posture_security` | analysis | What do the logs say about exposure? Six named checks for one ADOM: accepted sessions from public sources to management ports, blocklisted destinations (skipped until #32), IPS/AV events detected but not blocked, UTM coverage (info), deny-rate and threat trend against the previous equal window (via `compare_windows`), outbound to watched countries. Pass/warn/fail/unknown/skipped with evidence, window, query, exactness and threshold; skipped and unknown are never pass; default budget 60 calls |
 | `hunt` | analysis | Proactive hunt: sweep the estate for an indicator (IP/URL/domain/hash), TTP or raw filter (verbatim matches + SOAR reputation) and/or profile one entity (`epid:`/`euid:`) for percentile-calibrated abnormal behaviour (risk rank + vuln-stats + behavioural detections) |
 
 Every skill returns a versioned pydantic result (`schema_version` in every response), takes `extra="forbid"` params, and is read-only. Enrichment/context sections degrade independently to a documented `FeatureGap` marker when a data source is unlicensed or unavailable — only a failed *subject* fails the skill.

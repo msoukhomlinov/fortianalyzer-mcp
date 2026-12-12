@@ -11,7 +11,7 @@ from typing import Any
 
 from pydantic import BaseModel
 
-from fortianalyzer_mcp.skills import compare, handlers, posture
+from fortianalyzer_mcp.skills import compare, handlers, posture, posture_security
 from fortianalyzer_mcp.skills.models import (
     AlertRulesParams,
     AlertRulesResult,
@@ -41,6 +41,8 @@ from fortianalyzer_mcp.skills.models import (
     NetworkContextResult,
     PostureHealthParams,
     PostureHealthResult,
+    PostureSecurityParams,
+    PostureSecurityResult,
     ReportsParams,
     ReportsResult,
     RiskAssessmentParams,
@@ -263,6 +265,20 @@ SKILLS: dict[str, SkillSpec] = {
             params_model=PostureHealthParams,
             output_model=PostureHealthResult,
             handler=posture.run_posture_health,
+        ),
+        SkillSpec(
+            id="posture_security",
+            tier="analysis",
+            description="Security posture check from the logs of one customer ADOM: what "
+            "do they say about exposure? Six named checks with pass/warn/fail/unknown/skipped: "
+            "accepted sessions from public sources to management ports, blocklisted "
+            "destinations (skipped until #32), IPS/AV events detected but not blocked, UTM "
+            "coverage (info), deny-rate and threat trend against the previous equal window, "
+            "and outbound to watched countries. Each carries evidence, window, query, "
+            "exactness and threshold. Read-only; default budget 60 FAZ calls.",
+            params_model=PostureSecurityParams,
+            output_model=PostureSecurityResult,
+            handler=posture_security.run_posture_security,
         ),
     )
 }

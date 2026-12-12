@@ -397,6 +397,28 @@ rows behind a non-pass), `threshold`, `query` and `exactness`.
 `partial`, `queries_used/queries_max` and `warnings`: a spent budget leaves
 devices out of the gap check, and the result cap trims `evidence` rows
 (`evidence_trimmed`; narrow `devices` for the rest). The summary names no device.
+
+## Security posture from the logs
+
+Run `posture_security` (dispatch: `fortianalyzer_skill_posture_security`) for one
+ADOM: what do the logs say about exposure? Window: `window` ("start|end") or
+`last_hours`, not both (default FAZ_POSTURE_SECURITY_WINDOW_HOURS); `device`
+scopes every check; `query_budget` default 60, half (at most 24) reserved for the
+trend. Checks: `mgmt_ports_public` (accepted sessions from public sources to
+FAZ_POSTURE_MGMT_PORTS; empty list: skipped), `blocklist_destinations` (skipped
+"no blocklist provider configured (#32)"), `ips_av_not_blocked` (detected or
+passed, not blocked; FAZ_POSTURE_THREAT_FAIL_COUNT), `utm_coverage` (info only,
+an upper bound), `trend_vs_previous` (compare_windows against the previous equal
+window; FAZ_POSTURE_TREND_WARN_PCT and _FAIL_PCT), `watch_countries`
+(FAZ_POSTURE_WATCH_COUNTRIES; empty: skipped).
+
+Statuses add `skipped` (not run, never a pass) and `info` (advisory). `overall`
+is the worst of the counting checks, ordered fail, warn, unknown, pass; skipped and
+info do not count, see `checks_measured`. Exactness is exact, lower_bound or
+bounded_sample: `mgmt_ports_public` reads at most 1000 rows, so a public source it
+finds is real but an empty sample is `unknown`, not pass. Public or private is
+decided on the plaintext address before masking; never classify a masked token.
+Counts are log rows, not distinct sessions.
 """,
     ),
 }
