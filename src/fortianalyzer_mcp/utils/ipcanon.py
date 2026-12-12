@@ -42,9 +42,7 @@ def parse_network(value: Any) -> ipaddress.IPv4Network | ipaddress.IPv6Network:
     net = ipaddress.ip_network(text, strict=False)
     net = type(net)((int(net.network_address), net.prefixlen))
     if isinstance(net, ipaddress.IPv6Network) and net.prefixlen >= 96 and _MAPPED.supernet_of(net):
-        return ipaddress.IPv4Network(
-            (net.network_address.ipv4_mapped, net.prefixlen - 96)  # type: ignore[arg-type]
-        )
+        return ipaddress.IPv4Network((net.network_address.ipv4_mapped, net.prefixlen - 96))
     return net
 
 

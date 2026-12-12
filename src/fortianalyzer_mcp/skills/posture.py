@@ -26,6 +26,7 @@ thresholds it used, the query it ran and how exact the data is. One ADOM per cal
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Sequence
 from datetime import UTC, datetime
 from typing import Any
 
@@ -121,7 +122,7 @@ def _ident(d: dict[str, Any]) -> dict[str, Any]:
     return {"devname": d.get("name"), "sn": d.get("sn")}
 
 
-def _worst(statuses: list[str]) -> str:
+def _worst(statuses: Sequence[str]) -> str:
     return max(statuses, key=SEVERITY.__getitem__)
 
 
@@ -133,6 +134,7 @@ Q_DEVICES = "dvmdb device list, fields " + ", ".join(DEVICE_FIELDS)
 
 
 def check_connectivity(devices: list[dict[str, Any]] | None, err: str | None) -> PostureCheck:
+    th: dict[str, Any]
     cid, title, th = "device_connectivity", "Device connectivity (conn_status)", {}
     if devices is None:
         return _unavailable(cid, title, f"device list unavailable: {err}", th, Q_DEVICES)
@@ -366,7 +368,7 @@ def check_log_gaps(
     worst = "pass"
     for (dev, ltype), buckets in sorted(by_pair.items()):
         measured = [b for b in buckets if b.count is not None]
-        live = [b for b in measured if b.count > 0]  # type: ignore[operator]
+        live = [b for b in measured if b.count > 0]
         last = max((b.end for b in live), default=None)
         base = {"devname": dev, "logtype": ltype, "last_log_bucket_end": last}
         if not measured:
@@ -415,7 +417,7 @@ def check_faz_ha(res: dict[str, Any] | None, err: str | None) -> PostureCheck:
         return _unavailable(cid, title, f"HA status unavailable: {err}", {}, q)
     data = res.get("data")
     mode = data.get("mode") if isinstance(data, dict) else None
-    if not isinstance(mode, str) or not mode.strip():
+    if not isinstance(data, dict) or not isinstance(mode, str) or not mode.strip():
         return _unavailable(cid, title, "HA status has no readable mode", {}, q)
     flat = mode.lower().replace(" ", "").replace("-", "").replace("_", "")
     if flat == "standalone":
@@ -438,7 +440,7 @@ def check_ioc_license(
         return _unavailable(cid, title, f"IOC licence state unavailable: {err}", th, q)
     data = res.get("data")
     licensed = data.get("licensed") if isinstance(data, dict) else None
-    if not isinstance(licensed, bool):
+    if not isinstance(data, dict) or not isinstance(licensed, bool):
         return _unavailable(cid, title, "licence state has no readable licensed flag", th, q)
     expiry = _int(data.get("expiry"))
     days = None

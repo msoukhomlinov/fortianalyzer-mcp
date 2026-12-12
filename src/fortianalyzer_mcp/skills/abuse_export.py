@@ -120,7 +120,9 @@ def _aggregate(entries: list[Entry]) -> tuple[list[Entry], int]:
     by_net: dict[Any, list[Entry]] = {}
     for e in entries:
         if e.net.version == 4 and e.net.prefixlen == 32:
-            block = ipaddress.ip_network(f"{e.net.network_address}/24", strict=False)
+            block: ipaddress.IPv4Network | ipaddress.IPv6Network | None = ipaddress.ip_network(
+                f"{e.net.network_address}/24", strict=False
+            )
             by_net.setdefault(block, []).append(e)
     full = {b for b, es in by_net.items() if len(es) == 256}
     if not full:

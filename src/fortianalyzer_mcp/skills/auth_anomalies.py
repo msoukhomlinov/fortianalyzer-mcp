@@ -78,6 +78,7 @@ from fortianalyzer_mcp.skills.models import (
     AuthAnomaliesParams,
     AuthAnomaliesResult,
     AuthCheck,
+    AuthStatus,
 )
 from fortianalyzer_mcp.skills.posture_security import CAP_HEADROOM, _why
 from fortianalyzer_mcp.skills.posture_security import _window as _resolve_window
@@ -98,7 +99,7 @@ from fortianalyzer_mcp.utils.comparison_windows import Window, build_comparison_
 from fortianalyzer_mcp.utils.ipcanon import parse_address, parse_network, safe_text
 from fortianalyzer_mcp.utils.log_coverage import MAX_QUERY_BUDGET
 
-SEVERITY = {"fail": 3, "warn": 2, "unknown": 1, "pass": 0}
+SEVERITY: dict[AuthStatus, int] = {"fail": 3, "warn": 2, "unknown": 1, "pass": 0}
 ROLLUP_RULE = (
     "overall is the worst status of the counting checks, ordered fail, warn, unknown, pass; "
     "info and skipped checks do not count and are never clean; unknown is never pass (a pass "
@@ -678,6 +679,11 @@ def concurrent_rows(evs: list[AEv]) -> tuple[list[dict[str, Any]] | None, str | 
         sess = open_.setdefault(e.user or "", set())
         key = (e.dev, e.tunnel, e.src or "")
         if e.state == "down":
+            if key not in sess and any(
+                dev == e.dev and src == e.src and (not tunnel or not e.tunnel)
+                for dev, tunnel, src in sess
+            ):
+                return None, "missing tunnel name prevents pairing a disconnect"
             sess.discard(key)
             continue
         others = {src for _, _, src in sess if src != e.src}
@@ -947,6 +953,7 @@ def _new_country(ctx: Ctx, evs: list[AEv], th: dict[str, Any]) -> AuthCheck:
             why=q.why or note,
             exactness="lower_bound" if q.exactness == "exact" else q.exactness,
         )
+    why: str | None
     if any(r["failures_from_same_source"] for r in new):
         status, why = "warn", "new country together with failures from the same source"
     elif unassessed:
@@ -1003,7 +1010,7 @@ def build_feed(
     by: dict[str, list[dict[str, Any]]] = {}
     for r in rows:
         by.setdefault(safe_text(r["srcip"]), []).append(r)  # never echo an unparsable value
-    out = []
+    out: list[dict[str, Any]] = []
     for ip, rs in by.items():
         failures = sum(r["failures"] for r in rs)
         users = sum(r["distinct_users"] for r in rs)  # per type; the same user may recur
@@ -1062,8 +1069,8 @@ def _derive(r: AuthAnomaliesResult, base: dict[str, Any]) -> None:
     }
     present = [s for s in SEVERITY if any(c.status == s for c in counting)]
     known = [s for s in present if s != "unknown"]
-    r.overall = max(present, key=SEVERITY.__getitem__) if present else "unknown"  # type: ignore[assignment]
-    r.overall_known = max(known, key=SEVERITY.__getitem__) if known else "unknown"  # type: ignore[assignment]
+    r.overall = max(present, key=SEVERITY.__getitem__) if present else "unknown"
+    r.overall_known = max(known, key=SEVERITY.__getitem__) if known else "unknown"
     r.checks_measured = sum(c.status in ("pass", "warn", "fail") for c in r.checks)
     r.warnings = list(base["warnings"])
     if cap_cut:

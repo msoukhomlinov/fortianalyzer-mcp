@@ -274,11 +274,11 @@ async def _run(
             operation, skill, "invalid_skill_params",
             "adom and adoms together are refused: pass one ADOM in adom, or several in adoms",
         )  # fmt: skip
-    for name, why in spec.refuse.items():
+    for name, reason in spec.refuse.items():
         if base.get(name) is not None:
             return _fail(
                 operation, skill, "invalid_skill_params",
-                f"{name} cannot be combined with adoms: {why}. Call the skill once per ADOM.",
+                f"{name} cannot be combined with adoms: {reason}. Call the skill once per ADOM.",
             )  # fmt: skip
     if spec.check is not None and (why := spec.check(base)):
         return _fail(operation, skill, "invalid_skill_params", f"not with adoms: {why}.")
@@ -365,7 +365,7 @@ async def _run(
             share = int(settings.FAZ_MAX_RESULT_BYTES * SECTION_SHARE / len(run_names))
         sections = await _run_all(skill, base, run_names, each, share, operation, settings)
 
-    envelope = {
+    envelope: dict[str, Any] = {
         "status": "success",
         "skill": skill,
         "schema_version": SCHEMA_VERSION,

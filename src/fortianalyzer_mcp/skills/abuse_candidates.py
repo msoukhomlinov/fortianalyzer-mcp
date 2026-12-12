@@ -964,7 +964,7 @@ async def run_abuse_candidates(params: AbuseCandidatesParams) -> AbuseCandidates
         return res if res is not None else {"status": "error", "error": err}
 
     for i in range(0, len(chosen), MATRIX_MAX_VALUES):
-        chunk = [ip for ip, _ in chosen[i : i + MATRIX_MAX_VALUES]]
+        chunk: list[str | bool | int] = [ip for ip, _ in chosen[i : i + MATRIX_MAX_VALUES]]
         out = await run_count_matrix(
             FilterCondition(field="srcip", op="in", value=chunk),
             [DENIED],

@@ -251,8 +251,8 @@ def check_request(verb: str, url: str, kwargs: dict[str, Any]) -> None:
     if kind == "url":
         parts = iter(path.strip("/").split("/"))
         for part in parts:
-            if part.lower() == "adom":
-                check(next(parts, ""))
+            if part.lower() == "adom" and (value := next(parts, None)) is not None:
+                check(value)
     elif kind == "body":
         top = kwargs.get("adom")
         if not isinstance(top, str) or not top:

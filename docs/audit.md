@@ -98,6 +98,9 @@ it to a system customers can read. The identity claim may be a person's email.
 With auditing on, every dict response carries a top-level `audit_id`: successes, the structured error
 envelope, refusals, previews and the `result_omitted` marker of an applied write. If an intent or final record fails, the response also carries `audit_status: "unavailable"`.
 SDK tool errors include the ID in a text block. Unknown tool names are logged as `unknown`.
+The response cap reserves room for both the ID and a possible failure status before the final log write.
+The recorded size counts the fields actually present when the record is written.
+
 A fan-out result keeps its `audit.status` (`recorded` means handed to the call's record). Off: no
 `audit_id`, no `audit_status`, nothing else differs.
 

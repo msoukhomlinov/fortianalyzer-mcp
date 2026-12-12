@@ -49,6 +49,7 @@ from fortianalyzer_mcp.skills.models import (
     CompareWindowInfo,
     CompareWindowsParams,
     CompareWindowsResult,
+    CompareWindowsSpec,
 )
 from fortianalyzer_mcp.utils.comparability import (
     Caveat,
@@ -602,8 +603,7 @@ def _refuse_scope(params: CompareWindowsParams, metrics: list[str]) -> None:
             )
 
 
-def _windows(params: CompareWindowsParams, tz: ZoneInfo | None) -> ComparisonWindows:
-    spec = params.windows
+def _windows(spec: CompareWindowsSpec, tz: ZoneInfo | None) -> ComparisonWindows:
     # A field this mode does not read would be dropped silently: refuse it by name.
     unused = {
         "explicit": {"change_time", "length_hours", "gap_hours", "baseline_weeks"},
@@ -692,7 +692,7 @@ async def run_compare_windows(params: CompareWindowsParams) -> CompareWindowsRes
     await client.ensure_connected()
     # The system timezone is cached by the client and, like the connect, is not counted.
     tz = await client.get_system_timezone()
-    cw = _windows(params, tz)
+    cw = _windows(params.windows, tz)
     wb, wa = cw.by_role("before"), cw.by_role("after")
     adom = validate_adom(params.adom or get_default_adom())
     device = params.device

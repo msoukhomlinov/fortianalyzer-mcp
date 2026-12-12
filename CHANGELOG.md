@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Fan-out now plans query costs using validated budget values, including numeric strings. ADOM path checks accept a tenant named `adom`.
+- VPN health stops counting downtime at conflicting same-time events. Login anomaly checks distinguish sessions by device and tunnel and report inconclusive evidence when a missing tunnel name prevents pairing.
+- Audit records reflect whether write intent reached the log. Common credential headers are rejected as caller identity sources. SDK tool errors carry a matching audit ID, including unknown tools and invalid arguments.
+
 - **Served surface differed between Python 3.12 and 3.13 (#62).** 3.13 dedents docstrings at compile time and 3.12 does not, so 5 tool descriptions without an `Args:` block (`fortianalyzer_get_ioc_license_state`, `_get_system_status`, `_get_ha_status`, `_get_api_ratelimit`, and the dynamic-mode category listing) were served with indented docstring text on 3.12: `full` was 150,722 bytes there and failed its 150,500 budget. `install_param_docs` now dedents every docstring-derived description, so `tools/list` and the instructions are byte-identical on both. New tests assert a per-profile digest per interpreter (`tests/conformance/surface-digest.json`) and that the two versions agree; `docs/testing.md` says to run the suite on both before merging, since CI is off. No budget changed.
 
 ### Added

@@ -51,11 +51,14 @@ from fortianalyzer_mcp.skills import blocklists
 from fortianalyzer_mcp.skills.compare import Budget, Fetch, Meas, run_compare_windows
 from fortianalyzer_mcp.skills.handlers import SkillParamError
 from fortianalyzer_mcp.skills.models import (
+    AbuseCandidatesParams,
+    AuthAnomaliesParams,
     CompareWindowsParams,
     CompareWindowsSpec,
     PostureSecurityCheck,
     PostureSecurityParams,
     PostureSecurityResult,
+    VpnHealthParams,
 )
 from fortianalyzer_mcp.utils.comparison_windows import build_comparison_windows
 from fortianalyzer_mcp.utils.rate_tests import ALPHA
@@ -757,7 +760,12 @@ def _finalise(result: PostureSecurityResult, cap: int) -> None:
         _derive(result, base_warnings)
 
 
-def _window(params: PostureSecurityParams, tz: Any, default_hours: int, now: datetime) -> Any:
+def _window(
+    params: PostureSecurityParams | VpnHealthParams | AuthAnomaliesParams | AbuseCandidatesParams,
+    tz: Any,
+    default_hours: int,
+    now: datetime,
+) -> Any:
     if params.window is not None and params.last_hours is not None:
         raise SkillParamError("window and last_hours are mutually exclusive: pass one")
     try:

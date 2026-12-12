@@ -518,7 +518,7 @@ async def test_audit_id_counts_toward_cap(log: Path) -> None:
 
     @server.tool(annotations=READ_ONLY)
     async def near_limit() -> dict[str, Any]:
-        return {"data": "x" * 970}
+        return {"data": "x" * 920}
 
     assert (await near_limit())["error"] == "RESULT_TOO_LARGE"
 

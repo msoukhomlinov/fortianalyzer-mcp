@@ -484,7 +484,7 @@ def _skill_schema(spec: Any) -> dict[str, Any]:
 
     Full schema first, then without prose, then just the parameter names.
     """
-    schema = spec.params_model.model_json_schema()
+    schema: dict[str, Any] = spec.params_model.model_json_schema()
     size = lambda node: len(json.dumps(node, separators=(",", ":")))  # noqa: E731
     if size(schema) <= _SCHEMA_CAP:
         return schema

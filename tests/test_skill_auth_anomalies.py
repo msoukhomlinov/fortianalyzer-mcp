@@ -501,6 +501,26 @@ async def test_down_closes_only_the_matching_device(monkeypatch) -> None:
     assert row["devices"] == [{"devname": "A"}, {"devname": "C"}]
 
 
+async def test_missing_tunnel_on_disconnect_is_inconclusive(monkeypatch) -> None:
+    use(
+        monkeypatch,
+        quiet()
+        + [
+            _login("18:00:00", "198.51.100.101", "ivy", "Australia"),
+            _auth(
+                "18:05:00",
+                "tunnel-down",
+                xauthuser="ivy",
+                user="ivy",
+                remip="198.51.100.101",
+                vpntunnel="",
+            ),
+            _login("18:10:00", "198.51.100.102", "ivy", "Australia"),
+        ],
+    )
+    assert chk(await run(), "concurrent_sessions")["status"] == "unknown"
+
+
 async def test_sessions_that_do_not_overlap_are_not_concurrent(monkeypatch) -> None:
     rows = quiet() + [
         _login("18:00:00", "198.51.100.101", "ivy", "Australia"),
