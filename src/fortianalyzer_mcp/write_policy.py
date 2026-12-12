@@ -37,6 +37,7 @@ from pydantic import BaseModel, Field
 from pydantic_core import to_jsonable_python
 
 from fortianalyzer_mcp.naming import PREFIX, public_name
+from fortianalyzer_mcp.result_cap import note_write_sent
 from fortianalyzer_mcp.tool_annotations import CATEGORIES
 
 MODES = ("allow", "gate", "deny")
@@ -222,6 +223,7 @@ def enforce(fn: Callable[..., Any], category: str) -> Callable[..., Any]:
             return shown
         if mode == "gate" and (refusal := await _confirm(shown, ctx)) is not None:
             return refusal
+        note_write_sent()
         return await fn(*args, **kwargs)
 
     sig = inspect.signature(fn)

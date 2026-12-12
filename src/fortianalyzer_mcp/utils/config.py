@@ -228,6 +228,13 @@ class Settings(BaseSettings):
         "Off by default: these identify the reporting estate, not people, and masking "
         "them costs the model its sense of which appliance saw what.",
     )
+    FAZ_MAX_RESULT_BYTES: int = Field(
+        default=524_288,
+        ge=0,
+        description="Hard cap on the serialised size of one tool result, after masking. "
+        "Above it the call returns a RESULT_TOO_LARGE error (a write that already ran "
+        "returns a small success marker). 0 disables the cap; negative is rejected.",
+    )
     # Skills layer (RFC #44) — additive, off by default
     FAZ_SKILLS_ENABLED: bool = Field(
         default=False,

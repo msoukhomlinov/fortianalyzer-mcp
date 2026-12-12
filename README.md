@@ -206,6 +206,9 @@ LOG_LEVEL=INFO  # DEBUG for troubleshooting
 # FAZ_MASKING_KEY=<32/48/64 hex chars, e.g. from: openssl rand -hex 16>
 # FAZ_MASK_DEVICE_IDENTITY=false
 
+# Hard cap on one tool result, bytes, after masking (default 524288; 0 = no cap)
+# FAZ_MAX_RESULT_BYTES=524288
+
 # Write policy (see "Write policy" below): destructive tools are denied by default
 # FAZ_READ_ONLY=false
 # FAZ_WRITE_POLICY=destructive:allow
@@ -999,6 +1002,10 @@ Unset, destructive tools are `deny` and creates and updates are `allow`. A denie
 ## Tool Modes
 
 Every tool is served as `fortianalyzer_<name>` (since 2.21.0, breaking). `faz_search` is now `fortianalyzer_search`, `find_fortianalyzer_tool` is `fortianalyzer_find_tool`; `docs/tool-rename-map.md` lists all old and new names.
+
+### Result size cap
+
+`FAZ_MAX_RESULT_BYTES` (default `524288`, 512 KiB; `0` disables the cap; negative values stop the server at start) bounds the serialised size of any single tool result in every mode: full tools, `fortianalyzer_execute_advanced_tool`, `fortianalyzer_read` / `fortianalyzer_write` and skills. The size is the UTF-8 length of the JSON text the server returns, measured after masking (masked tokens can be longer than the values they replace). Over the cap a read returns `status: "error"`, `error: "RESULT_TOO_LARGE"`, `attempted_bytes`, `cap_bytes`, a `next` hint and `narrowing` advice (shorter window, fewer fields, lower `limit` / `top_n`; advice names only parameters the tool has; for a log page the error carries its reusable log-search `tid`, and the advice is to page with `fortianalyzer_fetch_more_logs` on it; no other tid family is carried), and none of the payload. A result is never cut mid-structure. A write that was already sent returns `status: "success"`, `result_omitted: true`, `attempted_bytes` and `cap_bytes` instead of an error, so a completed write is not retried; verify it with a read. Under-cap results are unchanged. The structured copy some clients also receive is not counted.
 
 **Migrating to 2.20.0 (breaking).** The default `FAZ_TOOL_MODE` is now `dispatch` (5 tools) instead of `full` (75). To keep the previous behaviour set `FAZ_TOOL_MODE=full`. The skills layer (`FAZ_SKILLS_ENABLED`) works only in `full` mode. Since #21 the skills layer also works in `dispatch` and `dynamic` (as catalogue operations).
 
