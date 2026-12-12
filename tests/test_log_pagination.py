@@ -590,7 +590,8 @@ class TestFetchMoreLogs:
         _install(monkeypatch, fake)
         key = "2DE79D232DF5585D68CE47882AE256D6"
         monkeypatch.setenv("FAZ_MASKING_KEY", key)
-        token = FPEEngine(key).mint("username", "jsmith")
+        name = "user" if structured else "jsmith"
+        token = FPEEngine(key).mint("username", name)
         server = MCPServer("test")
         install_masking(server)
         query = server.tool(annotations=READ_ONLY)(log_tools.query_logs)
@@ -601,16 +602,35 @@ class TestFetchMoreLogs:
             else {"filter": f'user=="{token}"'}
         )
         first = await query(time_range=CUSTOM_RANGE, limit=5, **args)
-        assert "jsmith" in fake.start_calls[0]["filter"]
+        assert name in fake.start_calls[0]["filter"]
         assert token in first["filter"]
         fake.complete_on_attempt = 100
         failed = await fetch(tid=first["tid"], offset=5)
         retry = failed["next_action"]["arguments"]
-        assert retry["filter"] == first["filter"]
+        if structured:
+            assert retry["filters"] == [{"field": "user", "op": "eq", "value": token}]
+            retry["filters"] = [FilterCondition(**item) for item in retry["filters"]]
+        else:
+            assert retry["filter"] == first["filter"]
         fake.complete_on_attempt = 1
         assert (await fetch(tid=first["tid"], offset=5))["filter"] == first["filter"]
         assert (await query(**retry))["status"] == "success"
         assert fake.start_calls[-1]["filter"] == fake.start_calls[0]["filter"]
+
+    async def test_clock_rollback_does_not_offer_an_invalid_window(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        fake = FakeFaz(_rows(5))
+        _install(monkeypatch, fake)
+        first = await log_tools.query_logs(time_range=CUSTOM_RANGE)
+        log_tools._SEARCH_REGISTRY[first["tid"]]["time_range"] = {
+            "start": "2026-04-05 02:50:00",
+            "end": "2026-04-05 02:05:00",
+        }
+        fake.complete_on_attempt = 100
+        result = await log_tools.fetch_more_logs(tid=first["tid"])
+        assert "next_action" not in result
+        assert "same tid" in result["recommendation"]
 
     async def test_unknown_handle_returns_structured_error(
         self, monkeypatch: pytest.MonkeyPatch

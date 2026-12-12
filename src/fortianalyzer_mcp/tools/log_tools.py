@@ -1277,6 +1277,7 @@ async def query_logs(
                 "clock_skew_seconds": clock_skew_seconds,
                 "initial_total": total,
                 "initial_total_is_lower_bound": total_is_lower_bound,
+                "filters": [item.model_dump() for item in filters] if filters else None,
                 "fields": fields,
             },
         )
@@ -1522,13 +1523,22 @@ async def fetch_more_logs(
         if page.get("expired"):
             window = context["time_range"]
             response = _tid_error_response(tid, adom, "appliance tasks expired after retries")
+            if window["start"] > window["end"]:
+                # A relative window across clock rollback may be invalid as a custom range.
+                response["recommendation"] = (
+                    "The local clock moved back during the search. Retry this page with "
+                    "fortianalyzer_fetch_more_logs using the same tid, offset and limit."
+                )
+                return response
+            conditions = context.get("filters")
+            selector = {"filters": conditions} if conditions else {"filter": context.get("filter")}
             response["next_action"] = {
                 "tool": "fortianalyzer_query_logs",
                 "arguments": {
                     "adom": adom,
                     "logtype": context["logtype"],
                     "device": context.get("device"),
-                    "filter": context.get("filter"),
+                    **selector,
                     "time_range": f"{window['start']}|{window['end']}",
                     "fields": effective_fields,
                     "offset": offset,
