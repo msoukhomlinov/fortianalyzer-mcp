@@ -89,6 +89,10 @@ def rules_with(**lists: list[str]) -> ac.ExclusionRules:
     return ac.build_rules(s, ac.Nets([]))
 
 
+#: Cap for tests that export more than the helper default of 50 entries.
+HIGH_CAP = 500
+
+
 def render(cands: list[AbuseCandidate], rules: Any = None, **kw: Any) -> dict[str, Any]:
     partial = kw.pop("partial", False)
     args: dict[str, Any] = {
@@ -279,7 +283,9 @@ def test_fortios_cli_ipv6_and_group_members_and_comment_quoting() -> None:
 
 def test_a_long_group_uses_append_and_stays_lint_clean() -> None:
     cands = [candidate(f"8.8.{i // 250}.{i % 250 + 1}") for i in range(120)]
-    t = render(cands, fmt="fortios_cli", max_entries=500)["export_text"]
+    out = render(cands, fmt="fortios_cli", max_entries=HIGH_CAP)
+    assert out["status"] == "ready", out["message"]
+    t = out["export_text"]
     assert lint_cli(t) == []
     assert t.count("set member") == 1 and t.count("append member") == 2
     assert t.count("        set member") + t.count("        append member") == 3
@@ -306,14 +312,15 @@ def test_prefix_is_sanitised_and_bounded(raw: str | None, want: str) -> None:
 def test_every_name_is_valid_unique_and_within_the_limit() -> None:
     cands = [candidate(f"8.8.{i // 250}.{i % 250 + 1}") for i in range(300)]
     cands += [candidate("2606:4700::1"), candidate("8.8.0.1")]  # a duplicate address
-    out = render(cands, fmt="fortios_cli", max_entries=500, prefix="p" * 90 + "!!")
+    out = render(cands, fmt="fortios_cli", max_entries=HIGH_CAP, prefix="p" * 90 + "!!")
+    assert out["status"] == "ready", out["message"]
     names = re.findall(r'edit "([^"]+)"', out["export_text"])
     assert len(names) == len(set(names)) == out["entries"] + 2  # + two groups
     assert all(NAME.fullmatch(n) and len(n) <= ex.NAME_MAX for n in names)
     assert out["entries"] == 301 and out["omitted"]["duplicate"] == 1  # collapsed and counted
     assert (
         out["export_text"]
-        == render(cands, fmt="fortios_cli", max_entries=500, prefix="p" * 92)["export_text"]
+        == render(cands, fmt="fortios_cli", max_entries=HIGH_CAP, prefix="p" * 92)["export_text"]
     )
 
 
@@ -333,23 +340,28 @@ def block(prefix: str, n: int = 256) -> list[AbuseCandidate]:
 
 def test_a_24_is_aggregated_only_when_asked_and_only_when_all_256_are_candidates() -> None:
     full = block("8.8.4")
-    asked = render(full, fmt="list", aggregate="/24", max_entries=500)
+    asked = render(full, fmt="list", aggregate="/24", max_entries=HIGH_CAP)
+    assert asked["status"] == "ready", asked["message"]
     assert body(asked["export_text"]) == ["8.8.4.0/24"] and asked["aggregated_blocks"] == 1
     assert "1 /24 block(s) aggregated" in asked["export_text"]
-    not_asked = render(full, fmt="list", max_entries=500)
+    not_asked = render(full, fmt="list", max_entries=HIGH_CAP)
+    assert not_asked["status"] == "ready", not_asked["message"]
     assert not_asked["entries"] == 256 and not_asked["aggregated_blocks"] == 0
-    short = render(block("8.8.4", 255), fmt="list", aggregate="/24", max_entries=500)
+    short = render(block("8.8.4", 255), fmt="list", aggregate="/24", max_entries=HIGH_CAP)
+    assert short["status"] == "ready", short["message"]
     assert short["entries"] == 255 and short["aggregated_blocks"] == 0
     assert "8.8.4.0/24" not in short["export_text"]
 
 
 def test_a_24_with_one_excluded_or_weaker_address_is_not_aggregated() -> None:
     rules = rules_with(FAZ_ABUSE_PARTNER_RANGES=["8.8.4.77"])
-    out = render(block("8.8.4"), rules, aggregate="/24", max_entries=500)
+    out = render(block("8.8.4"), rules, aggregate="/24", max_entries=HIGH_CAP)
+    assert out["status"] == "ready", out["message"]
     assert out["entries"] == 255 and out["omitted"]["excluded"] == 1
     weak = block("8.8.4")
     weak[5] = candidate("8.8.4.5", band="low")
-    out = render(weak, aggregate="/24", max_entries=500)  # high only: the low one is filtered
+    out = render(weak, aggregate="/24", max_entries=HIGH_CAP)  # high only: the low one is filtered
+    assert out["status"] == "ready", out["message"]
     assert out["entries"] == 255 and out["aggregated_blocks"] == 0
 
 
@@ -362,7 +374,8 @@ def test_aggregate_in_cli_names_the_weakest_band_and_csv_is_never_aggregated() -
         and "aggregate of 256 candidates, weakest medium" in cli["export_text"]
     )
     assert lint_cli(cli["export_text"]) == []
-    csv_out = render(block("8.8.4"), fmt="csv", aggregate="/24", max_entries=500)
+    csv_out = render(block("8.8.4"), fmt="csv", aggregate="/24", max_entries=HIGH_CAP)
+    assert csv_out["status"] == "ready", csv_out["message"]
     assert csv_out["entries"] == 256 and csv_out["aggregated_blocks"] == 0
 
 
