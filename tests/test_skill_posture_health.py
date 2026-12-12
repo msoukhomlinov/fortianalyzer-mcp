@@ -669,3 +669,63 @@ def test_settings_defaults_and_bounds() -> None:
     ):
         with pytest.raises(ValidationError):
             Settings(FORTIANALYZER_HOST="x.local", **bad)
+
+
+@pytest.mark.parametrize("device", [SILENT.lower(), "FGT60F0000000003"])
+async def test_log_health_by_name_or_serial(faz, device) -> None:
+    from fortianalyzer_mcp.skills.models import SCHEMA_VERSION
+
+    out = await run_skill("log_health", {"adom": "acme", "device": device})
+    assert out["status"] == "success" and out["schema_version"] == SCHEMA_VERSION
+    result = out["result"]
+    assert result["partial"] is False and not result["by_logtype"]["available"]
+    assert result["receipts"] == [
+        {
+            "devname": SILENT,
+            "devid": "FGT60F0000000003",
+            "last_log_time": epoch("2024-02-29 19:30:00"),
+        }
+    ]
+    assert [n for n, _ in faz.calls].count("get_logstats") == 1
+    masked = OutputMasker(FPEEngine(KEY), mask_device_identity=True).mask_result(result)
+    assert SILENT not in str(masked) and "FGT60F0000000003" not in str(masked)
+
+
+async def test_log_health_gaps_and_zero(faz, monkeypatch) -> None:
+    async def stats(adom, device=None):
+        assert adom == "acme"
+        return {
+            "data": {
+                "devs": [
+                    {"devname": HEALTHY, "last_log_time": "2024-03-02 11:30:00"},
+                    {"devname": SILENT, "last_log_time": "0"},
+                    {"devid": "FGT60F0000000004", "last_log_time": False},
+                    {"devname": DOWN},
+                    {"devname": "bad", "last_log_time": "9" * 4500},
+                    None,
+                ]
+            }
+        }
+
+    monkeypatch.setattr(faz, "get_logstats", stats)
+    result = (await run_skill("log_health", {"adom": "acme"}))["result"]
+    assert result["partial"] is True
+    rows = result["receipts"]
+    assert rows[0]["last_log_time"] == "2024-03-02 11:30:00"
+    assert rows[1]["last_log_time"] == 0
+    assert len(rows) == 5
+    assert all(r["last_log_time"]["available"] is False for r in rows[2:])
+
+
+async def test_log_health_no_match_and_failed_read_are_gaps(faz) -> None:
+    params = {"adom": "acme", "device": "missing"}
+    for failures in (set(), {"get_logstats"}):
+        faz.fail = failures
+        result = (await run_skill("log_health", params))["result"]
+        assert result["partial"] and not result["receipts"]["available"]
+
+
+@pytest.mark.parametrize("params", [{"device": " "}, {"adom": "../"}, {"adoms": ["acme"]}])
+async def test_log_health_refuses_bad_scope_before_read(faz, params) -> None:
+    assert (await run_skill("log_health", params))["status"] == "error"
+    assert not faz.calls

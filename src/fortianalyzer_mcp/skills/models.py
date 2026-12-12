@@ -1814,6 +1814,36 @@ class CompareWindowsResult(BaseModel):
 PostureStatus = Literal["pass", "warn", "fail", "unknown"]
 
 
+class LogHealthParams(BaseModel):
+    """Read last receipt times for one ADOM, optionally restricted to a device."""
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    adom: str | None = Field(default=None, min_length=1)
+    device: str | None = Field(
+        default=None, min_length=1, description="Device name (case-insensitive) or serial"
+    )
+
+
+class LogReceipt(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    devname: str | None
+    devid: str | None
+    last_log_time: int | str | FeatureGap = Field(
+        description="Unix seconds (zero means never logged), FAZ-local timestamp, or a gap"
+    )
+
+
+class LogHealthResult(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    adom: str
+    receipts: list[LogReceipt] | FeatureGap
+    by_logtype: FeatureGap
+    partial: bool = Field(description="Missing or unreadable device receipt evidence")
+
+
 class PostureHealthParams(BaseModel):
     """Parameters for the ``posture_health`` skill (one ADOM per call)."""
 

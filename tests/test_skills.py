@@ -45,6 +45,7 @@ WAVE2_ENRICHMENT_IDS = {
 }
 WAVE2_ANALYSIS_IDS = {"investigate"}
 WAVE3_ANALYSIS_IDS = {
+    "log_health",
     "hunt",
     "investigate_deep",
     "compare_windows",

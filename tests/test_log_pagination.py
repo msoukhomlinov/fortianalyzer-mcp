@@ -259,6 +259,7 @@ class TestQueryLogsPagination:
         result = await log_tools.query_logs(adom="root", time_range=CUSTOM_RANGE, limit=10)
 
         assert result["count"] == 4
+        assert "receipt" not in result
         assert result["total"] == 4
         assert result["has_more"] is False
 
@@ -274,6 +275,33 @@ class TestQueryLogsPagination:
         assert result["total"] == 0
         assert result["has_more"] is False
         assert result["logs"] == []
+        assert result["receipt"]["tool"] == "fortianalyzer_get_log_stats"
+        assert "latest_anchor" not in result["receipt"]
+
+    async def test_empty_receipt_reuses_anchor_without_another_read(self, monkeypatch) -> None:
+        import time
+        from unittest.mock import AsyncMock
+
+        fake = FakeFaz([], tz=ZoneInfo("UTC"))
+        _install(monkeypatch, fake)
+        stats = AsyncMock(return_value={"data": [{"last_log_time": int(time.time())}]})
+        monkeypatch.setattr(fake, "get_logstats", stats, raising=False)
+        monkeypatch.setattr(log_tools.settings, "FAZ_SKILLS_ENABLED", True)
+        result = await log_tools.query_logs(time_range="1-hour")
+        stats.assert_awaited_once()
+        receipt = result["receipt"]
+        assert receipt["skill"] == "log_health"
+        assert receipt["anchor_source"] == "logstats"
+        assert receipt["latest_anchor"] == result["time_range"]["end"]
+        later = await log_tools.fetch_more_logs(tid=result["tid"])
+        assert "receipt" not in later
+
+    @pytest.mark.parametrize("offset, total", [(1, 0), (0, 5), (0, None)])
+    async def test_no_receipt_for_later_or_unconfirmed_empty_page(self, monkeypatch, offset, total):
+        fake = FakeFaz([], total_overrides=[total] * 5)
+        _install(monkeypatch, fake)
+        result = await log_tools.query_logs(time_range=CUSTOM_RANGE, offset=offset)
+        assert result["status"] == "success" and "receipt" not in result
 
     async def test_surfaces_timezone_and_time_range(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """Output names the FAZ timezone and the resolved time_range bounds."""
