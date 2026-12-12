@@ -28,7 +28,7 @@ from fortianalyzer_mcp.query.matrix import (
     split_matrix_filters,
 )
 from fortianalyzer_mcp.query.shape import fields_returned, project_rows, resolve_projection
-from fortianalyzer_mcp.server import get_faz_client, mcp
+from fortianalyzer_mcp.server import get_faz_client, mcp, settings
 from fortianalyzer_mcp.tool_annotations import DESTRUCTIVE, READ_ONLY
 from fortianalyzer_mcp.utils.log_clock import resolve_time_window, window_ahead_warning
 from fortianalyzer_mcp.utils.responses import (
@@ -39,7 +39,7 @@ from fortianalyzer_mcp.utils.responses import (
     redact,
     unknown_timezone_warning,
 )
-from fortianalyzer_mcp.utils.time_range import parse_time_range
+from fortianalyzer_mcp.utils.time_range import parse_time_range, parse_time_range_bounds
 from fortianalyzer_mcp.utils.validation import (
     ADOM_PATTERN,
     DEVICE_NAME_PATTERN,
@@ -89,12 +89,14 @@ MAX_SEARCH_REISSUES = 3
 # process (fortianalyzer_query_logs, fortianalyzer_fetch_more_logs, policy fan-out, PCAP). Poll-before-fetch
 # holds a search slot until readiness, so the appliance-slot guard lives here at
 # the shared page runner rather than only in the policy fan-out.
-LOGSEARCH_CONCURRENCY_LIMIT = 4
+LOGSEARCH_CONCURRENCY_LIMIT = settings.FAZ_MAX_ACTIVE_LOG_SEARCHES
 _LOGSEARCH_SEMAPHORE = asyncio.Semaphore(LOGSEARCH_CONCURRENCY_LIMIT)
 # Bounded best-effort cleanup-cancel budget (seconds). Kept short so a
 # non-delivered exit cannot meaningfully extend the concurrency-slot hold past
 # the search's own timeout budget.
 _CLEANUP_CANCEL_TIMEOUT = 2.0
+# Track queued pages too, so releasing a slot during shutdown starts no new search.
+_SEARCH_TASKS: dict[asyncio.Task[Any], Any] = {}
 
 
 # In-process registry of log-search context, keyed by a pagination handle.
@@ -303,6 +305,29 @@ def _page_is_final(logs: list[Any], total: int | None, offset: int) -> bool:
     return True
 
 
+def check_search_window(device_filter: list[dict[str, str]], time_range: dict[str, str]) -> None:
+    """Check the resolved FAZ wall-clock bounds before spending a search slot."""
+    device = next(iter(device_filter[0].values()), "") if len(device_filter) == 1 else ""
+    if not device or device.lower().startswith("all_") or "*" in device:
+        setting = "FAZ_MAX_ALL_DEVICES_SEARCH_HOURS"
+        hours = settings.FAZ_MAX_ALL_DEVICES_SEARCH_HOURS
+    else:
+        setting = "FAZ_MAX_LOG_SEARCH_HOURS"
+        hours = settings.FAZ_MAX_LOG_SEARCH_HOURS
+    start, end = parse_time_range_bounds(time_range)
+    if (end - start).total_seconds() > hours * 3600:
+        raise ValidationError(f"Shorten time_range to at most {hours} hours ({setting}).")
+
+
+async def cancel_active_searches(client: FortiAnalyzerClient) -> None:
+    """Let each page's finally block cancel its own live tid before disconnect."""
+    tasks = [task for task, owner in _SEARCH_TASKS.items() if owner is client]
+    for task in tasks:
+        task.cancel()
+    if tasks:
+        await asyncio.wait(tasks, timeout=_CLEANUP_CANCEL_TIMEOUT)
+
+
 async def _run_logsearch_page(
     client: Any,
     *,
@@ -321,18 +346,25 @@ async def _run_logsearch_page(
     lifecycle so total in-flight appliance searches across every call site stay
     bounded, then delegates to :func:`_run_logsearch_page_unlocked`.
     """
-    async with _LOGSEARCH_SEMAPHORE:
-        return await _run_logsearch_page_unlocked(
-            client,
-            adom=adom,
-            logtype=logtype,
-            device_filter=device_filter,
-            time_range=time_range,
-            filter=filter,
-            offset=offset,
-            limit=limit,
-            timeout=timeout,
-        )
+    check_search_window(device_filter, time_range)
+    task = asyncio.current_task()
+    assert task is not None
+    _SEARCH_TASKS[task] = client
+    try:
+        async with _LOGSEARCH_SEMAPHORE:
+            return await _run_logsearch_page_unlocked(
+                client,
+                adom=adom,
+                logtype=logtype,
+                device_filter=device_filter,
+                time_range=time_range,
+                filter=filter,
+                offset=offset,
+                limit=limit,
+                timeout=timeout,
+            )
+    finally:
+        _SEARCH_TASKS.pop(task, None)
 
 
 # Backward-compatible alias for the previous fetch-first page-runner name.
@@ -788,7 +820,8 @@ async def query_logs(
             try:
                 candidates, others = split_matrix_filters(filters)
                 count_field = resolve_field(logtype, candidates.field, enforce_complete=False)[0]
-            except ValidationError as e:
+                check_search_window(_build_device_filter(device), parse_time_range(time_range))
+            except ValueError as e:
                 return error_response(
                     error="invalid_count_matrix",
                     message=str(e),

@@ -1363,3 +1363,12 @@ class TestAnalyzePolicyTraffic:
         )
 
         assert result["status"] == "error"
+
+
+async def test_policy_window_checked_before_slicing(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(log_tools.settings, "FAZ_MAX_ALL_DEVICES_SEARCH_HOURS", 24)
+    result = await traffic_tools.analyze_policy_traffic(
+        adom="root", policy_ids=[2], time_range="2026-01-01|2026-01-31"
+    )
+    assert result["error"] == "invalid_time_range"
+    assert "FAZ_MAX_ALL_DEVICES_SEARCH_HOURS" in result["message"]
