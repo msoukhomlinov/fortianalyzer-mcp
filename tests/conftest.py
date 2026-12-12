@@ -3,6 +3,13 @@
 Provides mocked client fixtures for testing tools without a real FortiAnalyzer.
 """
 
+import os
+
+# The in-process suite imports and calls the individual tools, which only exist
+# on the shared server in full mode. The product default is dispatch (2.20.0),
+# so say so here; tests of the default itself use a fresh interpreter.
+os.environ.setdefault("FAZ_TOOL_MODE", "full")
+
 from collections.abc import Generator
 from typing import Any
 from unittest.mock import MagicMock, patch

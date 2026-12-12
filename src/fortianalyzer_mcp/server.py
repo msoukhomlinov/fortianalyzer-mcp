@@ -735,7 +735,10 @@ if settings.FAZ_TOOL_MODE == "dispatch":
     register_dispatch_tools(mcp)
 
     if settings.FAZ_SKILLS_ENABLED:
-        logger.warning("FAZ_SKILLS_ENABLED is ignored in dispatch mode (beta limitation)")
+        logger.warning(
+            "FAZ_SKILLS_ENABLED is ignored in dispatch mode (the default); "
+            "set FAZ_TOOL_MODE=full to use skills"
+        )
 
 elif settings.FAZ_TOOL_MODE == "dynamic":
     # Dynamic mode: register discovery tools only
@@ -746,10 +749,12 @@ elif settings.FAZ_TOOL_MODE == "dynamic":
         # Skills lazily import full tool modules per call, which would
         # register raw tools mid-session and defeat dynamic mode's
         # minimal surface — unsupported in the skills beta.
-        logger.warning("FAZ_SKILLS_ENABLED is ignored in dynamic mode (beta limitation)")
+        logger.warning(
+            "FAZ_SKILLS_ENABLED is ignored in dynamic mode; set FAZ_TOOL_MODE=full to use skills"
+        )
 
 else:
-    # Full mode: Load all tools (default behavior)
+    # Full mode: load all tools (opt-in since 2.20.0)
     logger.info("Loading in FULL mode - all tools")
 
     # Import all tool modules (registers them with the server)

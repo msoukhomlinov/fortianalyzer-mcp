@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **BREAKING: `FAZ_TOOL_MODE` now defaults to `dispatch` (version 2.20.0).** A server started without `FAZ_TOOL_MODE` lists 5 tools (`faz_search`, `faz_describe`, `faz_read`, `faz_write`, `faz_guide`) instead of all 75. `full` and `dynamic` are unchanged and still selectable. `FAZ_SKILLS_ENABLED` works only in `full` mode; in `dispatch` and `dynamic` it is ignored and the server logs one startup warning naming `FAZ_TOOL_MODE=full`. The server instructions now say that tool names such as `query_logs` are operations to run through `faz_read` or `faz_write` in dispatch mode. **MIGRATION:** operators who want the previous behaviour set `FAZ_TOOL_MODE=full` (environment, `.env` or `docker-compose.yml`). Clients that call tools such as `query_logs` directly must either do that or call them through `faz_read(tool_name, parameters)`.
+
 ### Added
 
 - **Tests: tid semantics through dispatch mode, and a ranker test that needs name matching (#6).** `tests/test_dispatch_tid_semantics.py` runs `query_logs`, `run_fortiview` and `run_report` through `faz_read` and feeds their tids to `fetch_more_logs`, `fetch_fortiview` and `fetch_report`: the log handle is reusable and returns the direct call's page, the FortiView tid is one-shot, the report tid stays a uuid string, and outputs are masked (child process) with tids untouched. `tests/test_dispatch_search_recall.py` now requires exact and reordered tool names to rank that tool first with the name-weight score; recall@5 alone did not notice name matching being switched off. Tests only.
