@@ -153,6 +153,7 @@ NON_IDENTIFIER_STRINGS = {
     "caveats",
     "coverage",
     "scope",
+    "last_log_time",  # Validated FAZ-local timestamp. Identifiers use devname and devid.
     # posture_health labels: check titles and queries are fixed text the skill defines;
     # threshold(s) and window are dicts of the operator's own settings and window bounds
     # (the annotation admits str as dict key). Device names and serials ride in evidence
