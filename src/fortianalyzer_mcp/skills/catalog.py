@@ -20,6 +20,7 @@ from fortianalyzer_mcp.skills import (
     posture_security,
     vpn_health,
 )
+from fortianalyzer_mcp.skills.handoff import InvestigateOutput
 from fortianalyzer_mcp.skills.models import (
     AbuseCandidatesParams,
     AbuseCandidatesResult,
@@ -46,7 +47,6 @@ from fortianalyzer_mcp.skills.models import (
     IncidentSummary,
     IncidentSummaryParams,
     InvestigateParams,
-    Investigation,
     LogSearchParams,
     LogSearchResult,
     NetworkContextParams,
@@ -220,9 +220,10 @@ SKILLS: dict[str, SkillSpec] = {
             "composed from existing skills: triage evidence + assessment, the "
             "deep incident summary, linked-indicator reputation enrichment "
             "(requires SOAR), and UEBA asset/identity context for entities "
-            "the subject carries — each section degrading independently.",
+            "the subject carries — each section degrading independently. "
+            "Use format=handoff for a shift note.",
             params_model=InvestigateParams,
-            output_model=Investigation,
+            output_model=InvestigateOutput,
             handler=handlers.run_investigate,
         ),
         SkillSpec(

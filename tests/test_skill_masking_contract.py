@@ -202,6 +202,11 @@ NON_IDENTIFIER_STRINGS = {
     "by_vpn_type",  # vpn type -> counts
     "counts_total",  # status name -> integer
     "rows_trimmed",  # status name -> integer
+    # Handoff copies typed keys inside each section. Questions and steps use fixed wording.
+    "what_happened",
+    "actions_taken",
+    "open_questions",
+    "next_steps",
     # windows and counters
     "time_range",
     "timestamp",

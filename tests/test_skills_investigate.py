@@ -325,3 +325,143 @@ class TestInvestigateDispatch:
         result = await faz_skill(skill="investigate", params={})
         assert result["status"] == "error"
         assert result["error"] == "invalid_skill_params"
+
+
+@pytest.fixture
+async def investigation():
+    with (
+        t(
+            GET_INCIDENT,
+            return_value=ok(data={**INCIDENT_WITH_ENTITIES, "comment": "private text"}),
+        ),
+        t(GET_ALERTS, return_value=ok(data=[ALERT])),
+        t(GET_ALERT_LOGS, return_value=ok(data=[{"logid": "l-1", "msg": "private log"}])),
+        t(GET_ALERT_INCIDENT_STATS, return_value=ok(data={})),
+        t(GET_LINKED, return_value=ok(data=LINKED_INDICATORS)),
+        t(GET_ENRICH, return_value=ok(data=[ENRICHED_IP])),
+        t(GET_FORTIVIEW_DATA, return_value=ok(data=THREATS)),
+        t(GET_ENDPOINTS, return_value=ok(data=[ENDPOINT])),
+        t(GET_VULNS, return_value=ok(data=[])),
+        t(GET_ENDUSERS, return_value=ok(data=[ENDUSER])),
+    ):
+        return await handlers.run_investigate(InvestigateParams(incident_id="inc-001"))
+
+
+async def handoff(investigation, **kwargs):
+    with patch.object(handlers, "_investigate", return_value=investigation):
+        return await faz_skill(
+            skill="investigate",
+            params={
+                "format": "handoff",
+                "adom": "acme",
+                "incident_id": "inc-001",
+                **kwargs,
+            },
+        )
+
+
+async def test_deterministic_incident_handoff(investigation):
+    first = await handoff(investigation)
+    assert first == await handoff(investigation)
+    out = first["result"]
+    assert "private" not in str(out)
+    assert out["evidence"] == [{"alertid": "alert-001", "logid": "l-1"}]
+    assert out["affected_assets"] == [ENDPOINT]
+    assert (
+        out["markdown"]
+        == """# Investigation handoff
+
+## What happened
+- adom `acme`, subject_type `incident`, reference `inc-001`, priority `high`, timestamp `1704067200`, description `Malware Detection`
+
+## Affected assets
+- epid `7`, epname `ws-finance-01`, epip `192.0.2.7`
+
+## Evidence
+- alertid `alert-001`, logid `l-1`
+
+## Enrichment
+- type `IP`, value `203.0.113.7`, reputation `Malicious`
+
+## Actions taken
+- status `new`, comments `present`
+
+## Open questions
+- What containment and follow-up actions still need confirmation?
+
+## Next steps
+- Review the full investigation and its warnings before escalation.
+- For suspected abusive sources, review abuse_candidates with export=list separately. Nothing was applied."""
+    )
+
+
+async def test_handoff_caps_log_references_and_handles_gaps(investigation):
+    investigation.summary.alerts[0].logs = [{"logid": str(n)} for n in range(12)]
+    investigation.assets = investigation.threat_intel = FeatureGap(reason="private error")
+    investigation.triage.subject["name"] = "heading`\n## Forged"
+    out = (await handoff(investigation))["result"]
+    assert len(out["evidence"]) == 10
+    assert "2 omitted evidence" in out["markdown"]
+    assert "private" not in str(out)
+    assert "\n## Forged" not in out["markdown"]
+    assert out["affected_assets"] == out["enrichment"] == []
+    assert "Which endpoints are affected?" in out["open_questions"]
+
+
+async def test_alert_handoff_does_not_attribute_other_incident_logs(investigation):
+    investigation.subject_type = "alert"
+    investigation.triage.subject = ALERT
+    investigation.triage.triggering_logs = [{"id": "direct", "itime_t": 123}]
+    investigation.triage.related_unverified = True
+    out = (await handoff(investigation, incident_id=None, alert_id="alert-001"))["result"]
+    assert out["actions_taken"]["acknowledged"] is False
+    assert out["evidence"] == [{"alertid": "alert-001", "id": "direct", "itime_t": 123}]
+    assert "Which incident links still need verification?" in out["open_questions"]
+
+
+@pytest.mark.parametrize("setting,request_plain", [(False, False), (True, False), (True, True)])
+async def test_handoff_masks_both_forms_unless_explicitly_requested(
+    investigation, monkeypatch, setting, request_plain
+):
+    from fortianalyzer_mcp.masking.fpe_engine import FPEEngine
+    from fortianalyzer_mcp.masking.wrapper import OutputMasker
+    from fortianalyzer_mcp.utils.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "FAZ_EXPORT_UNMASKED", setting)
+    investigation.triage.subject["name"] = "Vulnerability at hidden-finance-02"
+    investigation.assets.endpoints *= 10
+    investigation.assets.endpoints.append(
+        investigation.assets.endpoints[0].model_copy(
+            update={"endpoint": {"epname": "hidden-finance-02"}}
+        )
+    )
+    envelope = await handoff(investigation, unmasked_handoff=request_plain)
+    masker = OutputMasker(FPEEngine("0" * 32))
+    out = masker.mask_tool_result(envelope, "fortianalyzer_skill")["result"]
+    text = out.pop("markdown")
+    for raw in ("hidden-finance-02", "ws-finance-01", "192.0.2.7", "203.0.113.7"):
+        assert raw not in str(out)
+        assert (raw in text) is request_plain
+    if not request_plain:
+        assert out["affected_assets"][0]["epname"] in text
+        assert out["enrichment"][0]["value"] in text
+    monkeypatch.setattr(get_settings(), "FAZ_EXPORT_UNMASKED", False)
+    assert "ws-finance-01" not in str(masker.mask_tool_result(envelope, "fortianalyzer_skill"))
+
+
+async def test_unmasked_handoff_requires_setting_before_reads(monkeypatch):
+    from fortianalyzer_mcp.utils.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "FAZ_EXPORT_UNMASKED", False)
+    with patch.object(handlers, "_investigate") as read:
+        for extra in ({"format": "handoff"}, {}, {"format": "handoff", "unmasked_handoff": "true"}):
+            response = await faz_skill(
+                skill="investigate",
+                params={
+                    "incident_id": "inc-001",
+                    "unmasked_handoff": True,
+                    **extra,
+                },
+            )
+            assert response["error"] == "invalid_skill_params"
+        read.assert_not_called()

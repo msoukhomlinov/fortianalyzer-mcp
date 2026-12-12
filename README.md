@@ -248,7 +248,7 @@ LOG_LEVEL=INFO  # DEBUG for troubleshooting
 # FAZ_ABUSE_PARTNER_RANGES=
 # FAZ_ABUSE_ALLOWLIST=
 # FAZ_ABUSE_CDN_RANGES=
-# abuse_candidates export (FAZ_EXPORT_UNMASKED=true lets the export text out unmasked)
+# FAZ_EXPORT_UNMASKED permits plaintext abuse exports and explicitly requested handoff Markdown
 # FAZ_EXPORT_UNMASKED=false
 # FAZ_EXPORT_NAME_PREFIX=faz-abuse
 
@@ -853,7 +853,7 @@ With `FAZ_SKILLS_ENABLED=true` in `full` mode, one additional tool is registered
 | `FAZ_ABUSE_BAND_MEDIUM` | `35` | Score from which a candidate is `medium`; must be below the high value. |
 | `FAZ_ABUSE_OWN_RANGES`, `FAZ_ABUSE_CUSTOMER_RANGES`, `FAZ_ABUSE_PARTNER_RANGES` | empty | Public addresses or CIDRs that are never candidates and never exported (excluded with reason `own_range`, `customer_range`, `partner`). Each of these five range settings takes inline entries and `@/path/to/file` entries (one address or CIDR per line, `#` comments, at most 10,000 entries and 1 MiB per file, read once at start; host bits are normalised, IPv4 and IPv6). A bad line fails the start naming the setting, file and line. Per-customer lists: one file per customer, all listed in `FAZ_ABUSE_CUSTOMER_RANGES`; all of them apply to every ADOM. The issue #30 names map as `FAZ_OWN_RANGES` = `FAZ_ABUSE_OWN_RANGES`, `FAZ_PARTNER_RANGES` = `FAZ_ABUSE_PARTNER_RANGES`, `FAZ_KEEP_SOURCES` = `FAZ_ABUSE_ALLOWLIST`; the issue names are not added as aliases. |
 | `FAZ_ABUSE_ALLOWLIST` | empty | Scanners to keep (external monitoring, your own vulnerability scanners): excluded with reason `allowlist`. |
-| `FAZ_EXPORT_UNMASKED` | `false` | With masking on, the `abuse_candidates` export text carries masking tokens and instructions. `true` leaves only that text unmasked: real addresses then leave the masking boundary by design (they reach the model and its logs), so set it only when the export is to be applied. No effect with masking off. |
+| `FAZ_EXPORT_UNMASKED` | `false` | With masking on, `true` allows plaintext `abuse_candidates` export text and permits `investigate` callers to request plaintext handoff Markdown with `unmasked_handoff=true`. Real identifiers can then reach the model and its logs. Structured fields remain masked. |
 | `FAZ_EXPORT_NAME_PREFIX` | `faz-abuse` | Prefix of `fortios_cli` object and group names (letters, digits, `-`, `_`; at most 40). |
 | `FAZ_ABUSE_CDN_RANGES` | empty | CDN and cloud egress addresses or CIDRs you know of: excluded with reason `cdn`. An offline provider list (#32) adds to this; with neither, the result lists `cdn_cloud_ranges` under `not_assessed`. |
 
@@ -985,8 +985,13 @@ fortianalyzer_skill(skill="risk_assessment", params={"euid": 3})                
 **`investigate`** — one consolidated view of a subject, composed from the skills above (`alert_id` **or** `incident_id`):
 ```jsonc
 fortianalyzer_skill(skill="investigate", params={"incident_id": "IN00000019"})
+fortianalyzer_skill(skill="investigate", params={"incident_id": "IN00000019", "format": "handoff"})
 fortianalyzer_skill(skill="investigate", params={"alert_id": "202606121000000041", "detail_level": "extended"})
 ```
+
+For a shift change, `format="handoff"` returns a fixed JSON note with a `markdown` copy. It covers the subject and priority, linked endpoints, alert and log IDs, stored reputation, known status, acknowledgement and comment presence, open questions and next steps. Each list of endpoints, evidence and indicators shows up to 10 entries. Missing sections and omitted rows prompt follow-up. No log rows or comment bodies are included. The default `format="investigation"` returns the full bundle as before.
+
+With masking enabled, the server renders the note from masked fields and omits the free-text title because it may identify entities outside the note. Only the Markdown can be requested in plaintext, and that requires both `FAZ_EXPORT_UNMASKED=true` and `unmasked_handoff=true` on the call. The skill never posts a note or applies a block list. Review the text before sharing. An alert comment is a separate policy-controlled `fortianalyzer_add_alert_comment` call. The incident update tool has no comment field.
 
 **`investigate_deep`** — deep reactive investigation with a backward root-cause chain + forward blast-radius (`incident_id` **or** `alert_id`, or a forward-only `entity`):
 ```jsonc
