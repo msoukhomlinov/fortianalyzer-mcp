@@ -1016,7 +1016,7 @@ Note: the skills layer is not available in dynamic mode (beta limitation); `FAZ_
 
 ### Dispatch Mode
 
-Opt-in. Four slim meta-tools plus `faz_guide` replace the whole catalogue (about 1.3K tokens, against about 1.1K for dynamic and 38K for full):
+Opt-in. Four slim meta-tools plus `faz_guide` replace the whole catalogue (about 1.3K tokens, against about 1.1K for dynamic and 36K for full):
 
 | Tool | Annotation | Use |
 |---|---|---|
@@ -1033,8 +1033,8 @@ FAZ_TOOL_MODE=dispatch
 
 | Mode | Tools listed | Surface (bytes) |
 |---|---|---|
-| `full` (default) | 75 | 152,504 |
-| `dynamic` | 4 | 4,556 |
+| `full` (default) | 75 | 145,971 |
+| `dynamic` | 4 | 4,537 |
 | `dispatch` | 5 | 5,257 |
 
 ## Architecture
